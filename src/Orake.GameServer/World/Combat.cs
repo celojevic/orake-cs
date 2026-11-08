@@ -1149,7 +1149,7 @@ public sealed partial class Combat
     public void Respawn(ClientSession session)
     {
         var c = session.Character!;
-        // Phase 3: release the pet.
+        Respawning?.Invoke(session);
         _progression.SetVital(session, Vital.Hp, 0);
         _packets.Animation(c.Map, DeathAnimation, c.X, c.Y);
         c.Dir = (byte)Direction.Down;
@@ -1334,4 +1334,7 @@ public sealed partial class Combat
         // Phase 3: quest "train" tasks.
         return true;
     }
+
+    /// <summary>When a dead player respawns, before the warp (VB6 OnDeath releases the pet; set by the pet service).</summary>
+    public Action<ClientSession>? Respawning { get; set; }
 }

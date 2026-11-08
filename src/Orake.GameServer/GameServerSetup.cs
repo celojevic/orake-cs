@@ -59,6 +59,9 @@ public static class GameServerSetup
         // slice:trade-parties
         // slice:events-quests
         // slice:crafting-pets
+        services.AddTicker<PetService>();
+        services.AddFeature<PetFeature>();
+        services.AddFeature<CraftingFeature>();
         // slice:guilds-social-market
         // slice:minigames-misc
         services.AddHostedService<FeatureRegistrar>();

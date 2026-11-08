@@ -416,7 +416,18 @@ public sealed class NpcAi : IGameTicker
 
                 break;
 
-            // Phase 3: NPCs attacking pets.
+            case TargetType.Pet:
+                // As in VB6, NPCs don't walk towards pets; they hit them when next to them.
+                if (_sessions[npc.Target] is { IsPlaying: true, Character.Pet.Alive: true } owner && owner.Map == map)
+                {
+                    AttackPet?.Invoke(map, slot, owner);
+                }
+                else
+                {
+                    ClearTarget(npc);
+                }
+
+                break;
         }
     }
 
@@ -445,6 +456,9 @@ public sealed class NpcAi : IGameTicker
         npc.Target = 0;
         npc.TargetType = TargetType.None;
     }
+
+    /// <summary>An NPC attacks the pet of this owner: (map, NPC slot, owner). Set by the pet service.</summary>
+    public Action<int, int, ClientSession>? AttackPet { get; set; }
 }
 
 /// <summary>The in-game clock and day/night (VB6 tmr1000 block): 30 game seconds pass per real second.</summary>
