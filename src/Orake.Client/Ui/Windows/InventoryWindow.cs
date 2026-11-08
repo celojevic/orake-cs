@@ -1,4 +1,3 @@
-using System.Globalization;
 using Orake.Client.Graphics;
 using Orake.Client.Input;
 using Orake.Common.Game;
@@ -130,7 +129,7 @@ public sealed class InventoryWindow : HudWindow
         if (State.Economy.InShop > 0)
         {
             var hasDescription = item.Description.Trim().TrimEnd('\0').Length > 0;
-            DrawItemCost(invSlot, x, Area.Y + description.Height + (hasDescription ? 94 : 10));
+            ShopWindow.DrawItemCost(Hud, ShopWindow.CostInventory, invSlot, x, Area.Y + description.Height + (hasDescription ? 94 : 10));
         }
     }
 
@@ -166,13 +165,13 @@ public sealed class InventoryWindow : HudWindow
 
             if (economy.InShop > 0 && slot.Value > 0)
             {
-                OpenCurrency(CurrencyMenu.Sell, invNum);
+                ShopWindow.SellItem(Hud, invNum);
                 return;
             }
 
             if (economy.InBank)
             {
-                OpenCurrency(CurrencyMenu.Deposit, invNum);
+                BankWindow.DepositItem(Hud, invNum);
                 return;
             }
 
@@ -240,7 +239,8 @@ public sealed class InventoryWindow : HudWindow
 
         if (economy.InShop > 0)
         {
-            OpenCurrency(CurrencyMenu.Sell, invNum);
+            // VB6 asked even for an empty stack here; the shop's helper only asks when there is something to sell.
+            ShopWindow.SellItem(Hud, invNum);
             return;
         }
 
@@ -263,7 +263,7 @@ public sealed class InventoryWindow : HudWindow
 
         if (economy.InTrade > 0)
         {
-            OfferInTrade(invNum);
+            TradeWindow.OfferItem(Hud, invNum);
             return;
         }
 
@@ -283,66 +283,6 @@ public sealed class InventoryWindow : HudWindow
         }
 
         Client.Items.SendUseItem(invNum);
-    }
-
-    /// <summary>VB6 <c>DrawItemCost</c> case 1: what the shop pays for the hovered item.</summary>
-    private void DrawItemCost(int invSlot, int x, int y)
-    {
-        var items = State.Items;
-        if (items.Item(items.Inventory[invSlot].ItemNum) is not { } item || items.Item(1) is not { } gold)
-        {
-            return;
-        }
-
-        R.RenderTexture(TextureSet.Gui, 24, x, y, 0, 0, 190, 36, 190, 36);
-
-        // VB6 drew the gold icon on a note when the hovered item was noted; kept.
-        if (gold.Pic > 0)
-        {
-            if (item.Noted != 0 && item.Stackable != 0)
-            {
-                R.RenderTexture(MiscTexture.Note, x + 155, y + 2, 0, 0, 32, 32, 32, 32);
-                R.RenderTexture(TextureSet.Item, gold.Pic, x + 155 + 4, y + 2 + 4, 0, 0, 24, 24, 32, 32, Tooltips.ItemTint(gold, Tooltips.NotedTransparency));
-            }
-            else
-            {
-                R.RenderTexture(TextureSet.Item, gold.Pic, x + 155, y + 2, 0, 0, 32, 32, 32, 32, Tooltips.ItemTint(gold));
-            }
-        }
-
-        var shop = State.Economy.InShop is >= 1 and <= MaxShops ? items.Shops[State.Economy.InShop] : null;
-        var price = item.Price / 100.0 * (shop?.BuyRate ?? 0);
-        R.RenderText("The shop will buy for", x + 4, y + 3, VbColors.DarkGrey);
-        R.RenderText(price.ToString(CultureInfo.InvariantCulture) + " " + gold.Name.Trim(), x + 4, y + 18, VbColors.White);
-    }
-
-    /// <summary>VB6 <c>Inventory_DoubleClick</c>'s trade branch.</summary>
-    private void OfferInTrade(int invNum)
-    {
-        var items = State.Items;
-        var economy = State.Economy;
-        for (var i = 1; i <= MaxPlayerInventory; i++)
-        {
-            var offer = economy.YourOffer[i];
-            if (offer.InventorySlot != invNum)
-            {
-                continue;
-            }
-
-            // Already offered: only a stack that isn't offered in full can be offered again.
-            if (!IsStackable(items.Inventory[invNum].ItemNum) || offer.Value == items.Inventory[invNum].Value)
-            {
-                return;
-            }
-        }
-
-        if (IsStackable(items.Inventory[invNum].ItemNum))
-        {
-            OpenCurrency(CurrencyMenu.Trade, invNum);
-            return;
-        }
-
-        Client.Trade.SendTradeItem(invNum, 0);
     }
 
     private void OpenCurrency(CurrencyMenu menu, int invNum) => Hud.Window<CurrencyWindow>()?.Open(menu, invNum);
