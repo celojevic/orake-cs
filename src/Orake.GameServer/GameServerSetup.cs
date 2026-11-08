@@ -80,6 +80,11 @@ public static class GameServerSetup
         services.AddSingleton<HighscoreService>();
         services.AddFeature<MinigamesFeature>();
         services.AddFeature<MiscFeature>();
+        // Phase 4 slices: each registers its services and features below its own marker.
+        // slice:admin-commands
+        // slice:content-editors
+        // slice:map-event-editors
+        // slice:server-console
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());

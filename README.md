@@ -389,6 +389,11 @@ These are bug fixes. The wire format and the data files are unchanged.
 - Bug reports and suggestions are written to `Bugs\{name}.ini` / `Suggestions\{name}.ini` next to the data folder, as in VB6.
 - Kept: the auto-disconnect of idle players is not ported; VB6's "Auto DC" box was off by default.
 
+#### Admin commands
+#### Content editors
+#### Map and event editors
+#### Server console
+
 Kept on purpose, because they decide game balance (flag them if they should change):
 
 - Blocking adds 1 damage (VB6 subtracted the Boolean `True`, which is -1).
