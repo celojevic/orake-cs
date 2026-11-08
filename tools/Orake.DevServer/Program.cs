@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Orake.Client.Core;
 using Orake.Common.Game;
+using Orake.Common.Persistence;
 using Orake.GameServer;
 using Orake.GameServer.Networking;
 using Orake.Storage.LegacyFiles;
@@ -11,6 +12,7 @@ using Orake.Storage.LegacyFiles;
 // A game server on a small sample world, with an account ready to log in, for running the MonoGame client
 // without the real game data:
 //   dotnet run --project tools/Orake.DevServer -- [--port 8090] [--data <folder>] [--exit-after <seconds>]
+//       [--client-map "<game>\Data Files\maps\map12.map"]   (use a real map from the game client's map cache as the start map)
 // Then: OrakeClient --host 127.0.0.1 --port <port> --login dev --password dev --character 1
 
 var port = 0;
@@ -22,6 +24,7 @@ for (var i = 0; i < args.Length; i++)
     {
         case "--port": port = int.Parse(args[++i]); break;
         case "--data": dataDirectory = args[++i]; break;
+        case "--client-map": SampleWorld.ClientMapFile = args[++i]; break;
         case "--exit-after": exitAfter = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
         default: Console.Error.WriteLine($"Unknown option {args[i]}"); return 2;
     }
@@ -96,6 +99,9 @@ return 0;
 /// <summary>A one-map world: a grass field with a pond and a fence, a rat, a sword and some gold.</summary>
 internal static class SampleWorld
 {
+    /// <summary>A map from the game client's cache to use as the start map instead of the sample one.</summary>
+    public static string? ClientMapFile { get; set; }
+
     public const int StartMap = 77;
 
     public static async Task WriteAsync(string dataDirectory)
@@ -237,6 +243,32 @@ internal static class SampleWorld
         }
 
         map.DayNight = effects.Contains("night") ? (byte)1 : effects.Contains("day") ? (byte)2 : (byte)0;
+
+        if (ClientMapFile is not null)
+        {
+            // The client's map cache (VB6 SaveMap) has the same layout as the server's map record. Its NPCs and
+            // events refer to content this world doesn't have, so they're left out.
+            var dayNight = map.DayNight;
+            map = Vb6Binary.Read<MapDefinition>(File.ReadAllBytes(ClientMapFile));
+            Array.Clear(map.Npcs);
+            Array.Clear(map.NpcSpawnType);
+            foreach (var tile in map.Tiles)
+            {
+                if (tile.Type is (byte)TileType.NpcSpawn or (byte)TileType.Event or (byte)TileType.Warp)
+                {
+                    tile.Type = 0;
+                }
+            }
+
+            // A revision taken from the file's contents: a different source map never matches what the client cached
+            // for the start map, and the same one is reused from the client's cache.
+            map.Revision = 100_000 + (int)(BitConverter.ToUInt32(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(ClientMapFile))) % 1_000_000);
+            map.DayNight = dayNight;
+            map.Up = map.Down = map.Left = map.Right = 0;
+            map.BootMap = 0;
+            await stores.Maps.SaveAsync(StartMap, map);
+            return;
+        }
 
         map.Npcs[1] = 1;
         map.Tiles[18, 6].Type = (byte)TileType.NpcSpawn;
