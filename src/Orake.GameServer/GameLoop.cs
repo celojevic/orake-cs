@@ -6,8 +6,13 @@ namespace Orake.GameServer;
 
 /// <summary>
 /// The game server's single-threaded event loop. All game state is touched only from here: network threads,
-/// the main-server link and the admin console post work into it. Matches the VB6 server's single-threaded model,
-/// so ported logic needs no locks.
+/// the main-server link and the admin console post work into it, matching the VB6 server's single-threaded model.
+/// <para>
+/// Work may <c>await</c> I/O (e.g. loading an account from PlayFab) without stalling the server: the loop
+/// installs its own <see cref="SynchronizationContext"/>, so the code after an <c>await</c> is queued back onto
+/// the loop and other work runs meanwhile. Because other work can run during an await, handlers must re-check
+/// state they depend on (e.g. that the client is still connected) after awaiting.
+/// </para>
 /// </summary>
 public sealed class GameLoop : BackgroundService
 {
@@ -15,11 +20,14 @@ public sealed class GameLoop : BackgroundService
     private readonly ILogger<GameLoop> _logger;
     private readonly IEnumerable<IGameTicker> _tickers;
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly LoopSynchronizationContext _context;
+    private int _loopThreadId;
 
     public GameLoop(IEnumerable<IGameTicker> tickers, ILogger<GameLoop> logger)
     {
         _tickers = tickers;
         _logger = logger;
+        _context = new LoopSynchronizationContext(this);
     }
 
     /// <summary>How often <see cref="IGameTicker.Tick"/> runs.</summary>
@@ -32,6 +40,8 @@ public sealed class GameLoop : BackgroundService
     public CancellationToken StoppingToken { get; private set; }
 
     public Task Started => _started.Task;
+
+    public bool IsOnLoopThread => Environment.CurrentManagedThreadId == Volatile.Read(ref _loopThreadId);
 
     public void Post(Action action) => Post(() =>
     {
@@ -76,7 +86,7 @@ public sealed class GameLoop : BackgroundService
             var wait = nextTick - Now;
             if (wait <= 0)
             {
-                RunTickers();
+                RunOnLoop(RunTickers);
                 nextTick = Now + (long)TickInterval.TotalMilliseconds;
                 continue;
             }
@@ -85,7 +95,7 @@ public sealed class GameLoop : BackgroundService
             timeout.CancelAfter(TimeSpan.FromMilliseconds(wait));
             try
             {
-                if (!await _work.Reader.WaitToReadAsync(timeout.Token))
+                if (!await _work.Reader.WaitToReadAsync(timeout.Token).ConfigureAwait(false))
                 {
                     return;
                 }
@@ -101,19 +111,61 @@ public sealed class GameLoop : BackgroundService
 
             while (_work.Reader.TryRead(out var work))
             {
-                try
+                RunOnLoop(() =>
                 {
-                    await work();
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    _logger.LogError(ex, "Unhandled error in game loop work item");
-                }
+                    var task = work();
+                    if (!task.IsCompleted)
+                    {
+                        _ = ObserveAsync(task);
+                    }
+                    else if (task.IsFaulted)
+                    {
+                        LogFailure(task.Exception!.GetBaseException());
+                    }
+                });
             }
         }
 
         _work.Writer.TryComplete();
     }
+
+    /// <summary>Runs synchronously with the loop's context installed, so awaits inside resume on the loop.</summary>
+    private void RunOnLoop(Action action)
+    {
+        var previous = SynchronizationContext.Current;
+        Volatile.Write(ref _loopThreadId, Environment.CurrentManagedThreadId);
+        SynchronizationContext.SetSynchronizationContext(_context);
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !StoppingToken.IsCancellationRequested)
+        {
+            LogFailure(ex);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+            Volatile.Write(ref _loopThreadId, 0);
+        }
+    }
+
+    private async Task ObserveAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch (OperationCanceledException) when (StoppingToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex);
+        }
+    }
+
+    private void LogFailure(Exception ex) => _logger.LogError(ex, "Unhandled error in game loop work item");
 
     private void RunTickers()
     {
@@ -128,6 +180,29 @@ public sealed class GameLoop : BackgroundService
                 _logger.LogError(ex, "Unhandled error in {Ticker}", ticker.GetType().Name);
             }
         }
+    }
+
+    /// <summary>Queues await continuations back onto the loop.</summary>
+    private sealed class LoopSynchronizationContext(GameLoop loop) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => loop.Post(() => d(state));
+
+        public override void Send(SendOrPostCallback d, object? state)
+        {
+            if (loop.IsOnLoopThread)
+            {
+                d(state);
+                return;
+            }
+
+            loop.InvokeAsync(() =>
+            {
+                d(state);
+                return true;
+            }).GetAwaiter().GetResult();
+        }
+
+        public override SynchronizationContext CreateCopy() => this;
     }
 }
 

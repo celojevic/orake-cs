@@ -112,9 +112,7 @@ public sealed class GameServerIntegrationTests : IAsyncLifetime
         var (id, reader) = await client.ReceiveAsync();
         Assert.Equal((int)ServerPacket.PlayersOnline, id);
         Assert.Equal(0, reader.ReadInt32());
-        (id, reader) = await client.ReceiveAsync();
-        Assert.Equal((int)ServerPacket.HighIndex, id);
-        Assert.Equal(1, reader.ReadInt32());
+        // (The high-index broadcast only goes to players already in game, as in VB6.)
 
         var oversized = new PacketWriter();
         oversized.WriteBytes(new byte[1000]);

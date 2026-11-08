@@ -25,4 +25,9 @@ public interface IGameContentStores
 
     /// <summary>Names of event variables (1-based).</summary>
     Task<string[]> LoadVariableNamesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Content revision numbers, indexed by <see cref="DataRevision"/> (1-based).</summary>
+    Task<short[]> LoadDataRevisionsAsync(CancellationToken cancellationToken = default);
+
+    Task SaveDataRevisionsAsync(short[] revisions, CancellationToken cancellationToken = default);
 }

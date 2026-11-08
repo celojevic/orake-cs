@@ -5,6 +5,10 @@ namespace Orake.Common.Storage;
 /// <summary>
 /// Player account and bank persistence. Implementations must be thread-safe. Logins are case-insensitive
 /// and are passed without padding (see <see cref="Account.LoginName"/>).
+/// <para>
+/// The game keeps mutating the live objects after a save call returns, so <c>Save*</c> methods must capture
+/// (serialize or copy) the data synchronously, before their first <c>await</c>.
+/// </para>
 /// </summary>
 public interface IAccountStore
 {

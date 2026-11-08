@@ -1,10 +1,14 @@
 using Orake.Common.Game;
 using Orake.Common.Networking;
 using Orake.Common.Protocol;
+using Orake.Common.Text;
 
 namespace Orake.GameServer.Networking;
 
-/// <summary>One connected game client (the VB6 per-index <c>player</c>/<c>tempplayer</c> pair).</summary>
+/// <summary>
+/// One connected game client: the VB6 per-index <c>player</c> (the account) plus the <c>tempplayer</c> state.
+/// Only touched from the game loop.
+/// </summary>
 public sealed class ClientSession
 {
     public ClientSession(PacketConnection connection)
@@ -19,15 +23,68 @@ public sealed class ClientSession
     /// <summary>The logged-in account, or null before login.</summary>
     public Account? Account { get; set; }
 
+    public PlayerBanks Banks { get; set; } = new();
+
     /// <summary>Selected character slot (1-3), or 0.</summary>
     public int CurrentCharacter { get; set; }
+
+    /// <summary>The selected character, or null.</summary>
+    public Character? Character =>
+        Account is not null && CurrentCharacter is >= 1 and <= GameConstants.MaxPlayerCharacters ? Account.Characters[CurrentCharacter] : null;
 
     /// <summary>In the world with a character (VB6 <c>tempplayer.InGame</c>).</summary>
     public bool InGame { get; set; }
 
-    public bool IsPlaying => InGame && Connection.IsOpen;
+    public bool IsPlaying => InGame && Connection.IsOpen && Character is not null;
+
+    public bool IsLoggedIn => Account is not null && Account.LoginName.Length > 0;
 
     public byte Access => Account?.Access ?? 0;
+
+    public string Login => Account?.LoginName ?? string.Empty;
+
+    /// <summary>Character name without padding (VB6 <c>GetPlayerName</c>).</summary>
+    public string Name => Character is { } c ? VbString.TrimToNull(c.Name) : string.Empty;
+
+    public int Map => Character?.Map ?? 0;
+
+    // ----- VB6 tempplayer fields -----
+
+    /// <summary>Set while JoinGame runs; also guards against overlapping login requests.</summary>
+    public bool LoggingIn;
+    public bool LoginInProgress;
+    public bool GettingMap;
+    /// <summary>Content revisions the client has cached, indexed by <see cref="DataRevision"/>.</summary>
+    public readonly short[] ClientRevisions = new short[10];
+    public int Target;
+    public TargetType TargetType;
+    public int InShop;
+    public bool InBank;
+    public int BankUsed;
+    public bool InMarket;
+    public int InTrade;
+    public bool Transformed;
+    public bool Invisible;
+    public bool InDeath;
+    public byte InSpec;
+    public int CurrentEvent;
+    public int StunDuration;
+    public int SpellBufferSpell;
+    public bool InDeathMatch;
+    public byte DeathMatchTeamChoice;
+    public int DeathMatchIndex;
+    public int GuildSlot;
+    public int TempPetNum;
+    public int InParty;
+    public int HighStat;
+    public readonly byte[] Craft = new byte[6];
+    public readonly BuffType[] Buffs = new BuffType[GameConstants.MaxBuffs + 1];
+    public readonly int[] BuffValues = new int[GameConstants.MaxBuffs + 1];
+    public long MovementTimer;
+    public int MovementCount;
+    public int AttackCount;
+    public long ChatTimer;
+    public int ChatCount;
 
     // Flood protection (VB6 DataTimer / DataPackets).
     internal long FloodWindowEnd;
@@ -57,6 +114,8 @@ public sealed class ClientSessions
 
     public IEnumerable<ClientSession> Playing => All.Where(s => s.IsPlaying);
 
+    public IEnumerable<ClientSession> PlayingOnMap(int map) => Playing.Where(s => s.Map == map);
+
     public int FindFreeSlot() => Array.FindIndex(_slots, 1, s => s is null);
 
     public void Add(ClientSession session)
@@ -74,21 +133,47 @@ public sealed class ClientSessions
         }
     }
 
+    public bool IsCurrent(ClientSession session) => _slots[session.Slot] == session && session.Connection.IsOpen;
+
+    /// <summary>Any connected client logged into this account (VB6 <c>IsMultiAccounts</c>).</summary>
     public ClientSession? FindByLogin(string login) =>
-        All.FirstOrDefault(s => s.Account is not null && string.Equals(s.Account.LoginName, login.Trim(), StringComparison.OrdinalIgnoreCase));
+        All.FirstOrDefault(s => s.Connection.IsOpen && string.Equals(s.Login, login.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    public void Send(ClientSession session, PacketWriter packet) => session.Connection.Send(packet);
+    /// <summary>
+    /// A playing character whose name starts with (or equals) <paramref name="name"/>, case-insensitive
+    /// (VB6 <c>FindPlayer</c>).
+    /// </summary>
+    public ClientSession? FindPlayer(string name)
+    {
+        var wanted = VbString.TrimToNull(name);
+        return Playing.FirstOrDefault(s =>
+            s.Name.Length >= wanted.Length &&
+            (s.Name.StartsWith(wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)));
+    }
 
-    public void SendToAll(PacketWriter packet)
+    public static PacketWriter Packet(ServerPacket id, int capacity = 64) => PacketWriter.ForMessage(id, capacity);
+
+    // VB6 SendDataTo* helpers. Like VB6, broadcasts only reach clients that are in game.
+
+    public static void SendTo(ClientSession session, PacketWriter packet) => session.Connection.Send(packet);
+
+    public void SendToAll(PacketWriter packet) => Broadcast(packet, Playing);
+
+    public void SendToAllBut(ClientSession except, PacketWriter packet) => Broadcast(packet, Playing.Where(s => s != except));
+
+    public void SendToMap(int map, PacketWriter packet) => Broadcast(packet, PlayingOnMap(map));
+
+    public void SendToMapBut(ClientSession except, int map, PacketWriter packet) =>
+        Broadcast(packet, PlayingOnMap(map).Where(s => s != except));
+
+    private static void Broadcast(PacketWriter packet, IEnumerable<ClientSession> targets)
     {
         var framed = FrameDecoder.Frame(packet.WrittenSpan);
-        foreach (var session in All)
+        foreach (var session in targets.ToList())
         {
             session.Connection.Send(framed);
         }
     }
-
-    public static PacketWriter Packet(ServerPacket id, int capacity = 64) => PacketWriter.ForMessage(id, capacity);
 
     private void UpdateHighIndex()
     {

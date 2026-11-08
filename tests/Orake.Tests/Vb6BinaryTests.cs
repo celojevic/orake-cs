@@ -1,4 +1,4 @@
-using Orake.Common.Game;
+﻿using Orake.Common.Game;
 using Orake.Common.Persistence;
 
 namespace Orake.Tests;
