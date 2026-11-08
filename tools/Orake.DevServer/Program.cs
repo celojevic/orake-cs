@@ -145,6 +145,75 @@ internal static class SampleWorld
             }
         }
 
+        // Map effects: an autotiled pond (the blocked mask block), a waterfall, a roof, a strip of panorama in the top
+        // right. ORAKE_DEV_EFFECTS (comma separated: rain, storm, snow, fog, tint, night, day) adds more.
+        for (var x = 3; x <= 6; x++)
+        {
+            for (var y = 3; y <= 5; y++)
+            {
+                var mask = map.Tiles[x, y].Layers[(int)MapLayer.Mask];
+                (mask.X, mask.Y) = (0, 4);
+                map.Tiles[x, y].Autotile[(int)MapLayer.Mask] = 1;
+            }
+        }
+
+        for (var y = 2; y <= 5; y++)
+        {
+            for (var x = 9; x <= 10; x++)
+            {
+                var tile = map.Tiles[x, y];
+                tile.Layers[(int)MapLayer.Mask2].Tileset = 1;
+                (tile.Layers[(int)MapLayer.Mask2].X, tile.Layers[(int)MapLayer.Mask2].Y) = (4, 4);
+                tile.Autotile[(int)MapLayer.Mask2] = 5;
+            }
+        }
+
+        for (var x = 14; x <= 16; x++)
+        {
+            for (var y = 2; y <= 3; y++)
+            {
+                var roof = map.Tiles[x, y].Layers[(int)MapLayer.Roof];
+                (roof.Tileset, roof.X, roof.Y) = (1, 5, 0);
+            }
+        }
+
+        for (var x = 21; x <= map.MaxX; x++)
+        {
+            for (var y = 0; y <= 2; y++)
+            {
+                map.Tiles[x, y].Layers[(int)MapLayer.Ground].Tileset = 0;
+            }
+        }
+
+        map.Panorama = 1;
+        var effects = (Environment.GetEnvironmentVariable("ORAKE_DEV_EFFECTS") ?? string.Empty).Split(',', StringSplitOptions.TrimEntries);
+        if (effects.Contains("rain"))
+        {
+            (map.Weather, map.WeatherIntensity) = (1, 95);
+        }
+
+        if (effects.Contains("storm"))
+        {
+            (map.Weather, map.WeatherIntensity) = (5, 100);
+        }
+
+        if (effects.Contains("snow"))
+        {
+            (map.Weather, map.WeatherIntensity) = (2, 90);
+        }
+
+        if (effects.Contains("fog"))
+        {
+            (map.Fog, map.FogSpeed, map.FogOpacity) = (1, 200, 150);
+        }
+
+        if (effects.Contains("tint"))
+        {
+            (map.Red, map.Green, map.Blue, map.Alpha) = (255, 80, 0, 60);
+        }
+
+        map.DayNight = effects.Contains("night") ? (byte)1 : effects.Contains("day") ? (byte)2 : (byte)0;
+
         map.Npcs[1] = 1;
         map.Tiles[18, 6].Type = (byte)TileType.NpcSpawn;
         map.Tiles[18, 6].Data1 = 1;

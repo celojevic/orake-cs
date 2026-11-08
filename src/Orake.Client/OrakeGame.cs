@@ -74,7 +74,7 @@ public sealed class OrakeGame : Game
             ScreenHeight = _options.Height,
         };
         _sound = new SoundPlayer(_options.DataDirectory, Log);
-        _client = new GameClient(log: Log);
+        _client = new GameClient(cache: new FileClientCache(_options.DataDirectory, Log), log: Log);
         _context = new ClientContext(_options, _client, renderer, _input, _sound) { Log = Log };
         _context.Camera.Resize(_options.Width, _options.Height);
         _input.ToLogical = ToLogical;
