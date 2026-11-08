@@ -207,6 +207,33 @@ These are bug fixes. The wire format and the data files are unchanged.
 
 <!-- Phase 3 slices: each adds its fixed bugs under its own heading. -->
 #### Shops and banks
+- The shop "reset action" packet goes to the trading player only. VB6 sent it to everyone online, which reset
+  every other player's buy/sell mode.
+- Buying a random-stat item rolls its stats like a map drop. VB6 gave it whatever random stats were left in the
+  inventory slot from an earlier item (for example a sold epic item).
+- Selling part of a stack with a full inventory and no coin stack is refused ("Your inventory is full."). VB6 took
+  the items and then had nowhere to put the coins, so they were lost. Large sales no longer overflow VB6's Long
+  price arithmetic.
+- Depositing several random-stat items at once puts each into its own bank slot with its stats. VB6 put them all
+  in one slot, stacked, and dropped their stats. Withdrawing a random item with an amount above 1 keeps its stats
+  (VB6 only copied them for an amount of exactly 1), and every withdrawn item gets the bank slot's stats instead
+  of stale ones from the inventory slot.
+- Depositing 0 of a stackable item does nothing. VB6 deposited 0 and still took one item from the inventory.
+- Deposits and withdrawals can't overflow a stack past the Long limit. VB6 checked only plain deposits into an
+  existing bank stack; noted deposits and withdrawals overflowed (a runtime error, or negative amounts here).
+- A noted withdrawal checks for room for the noted item that is handed out. VB6 checked for the bank item, so the
+  noted item could fail to fit and be lost.
+- Switching bank tabs needs an open bank and stays within it (tabs 1/3 at a bank, 2/4 at a member bank, tab 4
+  for members only). VB6 answered any tab request, even away from a bank, so a regular bank could open the member
+  tabs and non-members could open tab 4.
+- Every bank change saves and relays all four tabs. VB6's saves after deposits, withdrawals, closing the bank and
+  switching tabs only wrote tabs 1 and 3, so member-tab changes waited for the periodic or logout save.
+- Kept: asking to deposit more of a stackable item than the stack holds deposits nothing; asking for more of a
+  non-stackable item deposits that many copies from the whole inventory.
+- Kept: an item whose sell price rounds below 1 coin sells for 1 coin, for the whole stack at once (stackables) or
+  per item (others); a non-member at a member bank tile uses member tab 2 (the tile itself has no membership check).
+- Kept: a full inventory makes a withdrawal do nothing, without a message. Shopkeeper NPCs open shops only through
+  events.
 #### Trade and parties
 - **Trade offers are checked again when both players accept.** VB6 trusted the offer, so a stack that shrank after
   it was offered (e.g. by depositing it in the bank during the trade) was paid out in full while only the rest was

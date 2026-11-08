@@ -566,7 +566,7 @@ public sealed class Inventory
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Bank helpers used by item code (banks themselves are Phase 3)
+    // Bank helpers (also used by BankFeature)
     // ---------------------------------------------------------------------------------------------
 
     /// <summary>VB6 <c>FindOpenBankSlot</c> for a bank tab.</summary>

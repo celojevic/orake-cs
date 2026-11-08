@@ -56,6 +56,8 @@ public static class GameServerSetup
         services.AddFeature<SpellFeature>();
         // Phase 3 slices: each registers its services and features below its own marker.
         // slice:shops-banks
+        services.AddFeature<ShopFeature>();
+        services.AddFeature<BankFeature>();
         // slice:trade-parties
         services.AddSingleton<PartyService>();
         services.AddSingleton<TradeService>();
