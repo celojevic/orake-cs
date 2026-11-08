@@ -9,7 +9,8 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
 | Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
-| Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
+| Client (networking and game state) | `src/Orake.Client.Core` | In progress (see "Client core") |
+| Client & DevSuite (rendering, input, windows) | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
 
 ### Game server phases
@@ -64,6 +65,7 @@ src/Orake.Common              shared code
 src/Orake.Storage.LegacyFiles storage backend: the VB6 data folder, byte-compatible
 src/Orake.MainServer          main server
 src/Orake.GameServer          game server
+src/Orake.Client.Core         the game client without a renderer: connection, packet handlers, senders, state
 tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
 
