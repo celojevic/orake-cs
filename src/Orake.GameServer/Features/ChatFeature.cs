@@ -87,7 +87,11 @@ public sealed class ChatFeature : IGameFeature
             return;
         }
 
-        // Phase 4: the anti-bot challenge (warn bot) intercepts chat here.
+        if (SayIntercept?.Invoke(session, message) == true)
+        {
+            return;
+        }
+
         message = FilterMapChat(message);
         var bubble = session.Access < (byte)AccessLevel.Mapper && session.Account!.IsMember == 1 ? ChatColor.Blue : ChatColor.White;
         _packets.SayMsg(session, message, global: false);
@@ -153,4 +157,7 @@ public sealed class ChatFeature : IGameFeature
         _packets.PlayerMsg(session, $"To {target.Name}: {message}", color);
         _chatLog.LogInformation("{From}>{To}: {Message}", session.Name, target.Name, message);
     }
+
+    /// <summary>Sees map chat before it is sent and returns true to swallow it (owned by the anti-bot challenge).</summary>
+    public Func<ClientSession, string, bool>? SayIntercept { get; set; }
 }

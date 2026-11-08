@@ -390,6 +390,21 @@ These are bug fixes. The wire format and the data files are unchanged.
 - Kept: the auto-disconnect of idle players is not ported; VB6's "Auto DC" box was off by default.
 
 #### Admin commands
+
+- Admin commands need the sender in game. VB6 also accepted them from the character screen, where the sender has no name or position.
+- A mapper can no longer ban permanently. VB6 refused only the value 1 for "permanent" but banned permanently for any non-zero value.
+- Muting stores the character's full name. VB6 stored the name as typed, and a shortened name (which finds the player) never matched in the mute check, so the player could keep talking.
+- Mute, Mark and RMark apply the same "same or higher access" rule as the other commands (VB6 let any staff member mute or mark higher staff, and remove their own marks). The RMark admin log names the unmarked player (VB6 logged the admin's name twice).
+- Bans and account locks skip empty keys: VB6 wrote a security entry with an empty MAC or hard disk id, which banned every client that sends an empty value.
+- The ban list command shows nothing when `banlist.txt` is missing (VB6 hit a file error).
+- The anti-bot challenge code has 9 characters. VB6 replaced the code on each of its 9 rounds, so it was a single character.
+- Kept: SetAccess is disabled as in VB6 (the body is commented out): it only answers "Player is not online." for unknown names. Access levels are set in the account files. SetMotd is empty in VB6 too.
+- Kept: jailing only sends the messages; the player is not moved.
+- Kept: the Developer Suite packet only acts for non-staff, who get an alert and are disconnected.
+- Kept: captchas have no reason (VB6 never reads it) and no server-side answer check; the client handles the captcha. The automatic captcha at 3 marks stays commented out.
+- Kept: nothing in VB6 sends the anti-bot challenge and nothing happens when its 60 seconds run out. `WarnBotService.WarnBot` sends it, for later admin tools.
+- Kept: player names in commands match by prefix (VB6 `FindPlayer`), a temporary ban without a reason says "banned from Orake" (with one, "Orake Classic") and its admin log names the admin's login, the messages say "have been muted/marked", WarpTo answers "You have been warped to map #n." even for a map that doesn't exist, and staff chat reaches staff on the character screen too.
+
 #### Content editors
 #### Map and event editors
 #### Server console
