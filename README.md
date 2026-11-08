@@ -262,6 +262,49 @@ These are bug fixes. The wire format and the data files are unchanged.
 #### Events and quests
 #### Crafting and pets
 #### Guilds, friends and the market
+- Guild kicks need the rank's "Can Kick" permission (VB6 never checked it, so any member could kick anyone but
+  the founder), and the founder can't be kicked while offline either.
+- Founder status can only be handed to a member of the same guild. VB6 accepted any guild member online, leaving
+  one guild without a founder and the other with two.
+- Accepting a guild invitation while already in a guild is refused. VB6 joined the new guild and left a ghost
+  member (possibly the founder) in the old one.
+- The guild admin panel ignores member and rank numbers outside the tables, ranks above 6 and recruit ranks below
+  1 (VB6 hit runtime errors, or gave new members a rank with no permissions entry). Admin changes and founder
+  transfers are saved right away; VB6 only wrote them when the guild was unloaded.
+- The guild panel sends members' online flag as 1 (VB6 passed the Boolean to `WriteByte`, which overflows).
+- A guild member's tag shows after login: the player data is re-sent once the guild is loaded (VB6 had sent it
+  before, without the guild part).
+- Commands and guild chat from a member whose guild couldn't be loaded (no free guild slot) are ignored instead of
+  reading guild slot 0. VB6's logout also returned early for such a player, skipping the save.
+- When the last online member leaves the guild, it is unloaded (VB6 kept it loaded until restart).
+- Guild and market files are written one save at a time, in order. Two members logging in at once share one
+  loaded copy of their guild, and a disbanded guild can't come back through a load that was still running; its
+  file id is not reused until restart. Two players founding guilds at the same time can't get the same file id.
+- Adding a friend checks the whole list for duplicates (VB6 stopped at the first empty entry).
+- **Market duplication:** a non-stackable item is always listed as 1. VB6 listed the inventory slot's value as the
+  amount, took one item and gave the buyer that many copies.
+- The market saves itself and the player's account on every listing, purchase, take-back and payment. VB6 saved
+  the market only on auto-save and shutdown, so a crash could leave an item both on the market and in the seller's
+  inventory, or a bought item without the gold being gone.
+- A seller has at most one listing per market slot (slot 2 for members). VB6's limit check counted nothing (the
+  count was commented out), so a modified client could list any number of items; the real client already
+  allowed only one per slot.
+- Buying, taking back and collecting payment need room for the items (one free slot per non-stackable item) and
+  refuse a stack that would pass 2,147,483,647. VB6 checked for one free slot, lost the extra copies and wrapped
+  gold to a negative amount.
+- Market dates are written as `M/d/yyyy` whatever the server's locale; an unreadable date counts as today (VB6
+  hit a runtime error in `DateDiff`).
+- Kept: the `GuildWarp`/`GuildCreateWarp` tiles (VB6 `TILE_TYPE_GWARP`/`GCWARP`) are dungeon warps, not guild
+  features: they copy the target map onto the first empty map 301-400 (401-500 from inside that range) and warp
+  the player or the whole party (everyone must stand on the tile); the second kind first needs the map cleared of
+  NPCs. The copy keeps the source map's revision, so a client with an older cache of that map number may show it.
+- Kept: founding a guild costs 100,000 gold and needs level 10; invitations never expire (a pending one blocks new
+  ones until accepted or declined); a member with "Can Edit Users" can set any member's rank, including their own.
+- Kept: disbanding doesn't tell the other game servers, which keep their copy of the guild file (VB6 even sent
+  them a fresh copy right before deleting its own).
+- Kept: market packets work anywhere (the market tile only opens the window and never sets `InMarket`); listings
+  belong to a character name; a sold item's payment is lost if not collected within 30 days; buying a free listing
+  needs some gold and takes 1; the auction packets (`AddAuct`, `Bid`, `RemoveBid`) do nothing.
 #### Deathmatch, CTF, Poison Wars, instances and misc
 
 Kept on purpose, because they decide game balance (flag them if they should change):

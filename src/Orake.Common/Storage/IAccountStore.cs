@@ -45,6 +45,15 @@ public interface IGuildStore
     Task<Guild?> LoadAsync(int fileId, CancellationToken cancellationToken = default);
 
     Task SaveAsync(Guild guild, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes a disbanded guild. Runs after any save of that guild started before it.</summary>
+    Task DeleteAsync(int fileId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The lowest file id from 1 to <paramref name="maxFileId"/> with no guild and not in <paramref name="reserved"/>,
+    /// or 0 if all are taken (VB6 <c>Find_Guild_Save</c>).
+    /// </summary>
+    Task<int> FindFreeFileIdAsync(int maxFileId, IReadOnlyCollection<int> reserved, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

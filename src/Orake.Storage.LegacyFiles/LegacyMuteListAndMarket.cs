@@ -69,10 +69,11 @@ public sealed class LegacyMuteList : IMuteList
     }
 }
 
-/// <summary><c>market_data.dat</c>: the whole market as one VB6 record.</summary>
+/// <summary><c>market_data.dat</c>: the whole market as one VB6 record. Saves are written one at a time, in order.</summary>
 public sealed class LegacyMarketStore : IMarketStore
 {
     private readonly string _path;
+    private readonly SemaphoreSlim _lock = new(1, 1);
 
     public LegacyMarketStore(LegacyFileLayout layout)
     {
@@ -84,6 +85,17 @@ public sealed class LegacyMarketStore : IMarketStore
             ? Vb6Binary.Read<GameMarket>(await File.ReadAllBytesAsync(_path, cancellationToken))
             : new GameMarket();
 
-    public Task SaveAsync(GameMarket market, CancellationToken cancellationToken = default) =>
-        LegacyFileLayout.WriteAtomicAsync(_path, Vb6Binary.Write(market), cancellationToken);
+    public async Task SaveAsync(GameMarket market, CancellationToken cancellationToken = default)
+    {
+        var data = Vb6Binary.Write(market);
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            await LegacyFileLayout.WriteAtomicAsync(_path, data, cancellationToken);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
 }

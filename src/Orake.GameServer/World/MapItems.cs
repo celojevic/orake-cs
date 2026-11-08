@@ -240,4 +240,22 @@ public sealed class MapItemService : IGameTicker
             }
         }
     }
+
+    /// <summary>Clears a map's items and respawns its item tiles (VB6 <c>CopyMap</c>, used by group warps).</summary>
+    public void ResetMap(int map)
+    {
+        if (map < 1 || map >= _items.Length)
+        {
+            return;
+        }
+
+        foreach (var item in _items[map].Skip(1))
+        {
+            item.Clear();
+        }
+
+        SpawnTileItems(map);
+        SendAll(map);
+        _nextRespawn[map] = GameLoop.Now + RespawnMs;
+    }
 }

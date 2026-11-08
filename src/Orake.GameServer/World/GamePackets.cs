@@ -774,9 +774,19 @@ public sealed class GamePackets
             p.WriteInt32(PlayerStats.RawStat(player, (Stat)s));
         }
 
-        // Guilds are not ported yet. VB6 wrote nothing at all when a guild member's guild wasn't loaded, which
-        // corrupted the rest of the packet; here "no guild" is sent instead.
-        p.WriteByte(0);
+        // VB6 wrote nothing at all when a guild member's guild wasn't loaded, which corrupted the rest of the
+        // packet; here "no guild" is sent instead.
+        if (c.GuildFileId > 0 && player.Guild is { } guild)
+        {
+            p.WriteByte(1);
+            p.WriteString(guild.Name);
+            p.WriteString(guild.Tag);
+            p.WriteInt32(guild.Color);
+        }
+        else
+        {
+            p.WriteByte(0);
+        }
 
         p.WriteByte(player.DeathMatchTeamChoice);
         p.WriteByte(player.Account!.IsMember);
