@@ -54,29 +54,25 @@ public static class GameServerSetup
         services.AddFeature<ItemFeature>();
         services.AddFeature<CombatFeature>();
         services.AddFeature<SpellFeature>();
-        // Phase 3 slices: each registers its services and features below its own marker.
-        // slice:shops-banks
         services.AddFeature<ShopFeature>();
         services.AddFeature<BankFeature>();
-        // slice:trade-parties
         services.AddSingleton<PartyService>();
         services.AddSingleton<TradeService>();
         services.AddFeature<TradePartyFeature>();
-        // slice:events-quests
         services.AddFeature<CustomScriptFeature>();
         services.AddSingleton<QuestService>();
         services.AddSingleton<EventService>();
         services.AddFeature<QuestFeature>();
         services.AddFeature<EventFeature>();
-        // slice:crafting-pets
-        // slice:guilds-social-market
+        services.AddTicker<PetService>();
+        services.AddFeature<PetFeature>();
+        services.AddFeature<CraftingFeature>();
         services.AddSingleton<GuildService>();
         services.AddTicker<MarketService>();
         services.AddFeature<GuildFeature>();
         services.AddFeature<SocialFeature>();
         services.AddFeature<MarketFeature>();
         services.AddFeature<GroupWarpFeature>();
-        // slice:minigames-misc
         services.AddTicker<DeathmatchService>();
         services.AddTicker<PoisonWarsService>();
         services.AddTicker<AutoSaveService>();

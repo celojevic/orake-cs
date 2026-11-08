@@ -8,7 +8,7 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | VB6 project | C# project | Status |
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
-| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 2 of 4 done (see below) |
+| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 3 of 4 done (see below) |
 | Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
 
@@ -24,7 +24,6 @@ and passes its tests.
 2. **Login and world (done):** account creation and login (through a pluggable authenticator), the character
    screen (create, select, delete), entering the world with all content and player data, map loading, warps and
    map edges, movement with tile rules, map/global/private chat, who's online, quitting and saving.
-   Systems from later phases are skipped and marked `Phase 3` in the code.
 3. **Gameplay**, in slices:
    - **3a items (done):** inventory, equipping and unequipping (two-handed weapons, requirements, random-stat
      items), consumables (potions with cooldowns, buffs, experience, badges, world blessings, membership),
@@ -40,8 +39,14 @@ and passes its tests.
      spell casting (cast times, cooldowns, self/targeted/area/linear spells, heals, mana drain, buffs and
      debuffs, transformations, counters, alchemy, warps), weapon area spells, damage and healing over time,
      stuns, spell ranks, hotbar, NPC spells and heals.
-   - 3c spells, 3d shops/banks/trade/parties, 3e events, quests, crafting, pets, guilds, market, deathmatch,
-     instances.
+   - **3d shops, banks, trade and parties (done):** buying and selling, bank tabs (regular and member, noted and
+     random-stat items), trading with anti-dupe checks, parties (invites, chat, vitals, loot rolls).
+   - **3e the rest (done):** the event engine (all commands, menus, switches/variables, NPC conversations) and
+     quests (all task types, rewards, repeatables); crafting; pets (summoning by item, AI, combat, pet spells);
+     guilds (all guild commands, guild chat, leader panel), friends and blocks; the market; group dungeon warps;
+     deathmatch and capture the flag; Poison Wars; instanced warps; highscores; custom event scripts; redeem
+     codes; password/e-mail changes, bug reports and content requests; slide/threshold tiles; auto-save.
+   - Each slice's fixed VB6 bugs and deliberately kept quirks are listed under "Behaviour changes from VB6".
 4. **Admin tooling and editors.**
 
 The `status` console command shows how many client packets have handlers so far.
@@ -205,7 +210,6 @@ These are bug fixes. The wire format and the data files are unchanged.
 - A targeted area spell out of range is not cast (VB6 showed "Target not in range" and cast it anyway).
 - Projectiles and rage hits ignore empty NPC slots and players on other maps.
 
-<!-- Phase 3 slices: each adds its fixed bugs under its own heading. -->
 #### Shops and banks
 - The shop "reset action" packet goes to the trading player only. VB6 sent it to everyone online, which reset
   every other player's buy/sell mode.
@@ -295,6 +299,39 @@ These are bug fixes. The wire format and the data files are unchanged.
   can be in progress (VB6 refused only above 15).
 - Kept: an event's sprite change is undone when the player logs out (the saved sprite is restored).
 #### Crafting and pets
+- `CAcceptAlchy` is ignored. It answered `SAlchyQuestion`, which the server no longer sends; it trusted the
+  inventory slot from the last Cast packet, so a forged packet sold any stack anywhere for a quarter of its price
+  without the alchemy spell, mana or cooldown.
+- The crafting space check no longer compares inventory slot numbers with item numbers (VB6 counted unrelated slots
+  as free, so the ingredients could be taken and the product lost for lack of space).
+- Pet spells use the pet's spell for the cast time (VB6 read the owner's spell in the same slot; with no spell
+  there the cast never went off and the pet, which can't move or attack while casting, was stuck for good).
+- "Do nothing" makes the pet follow its owner (VB6 set its target to player slot 1, so it attacked that player).
+- Pets check the tile above them for players when moving up (VB6 checked the tile up and to the right).
+- Attack-on-sight pets only consider live pets (VB6 also "saw" the empty pet of petless players at 0,0, which
+  kept them from looking for NPCs).
+- A pet whose target pet's owner logged out drops the target (VB6 kept it and the pet stood still forever).
+- Pet mana heals restore mana (VB6 added them to health); targeted pet heals and mana drains cost mana and start the
+  cooldown (VB6 never counted them as cast, so they were free and unlimited); a heal on another pet sends that pet's
+  HP/MP (VB6 sent a malformed vital packet).
+- A targeted-area pet spell out of range is not cast (as for players).
+- A pet killing another pet clears the targets of pets aimed at it (VB6 instead cleared everyone's target on the
+  victim's owner, who was still alive).
+- A pet killing an NPC that turns into its stage 2 runs the quest "slay" check once (VB6 ran it twice).
+- NPC critical hits on pets use the NPC's stats (VB6 used the owner's slot number as the NPC number).
+- A pet item with a 0 max HP/MP does nothing (VB6 divided by zero).
+- Kept: there is no pet spell type in CastSpell: pets come only from pet items (Data1 = pet number). Players can't
+  target or hurt pets (no packet targets one, and pet damage/heal over time is stored but never ticked), so those
+  parts of VB6 are not ported.
+- Kept: summoned pets have all stats 0 (VB6 copies the stats and then zeroes them), so they hit for level / 5; a
+  map change releases and re-summons the pet at full health; pets don't regenerate.
+- Kept: attack-on-sight pets look for other players' pets only, never players (VB6 tested the wrong pet's Alive flag);
+  a pet following its owner doesn't look for NPCs; a targeted pet spell without a target aims at the pet itself.
+- Kept: pet area heals and mana drains reach every player and pet in range; a heal aimed at an NPC heals the
+  caster's pet; pets only damage players on a PvP server; killing a non-PK's pet makes the owner a player killer.
+- Kept: tile recipes also need and use their second item (VB6 `Not TileRecipe` on a Byte is only false for 255);
+  a non-stackable product gives one item whatever the recipe's count; Slayer recipes give no experience; recipes
+  needing the dragged item as a tool are offered at any station.
 #### Guilds, friends and the market
 - Guild kicks need the rank's "Can Kick" permission (VB6 never checked it, so any member could kick anyone but
   the founder), and the founder can't be kicked while offline either.

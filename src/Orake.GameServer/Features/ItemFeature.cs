@@ -219,7 +219,7 @@ public sealed class ItemFeature : IGameFeature
                 break;
             case ItemType.Pet:
             case ItemType.PetStats:
-                _logger.LogInformation("Pet item {Item} used by {Name}: pets are not ported yet (Phase 3)", itemNum, session.Name);
+                UsePetItem?.Invoke(session, itemNum);
                 break;
         }
     }
@@ -826,4 +826,7 @@ public sealed class ItemFeature : IGameFeature
         _packets.PlayerMsg(session, $"Your new name is now {newName}!", ChatColor.Yellow);
         _logger.LogInformation("{Old} renamed to {New}", oldName, newName);
     }
+
+    /// <summary>Using a pet or pet-stat item: (player, item number). Set by the pet service.</summary>
+    public Action<ClientSession, int>? UsePetItem { get; set; }
 }
