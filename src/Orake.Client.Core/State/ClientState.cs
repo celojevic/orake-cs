@@ -79,6 +79,12 @@ public sealed class ClientState
     /// <summary>VB6 <c>ClearPlayer</c>.</summary>
     public void ClearPlayer(int index) => Players[index] = new ClientPlayer();
 
+    /// <summary>Item, shop and recipe definitions, our inventory and equipment, and the items on the map.</summary>
+    public ItemState Items { get; } = new();
+
+    /// <summary>The open shop, the bank, trades, the player market and auctions.</summary>
+    public EconomyState Economy { get; } = new();
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];
