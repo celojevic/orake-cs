@@ -1,0 +1,185 @@
+using System.Collections.Concurrent;
+using System.Net.Sockets;
+using Orake.Client.Core.Features;
+using Orake.Client.Core.State;
+using Orake.Common.Networking;
+using Orake.Common.Protocol;
+
+namespace Orake.Client.Core;
+
+/// <summary>
+/// The game client without a renderer: the connection to a game server, the packet handlers (VB6
+/// <c>modHandleData</c>), the senders (VB6 <c>modClientTCP</c>) and the client-side game state.
+/// <para>
+/// Packets are received on a background task and queued. Handlers only run inside <see cref="ProcessIncoming"/>,
+/// on the caller's thread, the way VB6 handled socket data on its UI thread. A front end calls it once per frame and
+/// reads <see cref="State"/> to draw; no locking is needed as long as both happen on the same thread.
+/// </para>
+/// </summary>
+public sealed class GameClient : IDisposable
+{
+    private static readonly byte[] DisconnectedMarker = [];
+
+    private readonly Dictionary<ServerPacket, Action<PacketReader>> _handlers = new();
+    private readonly HashSet<ServerPacket> _reportedMissing = new();
+    private readonly ConcurrentQueue<byte[]> _incoming = new();
+    private PacketConnection? _connection;
+    private CancellationTokenSource? _receiveCancellation;
+
+    public GameClient(IClientCache? cache = null, Action<string>? log = null)
+    {
+        Cache = cache ?? new InMemoryClientCache();
+        Log = log ?? (_ => { });
+        State = new ClientState();
+        State.DataRevisions = Cache.LoadDataRevisions();
+
+        Login = new LoginFeature(this);
+        World = new WorldFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World })
+        {
+            feature.Register();
+        }
+    }
+
+    public ClientState State { get; }
+
+    /// <summary>What the client keeps on disk between sessions (maps, content, data revisions).</summary>
+    public IClientCache Cache { get; }
+
+    /// <summary>Notifications for the front end (windows to open, sounds to play, messages to show).</summary>
+    public ClientEvents Events { get; } = new();
+
+    internal Action<string> Log { get; }
+
+    public LoginFeature Login { get; }
+
+    public WorldFeature World { get; }
+
+    public bool IsConnected => _connection?.IsOpen == true;
+
+    /// <summary>Connects to a game server. Any previous connection is closed first (VB6 <c>changeServer</c>).</summary>
+    public async Task ConnectAsync(string host, int port, CancellationToken cancellationToken = default)
+    {
+        Disconnect();
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            await socket.ConnectAsync(host, port, cancellationToken);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+
+        var connection = new PacketConnection(0, socket);
+        var cancellation = new CancellationTokenSource();
+        _connection = connection;
+        _receiveCancellation = cancellation;
+        _ = Task.Run(async () =>
+        {
+            await connection.ReceiveLoopAsync(
+                payload =>
+                {
+                    _incoming.Enqueue(payload);
+                    return ValueTask.CompletedTask;
+                },
+                cancellation.Token);
+            _incoming.Enqueue(DisconnectedMarker);
+        });
+    }
+
+    /// <summary>Closes the connection (VB6 <c>DestroyTCP</c>).</summary>
+    public void Disconnect()
+    {
+        _receiveCancellation?.Cancel();
+        _receiveCancellation = null;
+        _connection?.Dispose();
+        _connection = null;
+    }
+
+    /// <summary>Sends a packet built with <see cref="PacketWriter.ForMessage{TMessage}"/>. Does nothing when offline (VB6 <c>SendData</c>).</summary>
+    public void Send(PacketWriter packet) => _connection?.Send(packet);
+
+    /// <summary>Runs the handlers for the packets that have arrived. Returns how many were handled.</summary>
+    public int ProcessIncoming(int maxPackets = int.MaxValue)
+    {
+        var handled = 0;
+        while (handled < maxPackets && _incoming.TryDequeue(out var payload))
+        {
+            handled++;
+            if (ReferenceEquals(payload, DisconnectedMarker))
+            {
+                State.InGame = false;
+                Events.RaiseDisconnected();
+                continue;
+            }
+
+            Dispatch(payload);
+        }
+
+        return handled;
+    }
+
+    /// <summary>Processes packets until the condition holds; for tests and scripted clients.</summary>
+    public async Task WaitUntilAsync(Func<bool> condition, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            ProcessIncoming();
+            if (condition())
+            {
+                return;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("The client did not reach the expected state in time.");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
+    /// <summary>Registers the handler for a server packet. Each packet has one handler.</summary>
+    internal void Register(ServerPacket id, Action<PacketReader> handler)
+    {
+        if (!_handlers.TryAdd(id, handler))
+        {
+            throw new InvalidOperationException($"Server packet {id} already has a handler.");
+        }
+    }
+
+    /// <summary>The server packets that have a handler (for the port's progress check).</summary>
+    public IReadOnlyCollection<ServerPacket> HandledPackets => _handlers.Keys;
+
+    private void Dispatch(byte[] payload)
+    {
+        var reader = new PacketReader(payload);
+        var id = reader.ReadInt32();
+        if (reader.HasFailed || id < 1 || !Enum.IsDefined((ServerPacket)id))
+        {
+            // VB6 HandleData: an unknown message id ends the game.
+            Log($"Unknown server packet {id}; disconnecting.");
+            Disconnect();
+            return;
+        }
+
+        var packet = (ServerPacket)id;
+        if (!_handlers.TryGetValue(packet, out var handler))
+        {
+            if (_reportedMissing.Add(packet))
+            {
+                Log($"Server packet {packet} has no client handler yet; ignoring.");
+            }
+
+            return;
+        }
+
+        handler(reader);
+        Events.RaisePacketHandled(packet);
+    }
+
+    public void Dispose() => Disconnect();
+}
