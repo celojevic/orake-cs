@@ -80,6 +80,18 @@ public sealed class ClientSession
     public readonly byte[] Craft = new byte[6];
     public readonly BuffType[] Buffs = new BuffType[GameConstants.MaxBuffs + 1];
     public readonly int[] BuffValues = new int[GameConstants.MaxBuffs + 1];
+    /// <summary>Seconds left on each buff.</summary>
+    public readonly int[] BuffTimers = new int[GameConstants.MaxBuffs + 1];
+    /// <summary>Potion cooldowns: the item used, cleared after two 1-second cycles.</summary>
+    public int HpPot;
+    public int HpCycle;
+    public int MpPot;
+    public int MpCycle;
+    /// <summary>Inventory slot of a name-change item waiting for the new name.</summary>
+    public int TempInvSlot;
+    public long ItemUseTimer;
+    public byte CurrentSpec;
+    public long SpecTimer;
     public long MovementTimer;
     public int MovementCount;
     public int AttackCount;

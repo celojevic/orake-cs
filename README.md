@@ -24,8 +24,14 @@ and passes its tests.
 2. **Login and world (done):** account creation and login (through a pluggable authenticator), the character
    screen (create, select, delete), entering the world with all content and player data, map loading, warps and
    map edges, movement with tile rules, map/global/private chat, who's online, quitting and saving.
-   Systems from later phases are skipped and marked `Phase 3` in the code (NPCs, map items, inventory actions,
-   combat and death, guilds, pets, parties, trade, events, quests, deathmatch, instances, shops, banks).
+   Systems from later phases are skipped and marked `Phase 3` in the code.
+3. **Gameplay**, in slices:
+   - **3a items (done):** inventory, equipping and unequipping (two-handed weapons, requirements, random-stat
+     items), consumables (potions with cooldowns, buffs, experience, badges, world blessings, membership),
+     spell books, containers, name-change items, map items (tile spawns, drops, pickups, ownership and despawn
+     timers), experience and levelling, buff timers, redeemed codes.
+   - 3b NPCs and combat, 3c spells, 3d shops/banks/trade/parties, 3e events, quests, crafting, pets, guilds,
+     market, deathmatch, instances.
 3. **Gameplay:** combat, NPCs, spells, items, then quests, events, pets, crafting, guilds, market, instances,
    deathmatch.
 4. **Admin tooling and editors.**
@@ -154,6 +160,15 @@ These are bug fixes. The wire format and the data files are unchanged.
 - The map's resource list is sent once on entering a map, not once per resource node.
 - Picking a character sprite outside the class's list is ignored instead of crashing.
 - An invisible player's data no longer hits VB6's Byte overflow.
+- Item tiles spawn once at startup. VB6 spawned them twice, because the 5-minute respawn also ran on the first
+  loop.
+- Currency on item tiles spawns with the amount set by the mapper. VB6's operator precedence made it always 1.
+- HP and MP potions no longer heal past the maximum.
+- Learning a spell your class can't use shows a message instead of hitting VB6's runtime error, and the spell
+  animation check looks at the right item.
+- When membership expires, only members-only items are unequipped. VB6 also stripped staff of everything, and
+  its bank fallback used the wrong bank slot and tab.
+- The legacy container picker no longer double-counts rare entries, which could hand out an empty item.
 
 ## Needs checking with a real client
 

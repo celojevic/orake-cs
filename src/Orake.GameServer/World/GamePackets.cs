@@ -387,6 +387,99 @@ public sealed class GamePackets
         To(session, p);
     }
 
+    public void InventoryUpdate(ClientSession session, int slot)
+    {
+        var c = session.Character!;
+        var rand = c.RandomInventory[slot];
+        var p = Packet(ServerPacket.PlayerInvUpdate, 128);
+        p.WriteInt32(slot);
+        p.WriteInt32(c.Inventory[slot].ItemNum);
+        p.WriteInt32(c.Inventory[slot].Value);
+        p.WriteString(rand.Prefix);
+        p.WriteString(rand.Suffix);
+        p.WriteInt32(rand.Rarity);
+        for (var s = 1; s <= GameConstants.StatCount; s++)
+        {
+            p.WriteInt32(rand.Stats[s]);
+        }
+
+        p.WriteInt32(rand.Damage);
+        p.WriteInt32(rand.Speed);
+        To(session, p);
+    }
+
+    /// <summary>A sound for one player (VB6 <c>SendPlayerSound</c>); entity type: 1 animation, 2 item, 3 NPC, 4 resource, 5 spell.</summary>
+    public void Sound(ClientSession session, int x, int y, int entityType, int entityNum)
+    {
+        var p = Packet(ServerPacket.Sound, 20);
+        p.WriteInt32(x);
+        p.WriteInt32(y);
+        p.WriteInt32(entityType);
+        p.WriteInt32(entityNum);
+        To(session, p);
+    }
+
+    public void Animation(int map, int animation, int x, int y, TargetType lockType = TargetType.None, int lockIndex = 0, ClientSession? onlyTo = null)
+    {
+        var p = Packet(ServerPacket.Animation, 21);
+        p.WriteInt32(animation);
+        p.WriteInt32(x);
+        p.WriteInt32(y);
+        p.WriteByte((byte)lockType);
+        p.WriteInt32(lockIndex);
+        if (onlyTo is not null)
+        {
+            To(onlyTo, p);
+        }
+        else
+        {
+            _sessions.SendToMap(map, p);
+        }
+    }
+
+    /// <summary>A buff slot (VB6 <c>SendBuffs</c>). VB6 skips type 0, so expiries are not sent to the client either.</summary>
+    public void Buff(ClientSession session, int slot, BuffType type, int duration, int amount, int itemNum = 0, int spellNum = 0)
+    {
+        if (slot is < 1 or > GameConstants.MaxBuffs || type is <= BuffType.None or > BuffType.SubMDef)
+        {
+            return;
+        }
+
+        var p = Packet(ServerPacket.ApplyBuff, 28);
+        p.WriteInt32(slot);
+        p.WriteInt32((int)type);
+        p.WriteInt32(duration);
+        p.WriteInt32(amount);
+        p.WriteInt32(itemNum);
+        p.WriteInt32(spellNum);
+        To(session, p);
+    }
+
+    public void WorldBless(ClientSession? to = null)
+    {
+        var p = Packet(ServerPacket.WorldBless, 12);
+        p.WriteInt32(_world.Bless1Seconds);
+        p.WriteInt32(_world.Bless2Seconds);
+        if (to is not null)
+        {
+            To(to, p);
+        }
+        else
+        {
+            _sessions.SendToAll(p);
+        }
+    }
+
+    public static void AskChangeName(ClientSession session) => To(session, Packet(ServerPacket.AskChangeName, 4));
+
+    public void LogoutTimer(ClientSession session)
+    {
+        var p = Packet(ServerPacket.PlayerLogOutTimer, 12);
+        p.WriteInt32(session.Slot);
+        p.WriteInt32(session.Character!.TenSecondLogoutTimer);
+        To(session, p);
+    }
+
     public void WornEquipment(ClientSession session)
     {
         var c = session.Character!;
@@ -797,22 +890,6 @@ public sealed class GamePackets
         var cache = _world.MapCache(map);
         var p = Packet(ServerPacket.MapData, cache.Length + 4);
         p.WriteBytes(cache);
-        To(session, p);
-    }
-
-    /// <summary>Items lying on the map. Map items are not ported yet, so every slot is empty.</summary>
-    public void MapItems(ClientSession session)
-    {
-        var p = Packet(ServerPacket.MapItemData, 12 * 1024);
-        for (var i = 1; i <= GameConstants.MaxMapItems; i++)
-        {
-            p.WriteString(string.Empty);
-            p.WriteInt32(0);
-            p.WriteInt32(0);
-            p.WriteInt32(0);
-            p.WriteInt32(0);
-        }
-
         To(session, p);
     }
 
