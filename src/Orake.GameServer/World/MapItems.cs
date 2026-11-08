@@ -240,4 +240,22 @@ public sealed class MapItemService : IGameTicker
             }
         }
     }
+
+    /// <summary>VB6 <c>MapRespawn</c>'s item part: clears every item on the map and spawns its item tiles again.</summary>
+    public void RespawnMap(int map)
+    {
+        if (map < 1 || map >= _items.Length)
+        {
+            return;
+        }
+
+        for (var i = 1; i <= GameConstants.MaxMapItems; i++)
+        {
+            var item = _items[map][i];
+            SpawnInSlot(i, 0, 0, map, item.X, item.Y);
+            item.Clear();
+        }
+
+        SpawnTileItems(map);
+    }
 }

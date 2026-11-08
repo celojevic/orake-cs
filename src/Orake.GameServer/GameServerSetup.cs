@@ -58,6 +58,10 @@ public static class GameServerSetup
         // slice:shops-banks
         // slice:trade-parties
         // slice:events-quests
+        services.AddSingleton<QuestService>();
+        services.AddSingleton<EventService>();
+        services.AddFeature<QuestFeature>();
+        services.AddFeature<EventFeature>();
         // slice:crafting-pets
         // slice:guilds-social-market
         // slice:minigames-misc
@@ -104,6 +108,7 @@ public static class GameServerSetup
         services.AddSingleton<IMarketStore, LegacyMarketStore>();
         services.AddSingleton<IBossKillCounter, LegacyBossKillCounter>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
+        services.AddSingleton<IEventNameStore, LegacyEventNameStore>();
     }
 
     /// <summary>

@@ -329,6 +329,7 @@ public sealed class WorldFeature : IGameFeature
         }
 
         session.GettingMap = true;
+        Warped?.Invoke(session, map);
         _packets.CheckForMap(session, map, originalMap: 0);
     }
 
@@ -783,4 +784,7 @@ public sealed class WorldFeature : IGameFeature
         _persistence.SaveAccount(session);
         _sessions.SendToMap(c.Map, _packets.PlayerData(session));
     }
+
+    /// <summary>After every warp, including same-map warps and entering the world: (player, map). Quest "reach" tasks.</summary>
+    public event Action<ClientSession, int>? Warped;
 }
