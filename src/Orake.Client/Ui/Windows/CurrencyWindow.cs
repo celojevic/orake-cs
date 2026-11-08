@@ -167,7 +167,7 @@ public static class CurrencyInput
 /// the currency part of <c>HandleKeyPresses</c>): for dropping, depositing, withdrawing, offering, selling a stack or
 /// listing a bank item at the market. Other windows open it with <see cref="Hud.AskCurrency"/> (or <see cref="Open"/>,
 /// which supplies VB6's question); it works on <see cref="Hud.CurrencyMenu"/>, <see cref="Hud.CurrencyText"/> and
-/// <see cref="Hud.CurrencyItem"/>. The market's amount is handed to <see cref="AuctionAmountChosen"/>.
+/// <see cref="Hud.CurrencyItem"/>. The market's amount goes to <see cref="AddMarketWindow.SetAuctionItem"/>.
 /// </summary>
 public sealed class CurrencyWindow : HudWindow
 {
@@ -185,9 +185,6 @@ public sealed class CurrencyWindow : HudWindow
         hud.Context.Client.Items.InventoryChanged += () => hud.SetVisible(GuiWindowId.Currency, false);
         hud.Context.Client.Items.ItemUpdated += _ => hud.SetVisible(GuiWindowId.Currency, false);
     }
-
-    /// <summary>A bank item and amount were chosen for the market (VB6 <c>CurrentAuctionselection</c>/<c>CurrentAuctionValue</c>).</summary>
-    public event Action<int, int>? AuctionAmountChosen;
 
     /// <summary>VB6 <c>CurrencyMenu</c>.</summary>
     public CurrencyMenu Menu => Hud.CurrencyMenu;
@@ -373,10 +370,9 @@ public sealed class CurrencyWindow : HudWindow
                 Client.ShopBank.SendSellItem(Slot, amount);
                 break;
             case CurrencyMenu.AddAuction:
-                // VB6 also closed the bank window and stopped picking (IsPickingAuction = False).
-                Hud.SetVisible(GuiWindowId.Bank, false);
+                // VB6 set CurrentAuctionValue/CurrentAuctionselection, closed the bank and stopped picking.
+                Hud.Window<AddMarketWindow>()?.SetAuctionItem(Slot, amount);
                 Hud.PickingAuction = false;
-                AuctionAmountChosen?.Invoke(Slot, amount);
                 break;
         }
     }

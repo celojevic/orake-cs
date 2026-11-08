@@ -27,12 +27,6 @@ public sealed class InventoryWindow : HudWindow
         hud.Context.Client.Spells.PickAlchemyItem += () => hud.SetVisible(GuiWindowId.Inventory, true);
     }
 
-    /// <summary>
-    /// Raised by a double click while the market trade window is open (VB6 set <c>Market1ItemNum</c>, or
-    /// <c>Market2ItemNum</c> for members): the inventory slot and its item number.
-    /// </summary>
-    public event Action<int, int>? MarketItemPicked;
-
     /// <summary>The top-left corner of slot <paramref name="slot"/> in a window at (<paramref name="left"/>, <paramref name="top"/>).</summary>
     public static (int X, int Y) SlotPosition(int left, int top, int slot) =>
         (left + InvLeft + ((InvOffsetX + 32) * ((slot - 1) % InvColumns)), top + InvTop + ((InvOffsetY + 32) * ((slot - 1) / InvColumns)));
@@ -231,9 +225,9 @@ public sealed class InventoryWindow : HudWindow
         var items = State.Items;
         var economy = State.Economy;
         var itemNum = items.Inventory[invNum].ItemNum;
-        if (Hud.IsVisible(GuiWindowId.MarketTrade))
+        // VB6 set Market1ItemNum (or Market2ItemNum for members) and stopped.
+        if (Hud.IsVisible(GuiWindowId.MarketTrade) && Hud.Window<MarketTradeWindow>()?.OfferInventoryItem(invNum) == true)
         {
-            MarketItemPicked?.Invoke(invNum, itemNum);
             return;
         }
 
