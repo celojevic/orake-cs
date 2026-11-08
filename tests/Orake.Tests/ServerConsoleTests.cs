@@ -280,6 +280,11 @@ public sealed class ServerConsoleTests : IAsyncLifetime
         await Commands.ExecuteAsync("captcha #1");
         await client.ReceiveUntilAsync(ServerPacket.CCC);
 
+        var botCheck = (await Commands.ExecuteAsync("botcheck Erin")).Single();
+        Assert.StartsWith("Sent the bot check to Erin (code ", botCheck);
+        var bot = (await client.ReceiveUntilAsync(ServerPacket.PlayerMsg, r => r.ReadString().StartsWith("[System]", StringComparison.Ordinal))).ReadString();
+        Assert.Contains(botCheck["Sent the bot check to Erin (code ".Length..^2], bot);
+
         Assert.Contains("[001] erin | Erin | map 77", (await Commands.ExecuteAsync("players"))[0]);
         Assert.StartsWith("Game time: (", (await Commands.ExecuteAsync("time")).Single());
         Assert.StartsWith("The match did not start", (await Commands.ExecuteAsync("deathmatch")).Single());

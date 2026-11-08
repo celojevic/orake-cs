@@ -93,6 +93,7 @@ connection slot (`#3`). Commands run on the game loop, so they are safe while pl
 | `status`, `players`, `network` | status labels, player list, network online list |
 | `say <message>` | chat box (global message) |
 | `kick <player> [reason]`, `disconnect <player>`, `captcha <player>` | player list menu: Kick, Disconnect, Send Captcha |
+| `botcheck <player>` | the anti-bot challenge (VB6 `WarnPlayerBot`, which had no caller): the player's map chat is blocked until they type the code |
 | `ban` / `permban <player> [reason]` | player list menu: Ban (temporary / permanent) |
 | `access <player> <0-4>` | Make Moderator / Mapper / Developer / Admin, Remove Admin |
 | `member <player> month\|year`, `mute <player> [reason]`, `unmute <player>` | membership and mute menu items |
@@ -425,7 +426,9 @@ These are bug fixes. The wire format and the data files are unchanged.
 - Bans and account locks skip empty keys: VB6 wrote a security entry with an empty MAC or hard disk id, which banned every client that sends an empty value.
 - The ban list command shows nothing when `banlist.txt` is missing (VB6 hit a file error).
 - The anti-bot challenge code has 9 characters. VB6 replaced the code on each of its 9 rounds, so it was a single character.
-- Kept: SetAccess is disabled as in VB6 (the body is commented out): it only answers "Player is not online." for unknown names. Access levels are set in the account files. SetMotd is empty in VB6 too.
+- SetAccess works again. Its body was commented out in VB6; it is restored with the checks VB6 meant to have
+  (its range check let any number through and its same-level check was commented out): creators can grant
+  access 0-3 to players below their own level, and the change is saved. Kept: SetMotd is empty in VB6 too.
 - Kept: jailing only sends the messages; the player is not moved.
 - Kept: the Developer Suite packet only acts for non-staff, who get an alert and are disconnected.
 - Kept: captchas have no reason (VB6 never reads it) and no server-side answer check; the client handles the captcha. The automatic captcha at 3 marks stays commented out.

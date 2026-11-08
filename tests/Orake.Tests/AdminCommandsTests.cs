@@ -272,22 +272,39 @@ public sealed class AdminCommandsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SetAccessStaysDisabledAsInVb6()
+    public async Task CreatorsCanSetAccess()
     {
         using var boss = await EnterAsync("boss", "Boss", AccessLevel.Creator);
         using var ann = await EnterAsync("ann", "Ann");
+        using var dev = await EnterAsync("dev", "Dev", AccessLevel.Creator);
 
-        var online = PacketWriter.ForMessage(ClientPacket.SetAccess);
-        online.WriteString("Ann");
-        online.WriteInt32(3);
-        await boss.SendAsync(online);
+        static PacketWriter SetAccess(string name, int access)
+        {
+            var p = PacketWriter.ForMessage(ClientPacket.SetAccess);
+            p.WriteString(name);
+            p.WriteInt32(access);
+            return p;
+        }
 
-        var offline = PacketWriter.ForMessage(ClientPacket.SetAccess);
-        offline.WriteString("Nobody");
-        offline.WriteInt32(3);
-        await boss.SendAsync(offline);
+        await boss.SendAsync(SetAccess("Ann", 3));
+        Assert.Equal("Ann has been blessed with administrative access.", (await boss.ReceiveUntilAsync(ServerPacket.PlayerMsg)).ReadString());
+        Assert.Equal(3, await OnLoop(() => (int)Player("Ann").Access));
+
+        // Out of range, the same access level, and offline players are refused.
+        await boss.SendAsync(SetAccess("Ann", 4));
+        Assert.Equal("Invalid access level.", (await boss.ReceiveUntilAsync(ServerPacket.BattleMsg)).ReadString());
+        await boss.SendAsync(SetAccess("Dev", 0));
+        Assert.Equal("Invalid access level.", (await boss.ReceiveUntilAsync(ServerPacket.BattleMsg)).ReadString());
+        await boss.SendAsync(SetAccess("Nobody", 1));
         Assert.Equal("Player is not online.", (await boss.ReceiveUntilAsync(ServerPacket.BattleMsg)).ReadString());
+
+        // Players can't use it.
+        await ann.SendAsync(SetAccess("Boss", 0));
+        await boss.SendAsync(SetAccess("Ann", 0));
+        await boss.SendAsync(SetAccess("Nobody", 1));
+        await boss.ReceiveUntilAsync(ServerPacket.BattleMsg, r => r.ReadString() == "Player is not online.");
         Assert.Equal(0, await OnLoop(() => (int)Player("Ann").Access));
+        Assert.Equal((int)AccessLevel.Creator, await OnLoop(() => (int)Player("Boss").Access));
     }
 
     [Fact]

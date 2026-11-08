@@ -55,6 +55,10 @@ public sealed class CombatTests : IAsyncLifetime
         var town = new MapDefinition { Name = "Town".PadRight(20) };
         town.Npcs[1] = Rat;
         town.Tiles[14, 10].Type = (byte)TileType.NpcSpawn;
+        // Wall the NPC in so its random wandering can't take it out of reach.
+        town.Tiles[13, 10].Type = (byte)TileType.Blocked;
+        town.Tiles[15, 10].Type = (byte)TileType.Blocked;
+        town.Tiles[14, 11].Type = (byte)TileType.Blocked;
         town.Tiles[14, 10].Data1 = 1;
         await stores.Maps.SaveAsync(77, town);
 

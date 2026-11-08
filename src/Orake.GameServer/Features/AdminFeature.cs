@@ -389,19 +389,47 @@ public sealed class AdminFeature : IGameFeature
     /// Kept: VB6 disabled this command (its body is commented out), so an online target's access is not changed.
     /// Access levels are set in the account files.
     /// </summary>
+    /// <summary>
+    /// VB6 <c>HandleSetAccess</c>, whose body was commented out there. Restored, with the checks VB6 meant to have:
+    /// its range check (<c>I &gt;= 0 Or I &lt;= 3</c>) let any number through, and its same-level check was commented
+    /// out too. Creators can grant 0-3 to players below their own access.
+    /// </summary>
     private void HandleSetAccess(ClientSession session, PacketReader reader)
     {
         var name = reader.ReadString();
-        reader.ReadInt32();
-        if (!IsStaff(session, AccessLevel.Creator))
+        var access = reader.ReadInt32();
+        if (reader.HasFailed || !IsStaff(session, AccessLevel.Creator))
         {
             return;
         }
 
-        if (_sessions.FindPlayer(name) is null)
+        if (access is < 0 or > (int)AccessLevel.Developer)
+        {
+            _packets.BattleMsg(session, "Invalid access level.", ChatColor.Red);
+            return;
+        }
+
+        if (_sessions.FindPlayer(name) is not { } target)
         {
             _packets.BattleMsg(session, NotOnline, ChatColor.White);
+            return;
         }
+
+        if (target != session && target.Access >= session.Access)
+        {
+            _packets.BattleMsg(session, "Invalid access level.", ChatColor.Red);
+            return;
+        }
+
+        if (target.Access == 0)
+        {
+            _packets.PlayerMsg(session, $"{target.Name} has been blessed with administrative access.", ChatColor.BrightBlue);
+        }
+
+        target.Account!.Access = (byte)access;
+        _sessions.SendToMap(target.Map, _packets.PlayerData(target));
+        _persistence.SaveAccount(target);
+        _adminLog.LogInformation("{Admin} has modified {Target}'s access.", session.Name, target.Name);
     }
 
     private async Task HandleMutePlayerAsync(ClientSession session, PacketReader reader)
