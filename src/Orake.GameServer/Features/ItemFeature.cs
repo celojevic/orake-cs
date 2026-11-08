@@ -361,7 +361,7 @@ public sealed class ItemFeature : IGameFeature
             _packets.Vital(session, Vital.Mp);
         }
 
-        // Phase 3: party vitals.
+        _inventory.PartyVitals?.Invoke(session);
         _packets.Sound(session, c.X, c.Y, 2, itemNum);
         session.ItemUseTimer = GameLoop.Now;
     }
