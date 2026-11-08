@@ -34,7 +34,31 @@ public sealed class WorldFeature : IGameFeature
     private readonly Inventory _inventory;
     private readonly MapItemService _mapItems;
     private readonly NpcService _npcs;
+    private readonly Combat _combat;
     private readonly ILogger<WorldFeature> _logger;
+
+    /// <summary>
+    /// Handlers for tile types owned by other systems (shops, banks, events, guild warps, CTF flags...). A handler
+    /// returns true if the player "moved" (VB6 <c>Moved = 1</c>).
+    /// </summary>
+    public Dictionary<TileType, Func<ClientSession, MapTile, Direction, bool>> TileHandlers { get; } = new();
+
+    /// <summary>
+    /// Runs for a warp tile before the normal warp (instances, party warps); return true if it handled the warp.
+    /// </summary>
+    public Func<ClientSession, MapTile, bool>? WarpTileOverride { get; set; }
+
+    /// <summary>After the player has entered the world (VB6 JoinGame: guild check, market payouts...).</summary>
+    public event Action<ClientSession>? PlayerJoined;
+
+    /// <summary>When an in-game player disconnects, before saving (VB6 LeftGame: trade, party, pets, guild...).</summary>
+    public event Action<ClientSession>? PlayerLeaving;
+
+    /// <summary>When a player is about to change map: (player, old map, new map).</summary>
+    public event Action<ClientSession, int, int>? MapChanging;
+
+    /// <summary>When a player asks to move (VB6 closes an open event conversation here).</summary>
+    public event Action<ClientSession>? PlayerMoving;
 
     public WorldFeature(
         IOptions<GameServerOptions> options,
@@ -65,6 +89,7 @@ public sealed class WorldFeature : IGameFeature
         _inventory = inventory;
         _mapItems = mapItems;
         _npcs = npcs;
+        _combat = combat;
         _logger = logger;
         combat.Warp = Warp;
         spells.Warp = Warp;
@@ -175,7 +200,7 @@ public sealed class WorldFeature : IGameFeature
         _packets.PlayerMsg(session, "Welcome to Orake Classic.", ChatColor.BrightBlue);
         _packets.PlayerMsg(session, "Use 'F1-F5' to change chat channels.", ChatColor.BrightBlue);
 
-        // Phase 3: guild login check, market payouts.
+        PlayerJoined?.Invoke(session);
         foreach (var other in _sessions.Playing.ToList())
         {
             _packets.FriendsList(other, _mainServer.FindCharacterServer);
@@ -233,7 +258,7 @@ public sealed class WorldFeature : IGameFeature
             session.InGame = false;
             c.Sprite = c.SpriteOld;
 
-            // Phase 3: death, pets, instances, trade, deathmatch, party, guild.
+            PlayerLeaving?.Invoke(session);
 
             // VB6 re-warps everyone left on the map so their clients reload the player list.
             foreach (var other in _sessions.PlayingOnMap(c.Map).ToList())
@@ -289,7 +314,7 @@ public sealed class WorldFeature : IGameFeature
         }
         else
         {
-            // Phase 3: transformations ending on PvP maps, pets following, deathmatch teams, NPC regeneration.
+            MapChanging?.Invoke(session, c.Map, map);
             _packets.LeaveMap(session, c.Map);
             c.Map = map;
             c.X = (byte)x;
@@ -402,7 +427,7 @@ public sealed class WorldFeature : IGameFeature
             return;
         }
 
-        // Phase 3: leaving an open event conversation.
+        PlayerMoving?.Invoke(session);
         if (session.InSpec != 0)
         {
             _packets.PlayerXY(session);
@@ -543,8 +568,11 @@ public sealed class WorldFeature : IGameFeature
         switch ((TileType)tile.Type)
         {
             case TileType.Warp:
-                // Phase 3: instanced maps and party warps.
-                Warp(session, tile.Data1, tile.Data2, tile.Data3);
+                if (WarpTileOverride?.Invoke(session, tile) != true)
+                {
+                    Warp(session, tile.Data1, tile.Data2, tile.Data3);
+                }
+
                 return true;
 
             case TileType.Heal:
@@ -562,10 +590,17 @@ public sealed class WorldFeature : IGameFeature
 
             case TileType.Trap:
                 _packets.ActionMsg(c.Map, "-" + tile.Data1, ChatColor.BrightRed, ActionMessageType.Scroll, c.X * 32, c.Y * 32, session);
-                // Phase 3: a lethal trap kills the player; until combat is ported it leaves them at 1 HP.
-                c.Vitals[(int)Vital.Hp] = Math.Max(c.Vitals[(int)Vital.Hp] - tile.Data1, 1);
+                if (c.Vitals[(int)Vital.Hp] - tile.Data1 <= 0)
+                {
+                    _combat.KillPlayer(session, null, TargetType.None);
+                    _packets.BattleMsg(session, "You've been killed by a trap.", ChatColor.BrightRed);
+                    return true;
+                }
+
+                c.Vitals[(int)Vital.Hp] -= tile.Data1;
                 _packets.BattleMsg(session, "You've been injured by a trap.", ChatColor.BrightRed);
                 _packets.Vital(session, Vital.Hp);
+                _combat.PartyVitals?.Invoke(session);
                 return true;
 
             case TileType.Threshold:
@@ -581,22 +616,8 @@ public sealed class WorldFeature : IGameFeature
 
                 return true;
 
-            case TileType.Shop:
-            case TileType.Bank:
-            case TileType.BankMember:
-            case TileType.Slide:
-            case TileType.Event:
-            case TileType.CtfRed:
-            case TileType.CtfBlue:
-            case TileType.Scripted:
-            case TileType.GuildWarp:
-            case TileType.GuildCreateWarp:
-            case TileType.Market:
-                _logger.LogDebug("Tile type {Type} is not ported yet (Phase 3)", (TileType)tile.Type);
-                return true;
-
             default:
-                return false;
+                return TileHandlers.TryGetValue((TileType)tile.Type, out var handler) && handler(session, tile, dir);
         }
     }
 

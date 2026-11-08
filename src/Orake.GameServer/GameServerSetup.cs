@@ -54,6 +54,13 @@ public static class GameServerSetup
         services.AddFeature<ItemFeature>();
         services.AddFeature<CombatFeature>();
         services.AddFeature<SpellFeature>();
+        // Phase 3 slices: each registers its services and features below its own marker.
+        // slice:shops-banks
+        // slice:trade-parties
+        // slice:events-quests
+        // slice:crafting-pets
+        // slice:guilds-social-market
+        // slice:minigames-misc
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
