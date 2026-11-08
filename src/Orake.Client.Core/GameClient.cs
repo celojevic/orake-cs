@@ -35,7 +35,11 @@ public sealed class GameClient : IDisposable
 
         Login = new LoginFeature(this);
         World = new WorldFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World })
+        EventSystem = new EventFeature(this);
+        Quests = new QuestFeature(this);
+        Party = new PartyFeature(this);
+        Minigames = new MinigameFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames })
         {
             feature.Register();
         }
@@ -54,6 +58,16 @@ public sealed class GameClient : IDisposable
     public LoginFeature Login { get; }
 
     public WorldFeature World { get; }
+
+    /// <summary>NPC conversations, event definitions, switch and variable names (VB6 <c>modEvents</c>).</summary>
+    public EventFeature EventSystem { get; }
+
+    public QuestFeature Quests { get; }
+
+    public PartyFeature Party { get; }
+
+    /// <summary>Deathmatch and capture the flag.</summary>
+    public MinigameFeature Minigames { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
