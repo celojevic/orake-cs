@@ -41,6 +41,12 @@ public sealed class ClientContext
 
     public int CursorTileY { get; set; }
 
+    /// <summary>
+    /// VB6 <c>HUDClose</c>: the minimap is shown (toggled by the minimap key and the button next to the bars;
+    /// <c>Render_Graphics</c> drew the minimap when this is set and the map allows it).
+    /// </summary>
+    public bool HudClose { get; set; }
+
     /// <summary>A line for the client's log (console and <c>client.log</c>).</summary>
     public Action<string> Log { get; init; } = _ => { };
 }
