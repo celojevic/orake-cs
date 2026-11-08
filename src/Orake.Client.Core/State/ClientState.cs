@@ -105,6 +105,33 @@ public sealed class ClientState
 
     public SessionState Session { get; } = new();
 
+    /// <summary>Our vitals, stats, spells, hotbar, target and buffs, and the per-player combat state.</summary>
+    public CombatState Combat { get; } = new();
+
+    /// <summary>The NPCs on the map (VB6 <c>MapNpc()</c>).</summary>
+    public MapNpcState MapNpcs { get; } = new();
+
+    /// <summary>The resource nodes on the map (VB6 <c>MapResource()</c>).</summary>
+    public MapResourceState MapResources { get; } = new();
+
+    /// <summary>Blood, animation instances and projectiles for the renderer.</summary>
+    public CombatVisuals Visuals { get; } = new();
+
+    /// <summary>NPC definitions (VB6 <c>Npc()</c>), 1-based.</summary>
+    public NpcDefinition[] Npcs { get; } = ContentArrays.New<NpcDefinition>(MaxNpcs);
+
+    /// <summary>Spell definitions (VB6 <c>Spell()</c>), 1-based.</summary>
+    public SpellDefinition[] Spells { get; } = ContentArrays.New<SpellDefinition>(MaxSpells);
+
+    /// <summary>Resource definitions (VB6 <c>Resource()</c>), 1-based.</summary>
+    public ResourceDefinition[] Resources { get; } = ContentArrays.New<ResourceDefinition>(MaxResources);
+
+    /// <summary>Animation definitions (VB6 <c>Animation()</c>), 1-based.</summary>
+    public AnimationDefinition[] Animations { get; } = ContentArrays.New<AnimationDefinition>(MaxAnimations);
+
+    /// <summary>Pet definitions (VB6 <c>Pet()</c>), 1-based.</summary>
+    public PetDefinition[] Pets { get; } = ContentArrays.New<PetDefinition>(MaxPets);
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];
