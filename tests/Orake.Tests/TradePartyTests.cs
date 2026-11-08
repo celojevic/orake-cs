@@ -64,6 +64,7 @@ public sealed class TradePartyTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GameServer:Port"] = "0",
+            ["GameServer:ListenAddress"] = "127.0.0.1",
             ["GameServer:DataDirectory"] = _dataDirectory,
             ["GameServer:MainServer:Host"] = "127.0.0.1",
             ["GameServer:MainServer:Port"] = "1",

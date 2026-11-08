@@ -42,6 +42,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
 {
     ["GameServer:Port"] = port.ToString(),
+    ["GameServer:ListenAddress"] = "127.0.0.1",
     ["GameServer:DataDirectory"] = dataDirectory,
     ["GameServer:MainServer:Host"] = "127.0.0.1",
     ["GameServer:MainServer:Port"] = "1", // no main server; the link just keeps retrying

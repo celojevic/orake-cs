@@ -90,6 +90,10 @@ settings replace the VB6 `network.ini` and the static parts of `options.ini`.
 
 Type `help` in either console for admin commands.
 
+Both servers listen on every network interface by default. Set `ListenAddress` (`GameServer:ListenAddress`,
+`MainServer:ListenAddress`) to `127.0.0.1` to accept connections from this machine only; the tests and the dev server
+do, so Windows doesn't ask for a firewall rule when they run.
+
 The game server is headless; its console replaces the VB6 server form. Players are named by character name or by
 connection slot (`#3`). Commands run on the game loop, so they are safe while players are online.
 
