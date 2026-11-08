@@ -37,11 +37,15 @@ public static class GameServerSetup
         services.AddSingleton<PlayerStats>();
         services.AddSingleton<GamePackets>();
         services.AddSingleton<PlayerPersistence>();
+        services.AddSingleton<Inventory>();
+        services.AddTicker<MapItemService>();
+        services.AddTicker<Progression>();
 
         // Game systems. Each registers its packet handlers at startup.
         services.AddFeature<WorldFeature>();
         services.AddFeature<AccountFeature>();
         services.AddFeature<ChatFeature>();
+        services.AddFeature<ItemFeature>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -53,6 +57,13 @@ public static class GameServerSetup
     {
         services.AddSingleton<T>();
         services.AddSingleton<IGameFeature>(sp => sp.GetRequiredService<T>());
+    }
+
+    /// <summary>A service with periodic logic run by the game loop.</summary>
+    private static void AddTicker<T>(this IServiceCollection services) where T : class, IGameTicker
+    {
+        services.AddSingleton<T>();
+        services.AddSingleton<IGameTicker>(sp => sp.GetRequiredService<T>());
     }
 
     /// <summary>

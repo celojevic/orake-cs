@@ -173,19 +173,22 @@ public sealed class GameWorldLoader : IHostedService
     private readonly GameWorld _world;
     private readonly IGameContentStores _stores;
     private readonly IMarketStore _market;
+    private readonly MapItemService _mapItems;
     private readonly ILogger<GameWorldLoader> _logger;
 
-    public GameWorldLoader(GameWorld world, IGameContentStores stores, IMarketStore market, ILogger<GameWorldLoader> logger)
+    public GameWorldLoader(GameWorld world, IGameContentStores stores, IMarketStore market, MapItemService mapItems, ILogger<GameWorldLoader> logger)
     {
         _world = world;
         _stores = stores;
         _market = market;
+        _mapItems = mapItems;
         _logger = logger;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await _world.LoadAsync(_stores, _market, cancellationToken);
+        _mapItems.SpawnAll();
         _logger.LogInformation("World ready: {Resources} resource nodes, market loaded", _world.Resources.Sum(r => r?.Length - 1 ?? 0));
     }
 

@@ -137,7 +137,7 @@ public sealed class GameplayTests : IAsyncLifetime
         Assert.Equal(new string(' ', 12), characters.ReadString()); // no characters yet
     }
 
-    private static async Task<int> CreateAndEnterAsync(TestClient client, string login, string characterName)
+    internal static async Task<int> CreateAndEnterAsync(TestClient client, string login, string characterName)
     {
         await client.SendAsync(NewAccount(login, "secret"));
         await client.ReceiveUntilAsync(ServerPacket.ClassesData);
@@ -201,7 +201,7 @@ public sealed class GameplayTests : IAsyncLifetime
         return p;
     }
 
-    private static async Task<T> Eventually<T>(Func<T> read, Func<T, bool> done)
+    internal static async Task<T> Eventually<T>(Func<T> read, Func<T, bool> done)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (true)
@@ -222,7 +222,7 @@ public sealed class GameplayTests : IAsyncLifetime
     }
 
     /// <summary>A minimal stand-in for the VB6 game client.</summary>
-    private sealed class TestClient : IDisposable
+    internal sealed class TestClient : IDisposable
     {
         private readonly TcpClient _client;
         private readonly NetworkStream _stream;
@@ -268,7 +268,7 @@ public sealed class GameplayTests : IAsyncLifetime
         public void Dispose() => _client.Dispose();
     }
 
-    private sealed class Received(ServerPacket id, byte[] body)
+    internal sealed class Received(ServerPacket id, byte[] body)
     {
         private readonly PacketReader _reader = new(body);
 
@@ -279,5 +279,7 @@ public sealed class GameplayTests : IAsyncLifetime
         public byte ReadByte() => _reader.ReadByte();
 
         public string ReadString() => _reader.ReadString();
+
+        public short ReadInt16() => _reader.ReadInt16();
     }
 }

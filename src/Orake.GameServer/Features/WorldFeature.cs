@@ -31,6 +31,8 @@ public sealed class WorldFeature : IGameFeature
     private readonly GamePackets _packets;
     private readonly PlayerStats _stats;
     private readonly PlayerPersistence _persistence;
+    private readonly Inventory _inventory;
+    private readonly MapItemService _mapItems;
     private readonly ILogger<WorldFeature> _logger;
 
     public WorldFeature(
@@ -43,6 +45,8 @@ public sealed class WorldFeature : IGameFeature
         GamePackets packets,
         PlayerStats stats,
         PlayerPersistence persistence,
+        Inventory inventory,
+        MapItemService mapItems,
         ILogger<WorldFeature> logger)
     {
         _options = options.Value;
@@ -54,12 +58,20 @@ public sealed class WorldFeature : IGameFeature
         _packets = packets;
         _stats = stats;
         _persistence = persistence;
+        _inventory = inventory;
+        _mapItems = mapItems;
         _logger = logger;
 
         _clients.SessionClosed += LeftGame;
         _mainServer.PlayerMessageReceived += (session, message) => _packets.PlayerMsg(session, message, ChatColor.White);
         _mainServer.RedeemItemReceived += (session, item, amount) =>
-            _logger.LogWarning("Redeemed item {Item} x{Amount} for {Name} not delivered: inventory is not ported yet (Phase 3)", item, amount, session.Name);
+        {
+            if (_inventory.IsValidItem(item))
+            {
+                _inventory.Give(session, item, amount);
+                _logger.LogInformation("{Name} redeemed {Amount} {Item} from a code", session.Name, amount, _inventory.ItemName(item));
+            }
+        };
     }
 
     public void Register(ClientPacketRouter router)
@@ -172,8 +184,17 @@ public sealed class WorldFeature : IGameFeature
             _packets.PlayerMsg(session, "You will lose all your items if you die on this server!", ChatColor.BrightRed);
         }
 
-        // Phase 3: remove leftover CTF flags from the inventory.
-        session.HighStat = HighestCombatStat(session);
+        if (_inventory.HasItem(session, Inventory.RedFlag) > 0)
+        {
+            _inventory.Take(session, Inventory.RedFlag, 10);
+        }
+
+        if (_inventory.HasItem(session, Inventory.BlueFlag) > 0)
+        {
+            _inventory.Take(session, Inventory.BlueFlag, 10);
+        }
+
+        session.HighStat = Progression.HighestCombatStat(session);
         _mainServer.AddPlayerOnline(session.Login, session.Name);
         c.Flag = 0;
         _packets.Flags(session, 0);
@@ -293,7 +314,7 @@ public sealed class WorldFeature : IGameFeature
             _packets.MapData(session, c.Map);
         }
 
-        _packets.MapItems(session);
+        _mapItems.SendAll(c.Map, session);
         _packets.MapNpcs(session);
         SendJoinMap(session);
         _packets.ResourceCache(session);
@@ -681,7 +702,7 @@ public sealed class WorldFeature : IGameFeature
         }
 
         _packets.PlayerMsg(session, "Your membership has expired.", ChatColor.BrightRed);
-        // Phase 3: move equipped members-only items to the inventory or bank (VB6 MemberUnEquipItem).
+        UnequipMemberItems(session);
         var map = _content.Maps[session.Map];
         if (map.IsMember > 0)
         {
@@ -692,18 +713,46 @@ public sealed class WorldFeature : IGameFeature
         _persistence.SaveAccount(session);
     }
 
-    /// <summary>The highest of Attack, Archery and Sorcery (VB6 <c>highStat</c>, used by combat).</summary>
-    private static int HighestCombatStat(ClientSession session)
+    /// <summary>
+    /// VB6 <c>MemberUnEquipItem</c>: members-only equipment goes to the inventory, else the bank, else is lost.
+    /// (VB6 also stripped every item from staff accounts, and its bank branch indexed the bank with the equipment
+    /// slot and an unset bank tab; here only members-only items move, into the first bank tab.)
+    /// </summary>
+    private void UnequipMemberItems(ClientSession session)
     {
-        var best = (int)Stat.Attack;
-        foreach (var stat in new[] { Stat.Archery, Stat.Sorcery })
+        var c = session.Character!;
+        _packets.PlayerMsg(session, "All members-only items that are currently equipped will either go into your inventory or bank. If your inventory and bank is full, you'll lose the items. If you were in an members-only area, then you will be automatically warped out.", ChatColor.BrightRed);
+        for (var slot = 1; slot <= GameConstants.EquipmentCount; slot++)
         {
-            if (PlayerStats.RawStat(session, (Stat)best) < PlayerStats.RawStat(session, stat))
+            var itemNum = c.Equipment[slot];
+            if (!_inventory.IsValidItem(itemNum) || _content.Items[itemNum].IsMember == 0)
             {
-                best = (int)stat;
+                continue;
             }
+
+            if (_inventory.FindOpenSlot(session, itemNum) > 0)
+            {
+                _inventory.Unequip(session, slot);
+                continue;
+            }
+
+            var bank = session.Banks.Tabs[1];
+            var bankSlot = _inventory.FindOpenBankSlot(bank, itemNum);
+            if (bankSlot > 0)
+            {
+                bank.Items[bankSlot].Value = bank.Items[bankSlot].ItemNum == itemNum ? bank.Items[bankSlot].Value + 1 : 1;
+                bank.Items[bankSlot].ItemNum = itemNum;
+                Inventory.CopyRandom(c.RandomEquipment[slot], bank.RandomItems[bankSlot]);
+                _persistence.SaveBanks(session);
+            }
+
+            c.Equipment[slot] = 0;
+            Inventory.ClearRandom(c.RandomEquipment[slot]);
         }
 
-        return best;
+        _packets.WornEquipment(session);
+        _packets.MapEquipment(session);
+        _persistence.SaveAccount(session);
+        _sessions.SendToMap(c.Map, _packets.PlayerData(session));
     }
 }
