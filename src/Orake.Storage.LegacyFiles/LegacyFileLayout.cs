@@ -45,11 +45,62 @@ public sealed class LegacyFileLayout
     }
 
     /// <summary>Writes a file atomically (temp file + replace), so a crash never leaves a half-written save.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> PathLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Writes a temp file and swaps it in. Writes to the same file are serialised (two saves of one account used to
+    /// collide on the shared temp file), and the swap is retried briefly while a reader still has the file open.
+    /// </summary>
+    /// <summary>Reads a whole file, waiting for a write of the same file to finish first.</summary>
+    public static async Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken)
+    {
+        var gate = PathLocks.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await File.ReadAllBytesAsync(path, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     public static async Task WriteAtomicAsync(string path, byte[] data, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        await File.WriteAllBytesAsync(temp, data, cancellationToken);
-        File.Move(temp, path, overwrite: true);
+        var gate = PathLocks.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temp, data, cancellationToken);
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, path, overwrite: true);
+                    return;
+                }
+                catch (IOException) when (attempt < 20)
+                {
+                    await Task.Delay(25, cancellationToken);
+                }
+                catch (UnauthorizedAccessException) when (attempt < 20)
+                {
+                    await Task.Delay(25, cancellationToken);
+                }
+            }
+        }
+        finally
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+
+            gate.Release();
+        }
     }
 }

@@ -173,7 +173,7 @@ public sealed class ContentEditorsTests : IAsyncLifetime
 
     // A saved item is 1206 bytes, over the 999-byte client packet limit on this branch; the map-event-editors slice
     // lifts the limit for mapper+ sessions. Remove the Skip once both are merged.
-    [Fact(Skip = "Needs the larger client packet limit for staff from the map-event-editors slice")]
+    [Fact]
     public async Task AnAdminSavedItemReachesOtherPlayersAndIsPersisted()
     {
         using var admin = await TestClient.ConnectAsync(_port);

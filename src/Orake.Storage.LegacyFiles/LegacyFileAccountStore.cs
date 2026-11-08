@@ -29,7 +29,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
             return null;
         }
 
-        return Vb6Binary.Read<Account>(await File.ReadAllBytesAsync(path, cancellationToken));
+        return Vb6Binary.Read<Account>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken));
     }
 
     public async Task SaveAsync(Account account, CancellationToken cancellationToken = default)
@@ -106,7 +106,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
             return;
         }
 
-        var reader = new Vb6Reader(await File.ReadAllBytesAsync(path, cancellationToken));
+        var reader = new Vb6Reader(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken));
         first.Visit(reader);
         second.Visit(reader);
     }
@@ -208,7 +208,7 @@ public sealed class LegacyFileGuildStore : IGuildStore
         try
         {
             var path = _layout.GuildFile(fileId);
-            return File.Exists(path) ? Vb6Binary.Read<Guild>(await File.ReadAllBytesAsync(path, cancellationToken)) : null;
+            return File.Exists(path) ? Vb6Binary.Read<Guild>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken)) : null;
         }
         finally
         {
@@ -298,7 +298,7 @@ public sealed class LegacyFileContentStore<T> : IContentStore<T> where T : class
         {
             var path = _pathFor(i);
             entries[i] = File.Exists(path)
-                ? Vb6Binary.Read<T>(await File.ReadAllBytesAsync(path, cancellationToken))
+                ? Vb6Binary.Read<T>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken))
                 : new T();
         }
 
