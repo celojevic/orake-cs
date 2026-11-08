@@ -9,12 +9,18 @@ public sealed class FrameDecoder
 {
     public const int DefaultMaxFrameLength = 8 * 1024 * 1024;
 
-    private readonly int _maxFrameLength;
+    private readonly Func<int> _maxFrameLength;
     private byte[] _buffer = new byte[8192];
     private int _start;
     private int _count;
 
     public FrameDecoder(int maxFrameLength = DefaultMaxFrameLength)
+        : this(() => maxFrameLength)
+    {
+    }
+
+    /// <summary>The limit is read for every packet, so it can depend on who is connected (e.g. staff).</summary>
+    public FrameDecoder(Func<int> maxFrameLength)
     {
         _maxFrameLength = maxFrameLength;
     }
@@ -52,7 +58,7 @@ public sealed class FrameDecoder
         }
 
         var length = BinaryPrimitives.ReadInt32LittleEndian(_buffer.AsSpan(_start, 4));
-        if (length <= 0 || length > _maxFrameLength)
+        if (length <= 0 || length > _maxFrameLength())
         {
             throw new InvalidDataException($"Invalid packet length {length}.");
         }

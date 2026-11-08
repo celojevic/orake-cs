@@ -15,7 +15,7 @@ namespace Orake.GameServer.Networking;
 /// </summary>
 public sealed class ClientListener : BackgroundService
 {
-    /// <summary>VB6 disconnects clients that send a packet of 1000 bytes or more.</summary>
+    /// <summary>VB6 disconnects clients that send a packet of 1000 bytes or more (except in-game mappers and up).</summary>
     public const int MaxClientPacketLength = 999;
 
     private const string LostConnectionMessage = "You have lost connection to the server!";
@@ -154,7 +154,10 @@ public sealed class ClientListener : BackgroundService
             return;
         }
 
-        var session = new ClientSession(new PacketConnection(slot, socket, MaxClientPacketLength));
+        // VB6 let in-game staff of mapper level and above send bigger packets (map saves, editors).
+        ClientSession? session = null;
+        session = new ClientSession(new PacketConnection(slot, socket, () =>
+            session is { IsPlaying: true, Access: >= (byte)Orake.Common.Game.AccessLevel.Mapper } ? FrameDecoder.DefaultMaxFrameLength : MaxClientPacketLength));
         _sessions.Add(session);
         _logger.LogInformation("Client {Slot} connected from {Address}", slot, session.Connection.RemoteAddress);
 

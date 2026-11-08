@@ -392,6 +392,11 @@ These are bug fixes. The wire format and the data files are unchanged.
 #### Admin commands
 #### Content editors
 #### Map and event editors
+- Mappers (and above) who are in game may again send packets of 1000 bytes or more, as in VB6: the port dropped every client packet over 999 bytes, so a whole map could never be saved. Other clients are still disconnected for such packets.
+- A map save is read into a new map and only replaces the old one when the packet is complete. VB6 cleared the map first and kept whatever a truncated packet left behind; it also ReDim'd tile and sub-event arrays to whatever size the client claimed, so impossible counts are now refused before allocating.
+- Autotile values arrive as Longs and are stored as Bytes; values above 255 are truncated instead of raising VB6's overflow error.
+- Saving an event sends the new definition to every player in game. VB6 only stored it, so players kept the old event until they logged in again.
+- Kept: a map save "warps" everyone on the map (the mapper included) to where they stand, so their clients see the new revision and reload the map; NPCs and map items respawn from the new map.
 #### Server console
 
 Kept on purpose, because they decide game balance (flag them if they should change):

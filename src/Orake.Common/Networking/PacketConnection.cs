@@ -13,6 +13,12 @@ public sealed class PacketConnection : IDisposable
     private int _closed;
 
     public PacketConnection(int slot, Socket socket, int maxFrameLength = FrameDecoder.DefaultMaxFrameLength)
+        : this(slot, socket, () => maxFrameLength)
+    {
+    }
+
+    /// <summary>A connection whose packet size limit is read for every packet.</summary>
+    public PacketConnection(int slot, Socket socket, Func<int> maxFrameLength)
     {
         Slot = slot;
         _socket = socket;
