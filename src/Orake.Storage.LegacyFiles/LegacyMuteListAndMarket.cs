@@ -82,7 +82,7 @@ public sealed class LegacyMarketStore : IMarketStore
 
     public async Task<GameMarket> LoadAsync(CancellationToken cancellationToken = default) =>
         File.Exists(_path)
-            ? Vb6Binary.Read<GameMarket>(await File.ReadAllBytesAsync(_path, cancellationToken))
+            ? Vb6Binary.Read<GameMarket>(await LegacyFileLayout.ReadAllBytesAsync(_path, cancellationToken))
             : new GameMarket();
 
     public async Task SaveAsync(GameMarket market, CancellationToken cancellationToken = default)
