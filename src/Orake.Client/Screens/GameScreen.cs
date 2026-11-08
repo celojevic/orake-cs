@@ -16,6 +16,9 @@ public sealed class GameScreen : IScreen
         Entities = new EntityRenderer(context);
         Effects = new ScreenEffects(context);
         Hud = new Hud(context);
+        context.Map = Map;
+        context.Entities = Entities;
+        context.Effects = Effects;
         context.Client.Events.MapLoaded += Map.OnMapLoaded;
         context.Client.Events.MapMusic += context.Sound.PlayMusic;
     }

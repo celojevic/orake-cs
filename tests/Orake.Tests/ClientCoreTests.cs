@@ -186,3 +186,42 @@ internal sealed class ClientTestServer : IAsyncDisposable
         }
     }
 }
+
+public sealed class ClientTimerTests
+{
+    [Fact]
+    public void TheOneSecondTimersRunOnlyInGameAndOncePerSecond()
+    {
+        using var client = new GameClient();
+        var state = client.State;
+        state.Session.GameSecondsPerSecond = 30;
+        state.Session.GameSeconds = 50;
+        state.Session.GameMinutes = 59;
+        state.Session.GameHours = 23;
+        state.Session.CtfTime = 2;
+        state.WorldBlessTimer1 = 1;
+        state.Combat.Buffs[1].Type = BuffType.AddHp;
+        state.Combat.Buffs[1].Timer = 5;
+        var seconds = 0;
+        client.Events.SecondElapsed += () => seconds++;
+
+        client.Update(1_000); // not in game yet: nothing runs
+        Assert.Equal(50, state.Session.GameSeconds);
+
+        state.InGame = true;
+        client.Update(1_500); // first second not up yet
+        Assert.Equal(0, seconds);
+        client.Update(2_100);
+        Assert.Equal(1, seconds);
+        Assert.Equal((0, 0, 0), (state.Session.GameHours, state.Session.GameMinutes, state.Session.GameSeconds)); // 23:59:50 + 30 s wraps
+        Assert.Equal(1, state.Session.CtfTime);
+        Assert.Equal(0, state.WorldBlessTimer1);
+        Assert.Equal(4, state.Combat.Buffs[1].Timer);
+
+        client.Update(2_500); // same second
+        Assert.Equal(1, seconds);
+        client.Update(3_200);
+        Assert.Equal(2, seconds);
+        Assert.Equal(30, state.Session.GameSeconds);
+    }
+}

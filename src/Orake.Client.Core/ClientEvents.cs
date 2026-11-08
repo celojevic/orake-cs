@@ -32,6 +32,9 @@ public sealed class ClientEvents
     /// <summary>Play this music file, or stop the music when null (MapDone).</summary>
     public event Action<string?>? MapMusic;
 
+    /// <summary>Once a second while in game, after <see cref="GameClient.Update"/> ran the VB6 one-second timers (front ends hang their own, e.g. stamina, here).</summary>
+    public event Action? SecondElapsed;
+
     /// <summary>After each handled packet, for diagnostics and tests.</summary>
     public event Action<ServerPacket>? PacketHandled;
 
@@ -50,6 +53,8 @@ public sealed class ClientEvents
     internal void RaiseMapLoaded() => MapLoaded?.Invoke();
 
     internal void RaiseMapMusic(string? file) => MapMusic?.Invoke(file);
+
+    internal void RaiseSecondElapsed() => SecondElapsed?.Invoke();
 
     internal void RaisePacketHandled(ServerPacket packet) => PacketHandled?.Invoke(packet);
 }
