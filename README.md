@@ -34,7 +34,12 @@ and passes its tests.
      NPC logic (aggro by range and moral, guards, BFS pathfinding, big NPCs, NPC-vs-NPC fights, respawns),
      melee and rage attacks on NPCs, NPC melee/ranged attacks on players, drops (lucky rings), boss kill
      counters, death and respawn with VB6's item-loss rules, resource gathering and respawn, targeting, the game
-     clock, HP/MP regeneration. PvP and player shooting come next (3b part 2).
+     clock, HP/MP regeneration.
+   - **3b part 2 and 3c PvP, ranged combat and spells (done):** player-vs-player melee and shooting (safe zones,
+     single-attacker maps, level range, arenas, PK status, counters), ammo, line of sight, rage projectiles,
+     spell casting (cast times, cooldowns, self/targeted/area/linear spells, heals, mana drain, buffs and
+     debuffs, transformations, counters, alchemy, warps), weapon area spells, damage and healing over time,
+     stuns, spell ranks, hotbar, NPC spells and heals.
    - 3c spells, 3d shops/banks/trade/parties, 3e events, quests, crafting, pets, guilds, market, deathmatch,
      instances.
 4. **Admin tooling and editors.**
@@ -185,6 +190,21 @@ These are bug fixes. The wire format and the data files are unchanged.
   half second while the time of day stayed wrong.
 - A respawned NPC starts without the previous NPC's stun, single-attacker lock or "recently hit" state.
 
+- **PvP rules are applied the same way everywhere.** VB6 repeated the safe-zone / single-attacker / level-range
+  checks in six places with small differences. Notably, its check for "the weapon casts a helpful spell" could
+  never be true, so a weapon with *any* cast spell could shoot players in safe zones; only helpful spells skip
+  the rules now.
+- Killing a player clears other players' targets on them (VB6 compared the target number with the target type).
+- The party drop bonus from lucky rings counts party members on the map (VB6 counted player slots 1-4).
+- A damage-over-time spell cast by an NPC keeps track of that; VB6 treated a player caster whose PvP check
+  failed as an NPC slot.
+- NPC healing (spells and heal-over-time) is capped at the NPC's maximum HP.
+- Spell sounds for NPC targets are sent to the map (VB6 used the NPC's slot number as a player number).
+- An NPC "line" heal heals the caster (VB6 changed the NPC whose slot matched a player's).
+- Linear spells send each tile's animation once (VB6 re-sent the whole line range² times).
+- A targeted area spell out of range is not cast (VB6 showed "Target not in range" and cast it anyway).
+- Projectiles and rage hits ignore empty NPC slots and players on other maps.
+
 Kept on purpose, because they decide game balance (flag them if they should change):
 
 - Blocking adds 1 damage (VB6 subtracted the Boolean `True`, which is -1).
@@ -192,6 +212,11 @@ Kept on purpose, because they decide game balance (flag them if they should chan
 - On death, the equipment step looks up the item whose *number* equals the equipment slot instead of the
   equipped item, so it rarely unequips anything; the whole inventory is still dropped.
 - Resources on the outermost row/column of a map can't be harvested.
+- Player dodge and parry, and NPC parry, never succeed (the VB6 functions always returned False).
+- Area spells from weapons cost no mana and only hit players standing on the centre tile.
+- Rage projectiles go through the melee attack, so they only hit targets right in front.
+- NPCs cast a random spell slot each time (which may be empty), and area NPC spells hit one player.
+- Area debuffs do nothing outside "single" and safe maps (VB6 had no branch for them).
 - Aggressive NPCs attack half as often as their 1-second timer allows (VB6 flips a coin each tick between
   casting a spell and attacking, even for NPCs without spells).
 

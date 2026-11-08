@@ -67,7 +67,6 @@ public sealed class PlayerTimers : IGameTicker
             session.SingleAttackerTimer = 0;
         }
 
-        // Phase 3: finishing spell casts (player and pet).
 
         if (session.InDeath && session.DeathTimer <= now)
         {
@@ -114,11 +113,23 @@ public sealed class PlayerTimers : IGameTicker
         _combat.PlayerAttackAnimation(session);
         if (session.Target > 0 && weapon.Projectile > 0)
         {
-            // Phase 3: ranged rage attacks.
+            switch (session.TargetType)
+            {
+                case TargetType.Npc:
+                    _combat.TryPlayerShootNpc(session, session.Target, spec: true);
+                    break;
+                case TargetType.Player when _sessions[session.Target] is { } victim:
+                    _combat.TryPlayerShootPlayer(session, victim, spec: true);
+                    break;
+            }
         }
         else
         {
-            // Phase 3: rage attacks against players.
+            foreach (var other in _sessions.All.Where(o => o != session && o.Character is not null).ToList())
+            {
+                _combat.TryPlayerAttackPlayer(session, other, spec: true);
+            }
+
             for (var slot = 1; slot <= GameConstants.MaxMapNpcs && session.Character is not null; slot++)
             {
                 _combat.TryPlayerAttackNpc(session, slot, spec: true);
@@ -144,7 +155,7 @@ public sealed class PlayerTimers : IGameTicker
             {
                 _progression.SetVital(session, vital, c.Vitals[(int)vital] + Math.Max(PlayerStats.CLng(max / 10.0), 2));
                 _packets.Vital(session, vital);
-                // Phase 3: party vitals.
+                _combat.PartyVitals?.Invoke(session);
             }
         }
     }

@@ -134,6 +134,20 @@ public enum TargetType : byte
     Pet,
 }
 
+/// <summary>VB6 <c>spelltype</c>.</summary>
+public enum SpellType : byte
+{
+    DamageHp = 0,
+    DamageMp,
+    HealHp,
+    HealMp,
+    Warp,
+    Buff,
+    Pet,
+    Alchemy,
+    Counter,
+}
+
 public enum BuffType
 {
     None = 0,

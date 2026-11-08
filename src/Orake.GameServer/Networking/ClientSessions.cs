@@ -69,7 +69,15 @@ public sealed class ClientSession
     public byte InSpec;
     public int CurrentEvent;
     public int StunDuration;
+    /// <summary>Spell slot being cast (0 = none), when the cast started, and at whom.</summary>
     public int SpellBufferSpell;
+    public long SpellBufferTimer;
+    public int SpellBufferTarget;
+    public TargetType SpellBufferTargetType;
+    /// <summary>When each spell slot can be cast again.</summary>
+    public readonly long[] SpellCooldowns = new long[GameConstants.MaxPlayerSpells + 1];
+    public readonly OverTimeEffect[] Dots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+    public readonly OverTimeEffect[] Hots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
     public bool InDeathMatch;
     public byte DeathMatchTeamChoice;
     public int DeathMatchIndex;
@@ -117,6 +125,56 @@ public sealed class ClientSession
     // Flood protection (VB6 DataTimer / DataPackets).
     internal long FloodWindowEnd;
     internal int PacketsInWindow;
+}
+
+/// <summary>A damage- or heal-over-time spell on a player or NPC (VB6 <c>DoTRec</c>).</summary>
+public sealed class OverTimeEffect
+{
+    public bool Used;
+    public int Spell;
+    public long Timer;
+    public long StartTime;
+    /// <summary>Who cast it: a player slot or (for NPC spells) a map NPC slot.</summary>
+    public int Caster;
+    public TargetType CasterType;
+    public Stat Stat;
+
+    public void Clear()
+    {
+        Used = false;
+        Spell = 0;
+        Timer = 0;
+        StartTime = 0;
+        Caster = 0;
+    }
+
+    /// <summary>VB6 <c>AddDoT_*</c> / <c>AddHoT_*</c>: refresh the same spell, else take the first free slot.</summary>
+    public static void Add(OverTimeEffect[] effects, int spell, int caster, TargetType casterType, Stat stat, long now)
+    {
+        for (var i = 1; i < effects.Length; i++)
+        {
+            var e = effects[i];
+            if (e.Spell == spell || !e.Used)
+            {
+                e.Used = true;
+                e.Spell = spell;
+                e.Timer = now;
+                e.StartTime = now;
+                e.Caster = caster;
+                e.CasterType = casterType;
+                e.Stat = stat;
+                return;
+            }
+        }
+    }
+
+    public static void ClearAll(OverTimeEffect[] effects)
+    {
+        foreach (var e in effects.Skip(1))
+        {
+            e.Clear();
+        }
+    }
 }
 
 /// <summary>The connection slots (1..MaxPlayers). Accessed only from the game loop.</summary>

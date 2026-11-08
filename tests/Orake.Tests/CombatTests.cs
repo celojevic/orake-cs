@@ -19,6 +19,7 @@ public sealed class CombatTests : IAsyncLifetime
     private const int Bone = 1;
     private const int Rat = 1;
     private const int Ogre = 2;
+    private const int Heal = 1;
 
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "orake-tests", Guid.NewGuid().ToString("N"));
     private IHost _server = null!;
@@ -62,6 +63,8 @@ public sealed class CombatTests : IAsyncLifetime
         lair.Tiles[5, 6].Type = (byte)TileType.NpcSpawn;
         lair.Tiles[5, 6].Data1 = 1;
         await stores.Maps.SaveAsync(78, lair);
+        await stores.Maps.SaveAsync(79, new MapDefinition { Name = "Field".PadRight(20) });
+        await stores.Spells.SaveAsync(Heal, new SpellDefinition { Name = "Heal".PadRight(20), Type = (byte)SpellType.HealHp, Vital = 10, CooldownTime = 5 });
 
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -143,6 +146,73 @@ public sealed class CombatTests : IAsyncLifetime
         var respawn = await client.ReceiveUntilAsync(ServerPacket.CheckForMap);
         respawn.ReadInt32();
         Assert.Equal(77, respawn.ReadInt32());
+    }
+
+    [Fact]
+    public async Task PlayersCanFightOnPvpMaps()
+    {
+        using var attacker = await TestClient.ConnectAsync(_port);
+        await CreateAndEnterAsync(attacker, "gwen", "Gwen");
+        using var victim = await TestClient.ConnectAsync(_port);
+        await CreateAndEnterAsync(victim, "hugo", "Hugo");
+
+        var loop = _server.Services.GetRequiredService<GameLoop>();
+        var sessions = _server.Services.GetRequiredService<ClientSessions>();
+        var world = _server.Services.GetRequiredService<Orake.GameServer.Features.WorldFeature>();
+        await loop.InvokeAsync(() =>
+        {
+            var gwen = sessions.Playing.Single(s => s.Name == "Gwen");
+            var hugo = sessions.Playing.Single(s => s.Name == "Hugo");
+            gwen.Character!.Stats[(int)Stat.Attack] = 200;
+            world.Warp(gwen, 79, 5, 5);
+            world.Warp(hugo, 79, 5, 6);
+            gwen.Character.Dir = (byte)Direction.Down;
+            return 0;
+        });
+
+        foreach (var client in new[] { attacker, victim })
+        {
+            await client.ReceiveUntilAsync(ServerPacket.CheckForMap);
+            var needMap = PacketWriter.ForMessage(ClientPacket.NeedMap);
+            needMap.WriteByte(1);
+            await client.SendAsync(needMap);
+            await client.ReceiveUntilAsync(ServerPacket.MapDone);
+        }
+
+        var attack = PacketWriter.ForMessage(ClientPacket.Attack);
+        attack.WriteByte(0);
+        await attacker.SendAsync(attack);
+
+        // The hit shows over Hugo's tile.
+        var hit = await victim.ReceiveUntilAsync(ServerPacket.ActionMsg, r => r.ReadString().StartsWith('-'));
+        hit.ReadString();
+        hit.ReadInt32();
+        hit.ReadInt32();
+        Assert.Equal(5 * 32, hit.ReadInt32());
+        Assert.Equal(6 * 32, hit.ReadInt32());
+    }
+
+    [Fact]
+    public async Task CastingAHealPutsTheSpellOnCooldown()
+    {
+        using var client = await TestClient.ConnectAsync(_port);
+        await CreateAndEnterAsync(client, "ivy", "Ivy");
+        var loop = _server.Services.GetRequiredService<GameLoop>();
+        var sessions = _server.Services.GetRequiredService<ClientSessions>();
+        await loop.InvokeAsync(() => sessions.Playing.Single().Character!.Spells[1] = Heal);
+
+        var cast = PacketWriter.ForMessage(ClientPacket.Cast);
+        cast.WriteInt32(1);
+        cast.WriteInt32(0);
+        await client.SendAsync(cast);
+
+        var cooldown = await client.ReceiveUntilAsync(ServerPacket.Cooldown);
+        Assert.Equal(1, cooldown.ReadInt32());
+
+        // A second cast is refused while cooling down.
+        await client.SendAsync(cast);
+        var refused = await client.ReceiveUntilAsync(ServerPacket.BattleMsg);
+        Assert.Equal("Spell hasn't cooled down yet!", refused.ReadString());
     }
 
     [Theory]
