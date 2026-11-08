@@ -113,7 +113,7 @@ public sealed class MainServerHub : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stoppingToken = stoppingToken;
-        var listener = new TcpListener(IPAddress.Any, _options.Port);
+        var listener = new TcpListener(IPAddress.Parse(_options.ListenAddress), _options.Port);
         try
         {
             listener.Start();

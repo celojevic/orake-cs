@@ -5,6 +5,12 @@ public sealed class MainServerOptions
 {
     public const string SectionName = "MainServer";
 
+    /// <summary>
+    /// The address to listen on: "0.0.0.0" (every network interface, the default, needed for players on other machines)
+    /// or e.g. "127.0.0.1" for this machine only (tests and local development; Windows doesn't ask for a firewall rule).
+    /// </summary>
+    public string ListenAddress { get; set; } = "0.0.0.0";
+
     /// <summary>TCP port game servers connect to.</summary>
     public int Port { get; set; } = 7090;
 
