@@ -51,8 +51,12 @@ public sealed class GameServerIntegrationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _gameServer.StopAsync();
-        _gameServer.Dispose();
+        if (_gameServer is not null)
+        {
+            await _gameServer.StopAsync();
+            _gameServer.Dispose();
+        }
+
         await _hub.StopAsync(CancellationToken.None);
         _hub.Dispose();
         if (Directory.Exists(_dataDirectory))

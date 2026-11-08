@@ -33,6 +33,7 @@ public sealed class WorldFeature : IGameFeature
     private readonly PlayerPersistence _persistence;
     private readonly Inventory _inventory;
     private readonly MapItemService _mapItems;
+    private readonly NpcService _npcs;
     private readonly ILogger<WorldFeature> _logger;
 
     public WorldFeature(
@@ -47,6 +48,8 @@ public sealed class WorldFeature : IGameFeature
         PlayerPersistence persistence,
         Inventory inventory,
         MapItemService mapItems,
+        NpcService npcs,
+        Combat combat,
         ILogger<WorldFeature> logger)
     {
         _options = options.Value;
@@ -60,7 +63,9 @@ public sealed class WorldFeature : IGameFeature
         _persistence = persistence;
         _inventory = inventory;
         _mapItems = mapItems;
+        _npcs = npcs;
         _logger = logger;
+        combat.Warp = Warp;
 
         _clients.SessionClosed += LeftGame;
         _mainServer.PlayerMessageReceived += (session, message) => _packets.PlayerMsg(session, message, ChatColor.White);
@@ -315,7 +320,7 @@ public sealed class WorldFeature : IGameFeature
         }
 
         _mapItems.SendAll(c.Map, session);
-        _packets.MapNpcs(session);
+        _npcs.SendAll(c.Map, session);
         SendJoinMap(session);
         _packets.ResourceCache(session);
         session.GettingMap = false;

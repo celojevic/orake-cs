@@ -30,10 +30,13 @@ and passes its tests.
      items), consumables (potions with cooldowns, buffs, experience, badges, world blessings, membership),
      spell books, containers, name-change items, map items (tile spawns, drops, pickups, ownership and despawn
      timers), experience and levelling, buff timers, redeemed codes.
-   - 3b NPCs and combat, 3c spells, 3d shops/banks/trade/parties, 3e events, quests, crafting, pets, guilds,
-     market, deathmatch, instances.
-3. **Gameplay:** combat, NPCs, spells, items, then quests, events, pets, crafting, guilds, market, instances,
-   deathmatch.
+   - **3b NPCs and melee combat (done):** NPC spawning (spawn tiles, day/night, two-stage bosses), the half-second
+     NPC logic (aggro by range and moral, guards, BFS pathfinding, big NPCs, NPC-vs-NPC fights, respawns),
+     melee and rage attacks on NPCs, NPC melee/ranged attacks on players, drops (lucky rings), boss kill
+     counters, death and respawn with VB6's item-loss rules, resource gathering and respawn, targeting, the game
+     clock, HP/MP regeneration. PvP and player shooting come next (3b part 2).
+   - 3c spells, 3d shops/banks/trade/parties, 3e events, quests, crafting, pets, guilds, market, deathmatch,
+     instances.
 4. **Admin tooling and editors.**
 
 The `status` console command shows how many client packets have handlers so far.
@@ -169,6 +172,28 @@ These are bug fixes. The wire format and the data files are unchanged.
 - When membership expires, only members-only items are unequipped. VB6 also stripped staff of everything, and
   its bank fallback used the wrong bank slot and tab.
 - The legacy container picker no longer double-counts rare entries, which could hand out an empty item.
+- **NPCs regenerate HP on every map.** VB6 kept one regen timer for all maps and reset it after map 1, so only
+  map 1's NPCs ever healed; it also never cleared an NPC's "recently hit" flag, so a hit NPC never healed again.
+  NPCs now heal every 10 seconds, starting 5 seconds after their last hit (like players).
+- NPCs that can't find a path wander instead of walking up. VB6's pathfinder returned "up" when the target was
+  more than 40 steps away or at the map edge; it is now a breadth-first search.
+- An NPC hitting another NPC subtracts the victim NPC's defence. VB6 used the defence of the *player* whose
+  slot number matched the NPC.
+- NPC critical hits roll with the NPC's own stats. VB6 rolled them with the target player's slot number as the
+  NPC number.
+- NPCs that only appear by day or night are despawned once. VB6 re-sent "NPC died" for the empty slot every
+  half second while the time of day stayed wrong.
+- A respawned NPC starts without the previous NPC's stun, single-attacker lock or "recently hit" state.
+
+Kept on purpose, because they decide game balance (flag them if they should change):
+
+- Blocking adds 1 damage (VB6 subtracted the Boolean `True`, which is -1).
+- Players get no endurance experience for taking hits from NPCs below their total level.
+- On death, the equipment step looks up the item whose *number* equals the equipment slot instead of the
+  equipped item, so it rarely unequips anything; the whole inventory is still dropped.
+- Resources on the outermost row/column of a map can't be harvested.
+- Aggressive NPCs attack half as often as their 1-second timer allows (VB6 flips a coin each tick between
+  casting a spell and attacking, even for NPCs without spells).
 
 ## Needs checking with a real client
 
