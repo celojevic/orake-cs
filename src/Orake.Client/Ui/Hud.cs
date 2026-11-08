@@ -27,7 +27,14 @@ public sealed partial class Hud
 
     /// <summary>The windows drawn in the chat box's place while <see cref="InChat"/> (VB6 <c>DrawGUI</c>'s <c>Else</c> branch).</summary>
     public static readonly GuiWindowId[] ChatAreaDrawOrder =
-        [GuiWindowId.ChangeName, GuiWindowId.Currency, GuiWindowId.EventChat, GuiWindowId.QuestDialogue];
+        [GuiWindowId.ChangeName, GuiWindowId.Currency, GuiWindowId.EventChat, GuiWindowId.QuestDialogue, GuiWindowId.RecipeSelector];
+
+    /// <summary>
+    /// The VB6 forms shown as in-game windows, drawn after the whole HUD (also while <see cref="HideGui"/>, as the
+    /// forms were separate windows). They handle their own input in <see cref="HudWindow.Update"/>.
+    /// </summary>
+    public static readonly GuiWindowId[] FormDrawOrder =
+        [GuiWindowId.GuildAdmin, GuiWindowId.DeathMatch, GuiWindowId.MapReport, GuiWindowId.AdminPanel, GuiWindowId.Video];
 
     /// <summary>
     /// The windows in VB6 <c>DrawGUI</c> order, after the bars, party frames and map name. The captcha (a separate
@@ -91,6 +98,19 @@ public sealed partial class Hud
         Register(new GuildWindow(this));
         Register(new PetWindow(this));
         Register(new FriendsWindow(this));
+
+        // W3: market, crafting and the VB6 forms.
+        var market = new MarketSession();
+        Register(new MarketWindow(this));
+        Register(new AddMarketWindow(this));
+        Register(new MarketListWindow(this, market));
+        Register(new MarketTradeWindow(this, market));
+        Register(new RecipeSelectorWindow(this));
+        Register(new AdminPanelWindow(this));
+        Register(new MapReportWindow(this));
+        Register(new DeathMatchWindow(this));
+        Register(new GuildAdminWindow(this));
+        Register(new VideoWindow(this));
     }
 
     public ClientContext Context { get; }
@@ -135,8 +155,12 @@ public sealed partial class Hud
     /// <summary>VB6 <c>DragSpell</c>: the spell book slot being dragged.</summary>
     public int DragSpell { get; set; }
 
-    /// <summary>VB6 <c>ShowRecipeSelector</c> (drawn in the chat area by the crafting window; closed when walking).</summary>
-    public bool ShowRecipeSelector { get; set; }
+    /// <summary>VB6 <c>ShowRecipeSelector</c>: the <see cref="GuiWindowId.RecipeSelector"/> window, drawn in the chat area (closed when walking).</summary>
+    public bool ShowRecipeSelector
+    {
+        get => IsVisible(GuiWindowId.RecipeSelector);
+        set => SetVisible(GuiWindowId.RecipeSelector, value);
+    }
 
     /// <summary>
     /// A window's text field has the keyboard (VB6 <c>Market_Amount1Set</c> ... <c>Market_SearchSet</c>): movement and the
@@ -683,6 +707,14 @@ public sealed partial class Hud
         if (!HideGui)
         {
             DrawGui();
+        }
+
+        foreach (var id in FormDrawOrder)
+        {
+            if (IsVisible(id))
+            {
+                Window(id)?.Draw();
+            }
         }
 
         DrawInfo();
