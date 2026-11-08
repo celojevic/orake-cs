@@ -49,11 +49,15 @@ public sealed partial class Hud
         GuiWindowId.Pet, GuiWindowId.Captcha,
     ];
 
-    /// <summary>VB6's input order for typed text: market fields first, then currency, add-market and change-name boxes.</summary>
+    /// <summary>
+    /// VB6's input order for typed text: market fields first, then currency, add-market and change-name boxes. The
+    /// captcha (a VB6 form with its own text box) comes last.
+    /// </summary>
     private static readonly GuiWindowId[] TextInputOrder =
-        [GuiWindowId.MarketList, GuiWindowId.MarketTrade, GuiWindowId.Currency, GuiWindowId.AddMarket, GuiWindowId.ChangeName];
+        [GuiWindowId.MarketList, GuiWindowId.MarketTrade, GuiWindowId.Currency, GuiWindowId.AddMarket, GuiWindowId.ChangeName, GuiWindowId.Captcha];
 
     private readonly HudWindow?[] _windows = new HudWindow?[GuiLayout.WindowCount];
+    private readonly List<HudForm> _forms = [];
     private int _lastButtonSound;
     private long _lastLeftClick = -DoubleClickMs;
     private Point _lastLeftClickAt;
@@ -117,6 +121,20 @@ public sealed partial class Hud
         Register(new DeathMatchWindow(this));
         Register(new GuildAdminWindow(this));
         Register(new VideoWindow(this));
+
+        // W1: the player's own windows and small dialogs.
+        Register(new CurrencyWindow(this));
+        Register(new ChangeNameWindow(this));
+        Register(new DialogueWindow(this));
+        Register(new NewClassWindow(this));
+        Register(new NewsWindow(this));
+        Register(new CaptchaWindow(this));
+        var keybinds = new KeybindEditorForm(this);
+        RegisterForm(keybinds);
+        KeybindEditorRequested += keybinds.Show;
+        var bugReport = new BugReportForm(this);
+        RegisterForm(bugReport);
+        BugReportRequested += bugReport.Show;
     }
 
     public ClientContext Context { get; }
@@ -177,14 +195,23 @@ public sealed partial class Hud
     /// <summary>Frames drawn in the last second (VB6 <c>GameFPS</c>).</summary>
     public int Fps { get; private set; }
 
-    /// <summary>/bugreport or the "Report a Bug" text was clicked (VB6 <c>frmBugReport.Show</c>); no window for it yet.</summary>
+    /// <summary>/bugreport or the "Report a Bug" text was clicked (VB6 <c>frmBugReport.Show</c>); shows <see cref="BugReportForm"/>.</summary>
     public event Action? BugReportRequested;
 
-    /// <summary>The key binding editor key (VB6 <c>LoadKeybindEditor</c>); no window for it yet.</summary>
+    /// <summary>The key binding editor key or the options window's link (VB6 <c>LoadKeybindEditor</c>); shows <see cref="KeybindEditorForm"/>.</summary>
     public event Action? KeybindEditorRequested;
 
     /// <summary>Adds a window. A later registration for the same <see cref="GuiWindowId"/> replaces the earlier one (stubs are replaced this way).</summary>
     public void Register(HudWindow window) => _windows[(int)window.Id] = window;
+
+    /// <summary>Adds a modal form (a VB6 separate form); see <see cref="HudForm"/>.</summary>
+    public void RegisterForm(HudForm form) => _forms.Add(form);
+
+    /// <summary>The registered form of a type, or null.</summary>
+    public T? Form<T>() where T : HudForm => _forms.OfType<T>().FirstOrDefault();
+
+    /// <summary>The visible form on top, or null.</summary>
+    public HudForm? TopForm => _forms.Where(f => f.Visible).MaxBy(f => f.ShownAt);
 
     /// <summary>The registered window, or null.</summary>
     public HudWindow? Window(GuiWindowId id) => _windows[(int)id];
@@ -339,6 +366,9 @@ public sealed partial class Hud
 
     internal void RequestBugReport() => BugReportRequested?.Invoke();
 
+    /// <summary>VB6 <c>LoadKeybindEditor</c> (the keybinds key, the options window's "Customize Keybinds").</summary>
+    public void RequestKeybindEditor() => KeybindEditorRequested?.Invoke();
+
     /// <summary>Handles GUI input for this frame (sets <c>Input.MouseHandled</c>/<c>KeyboardCaptured</c> when it used them).</summary>
     public void Update(double elapsedMs)
     {
@@ -354,6 +384,15 @@ public sealed partial class Hud
         }
 
         var input = Context.Input;
+        if (TopForm is { } form)
+        {
+            // A form is modal: it takes the mouse and keyboard (VB6 forms had the focus).
+            form.Update(elapsedMs);
+            input.MouseHandled = true;
+            input.KeyboardCaptured = true;
+            return;
+        }
+
         if (!input.KeyboardCaptured)
         {
             HandleKeyPresses();
@@ -494,7 +533,7 @@ public sealed partial class Hud
 
         if (KeyBindings.WasReleased(input, keys.KeybindsKey))
         {
-            KeybindEditorRequested?.Invoke();
+            RequestKeybindEditor();
         }
 
         if (KeyBindings.WasReleased(input, keys.CyclePageKey))
@@ -724,6 +763,10 @@ public sealed partial class Hud
         }
 
         DrawInfo();
+        foreach (var form in _forms.Where(f => f.Visible).OrderBy(f => f.ShownAt))
+        {
+            form.Draw();
+        }
     }
 
     private void DrawGui()
