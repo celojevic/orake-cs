@@ -183,10 +183,14 @@ public sealed class LegacyCharacterNameRegistry : ICharacterNameRegistry
     }
 }
 
-/// <summary><c>guilds/Guild{fileId}.dat</c>.</summary>
+/// <summary>
+/// <c>guilds/Guild{fileId}.dat</c>. Loads, saves and deletes run one at a time in call order, so a load or delete
+/// never overtakes a save issued before it.
+/// </summary>
 public sealed class LegacyFileGuildStore : IGuildStore
 {
     private readonly LegacyFileLayout _layout;
+    private readonly SemaphoreSlim _lock = new(1, 1);
 
     public LegacyFileGuildStore(LegacyFileLayout layout)
     {
@@ -195,20 +199,82 @@ public sealed class LegacyFileGuildStore : IGuildStore
 
     public async Task<Guild?> LoadAsync(int fileId, CancellationToken cancellationToken = default)
     {
-        var path = _layout.GuildFile(fileId);
-        if (fileId == 0 || !File.Exists(path))
+        if (fileId <= 0)
         {
             return null;
         }
 
-        return Vb6Binary.Read<Guild>(await File.ReadAllBytesAsync(path, cancellationToken));
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var path = _layout.GuildFile(fileId);
+            return File.Exists(path) ? Vb6Binary.Read<Guild>(await File.ReadAllBytesAsync(path, cancellationToken)) : null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
     }
 
     /// <summary>Like VB6, a guild without a file id is not saved.</summary>
-    public Task SaveAsync(Guild guild, CancellationToken cancellationToken = default) =>
-        guild.FileId == 0
-            ? Task.CompletedTask
-            : LegacyFileLayout.WriteAtomicAsync(_layout.GuildFile(guild.FileId), Vb6Binary.Write(guild), cancellationToken);
+    public async Task SaveAsync(Guild guild, CancellationToken cancellationToken = default)
+    {
+        if (guild.FileId <= 0)
+        {
+            return;
+        }
+
+        var path = _layout.GuildFile(guild.FileId);
+        var data = Vb6Binary.Write(guild);
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            await LegacyFileLayout.WriteAtomicAsync(path, data, cancellationToken);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task DeleteAsync(int fileId, CancellationToken cancellationToken = default)
+    {
+        if (fileId <= 0)
+        {
+            return;
+        }
+
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            File.Delete(_layout.GuildFile(fileId));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<int> FindFreeFileIdAsync(int maxFileId, IReadOnlyCollection<int> reserved, CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            for (var id = 1; id <= maxFileId; id++)
+            {
+                if (!reserved.Contains(id) && !File.Exists(_layout.GuildFile(id)))
+                {
+                    return id;
+                }
+            }
+
+            return 0;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
 }
 
 /// <summary>Numbered content files such as <c>items/Item{n}.dat</c>.</summary>
