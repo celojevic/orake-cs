@@ -205,6 +205,14 @@ These are bug fixes. The wire format and the data files are unchanged.
 - A targeted area spell out of range is not cast (VB6 showed "Target not in range" and cast it anyway).
 - Projectiles and rage hits ignore empty NPC slots and players on other maps.
 
+<!-- Phase 3 slices: each adds its fixed bugs under its own heading. -->
+#### Shops and banks
+#### Trade and parties
+#### Events and quests
+#### Crafting and pets
+#### Guilds, friends and the market
+#### Deathmatch, CTF, Poison Wars, instances and misc
+
 Kept on purpose, because they decide game balance (flag them if they should change):
 
 - Blocking adds 1 damage (VB6 subtracted the Boolean `True`, which is -1).

@@ -7,9 +7,10 @@ namespace Orake.GameServer.Networking;
 
 /// <summary>
 /// One connected game client: the VB6 per-index <c>player</c> (the account) plus the <c>tempplayer</c> state.
-/// Only touched from the game loop.
+/// Only touched from the game loop. Systems with a lot of per-player state keep it in their own partial file
+/// (<c>ClientSession.*.cs</c>).
 /// </summary>
-public sealed class ClientSession
+public sealed partial class ClientSession
 {
     public ClientSession(PacketConnection connection)
     {
