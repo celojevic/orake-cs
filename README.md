@@ -10,7 +10,8 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | Main Server | `src/Orake.MainServer` | Ported |
 | Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
 | Client (networking and game state) | `src/Orake.Client.Core` | Ported (see "Client core") |
-| Client & DevSuite (rendering, input, windows) | – | Later (needs a new renderer, e.g. MonoGame) |
+| Client (rendering, input, windows) | `src/Orake.Client` (MonoGame) | Ported, untested with the real art (see "MonoGame client") |
+| DevSuite (editors) | – | Later |
 | Other tools | – | As needed |
 
 ### Game server phases
@@ -66,6 +67,8 @@ src/Orake.Storage.LegacyFiles storage backend: the VB6 data folder, byte-compati
 src/Orake.MainServer          main server
 src/Orake.GameServer          game server
 src/Orake.Client.Core         the game client without a renderer: connection, packet handlers, senders, state
+src/Orake.Client              the game client's MonoGame front end
+tools/Orake.DevServer         a game server with a small sample world and a ready account, for running the client
 tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
 
@@ -150,6 +153,43 @@ mismatches:
   of the packet. The client reads 1000.
 - NPC definitions: the VB6 client's `NpcRec` lacked `Animated` and had 18 stat requirements instead of 15 (same total
   size), so it misread `Stage2Npc2` and the requirements. The client uses the server's layout.
+
+## MonoGame client
+
+`src/Orake.Client` is the playable client: MonoGame (DesktopGL) on top of `Orake.Client.Core`. It reads the VB6 client's
+`Data Files` folder unchanged: the numbered PNGs under `graphics` (including the byte-swapped "encrypted" ones), the
+bitmap fonts in `graphics\fonts`, `sound` and `music`, and it keeps maps, content and data revisions in the same files
+as VB6 (`maps\mapN.map`, `data_revision.ini`, `cache\`). Options (`config.ini`) and key bindings (`keybinds.ini`) are
+read from and written next to the executable.
+
+```
+dotnet run --project src/Orake.Client -- --data "<game folder>\Data Files" --host 127.0.0.1 --port 8090
+```
+
+The drawing code is ported routine for routine from `modDirectDraw7` (`Render_Graphics`, `DrawGUI` and the window
+routines) onto a `SpriteBatch` with the same `RenderTexture`/`RenderText` primitives, into a fixed 800x600 (or the
+resolution chosen in the options) image that is scaled to the window.
+
+| Area | Where |
+|---|---|
+| Textures, fonts, colours, drawing primitives | `Graphics/` |
+| Camera, map layers and autotiles, weather, fog, tint, night, minimap, map sounds | `Rendering/MapRenderer*`, `Autotiles`, `WeatherSystem`, `MapSounds` |
+| Players, NPCs, pets, items, resources, projectiles, animations, names, bars, bubbles, movement | `Rendering/EntityRenderer*`, `EntityRules` |
+| Fades, flashes, thunder, death screen | `Rendering/ScreenEffects` |
+| Login, registration, character screens | `Screens/MenuScreen` |
+| GUI layout and buttons (`InitialiseGUI`), chat and commands, key bindings, movement and attack input | `Ui/GuiLayout`, `Ui/Hud*`, `Ui/Chat*`, `Input/`, `Ui/WorldInput` |
+| Every in-game window and the VB6 forms (admin panel, guild admin, DM, captcha, key bindings, bug report) | `Ui/Windows/` |
+
+Without the game's art (it isn't in this repository) every texture is a generated placeholder grid, so the client runs
+and can be tested anywhere. For testing:
+
+- `dotnet run --project tools/Orake.DevServer` starts a game server on a temporary sample world and prints its port;
+  the account `dev`/`dev` has a character ready.
+- `--login dev --password dev --character 1` logs in and enters the world; `--screenshot out.png --screenshot-after 2`
+  saves the screen and exits; `--open-window inventory,character:2` opens windows on entering.
+
+The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
+it happens.
 
 ## Storage backends
 
