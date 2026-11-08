@@ -85,6 +85,12 @@ public static class GameServerSetup
         // slice:content-editors
         // slice:map-event-editors
         // slice:server-console
+        services.AddSingleton<Operator.LogSwitches>();
+        services.ConfigureOptions<Operator.LogSwitchFilters>();
+        services.AddTicker<Operator.ShutdownCountdown>();
+        services.AddTicker<Operator.LoopStats>();
+        services.AddFeature<Operator.OperatorFeature>();
+        services.AddSingleton<Operator.ServerCommands>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -132,6 +138,7 @@ public static class GameServerSetup
         services.AddSingleton<IHighscoreStore, LegacyHighscoreStore>();
         services.AddSingleton<ISavedPositionStore, LegacySavedPositionStore>();
         services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
+        services.AddSingleton<IBlockedIpList, LegacyBlockedIpList>();
     }
 
     /// <summary>
