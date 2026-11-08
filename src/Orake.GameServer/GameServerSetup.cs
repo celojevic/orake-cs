@@ -84,6 +84,7 @@ public static class GameServerSetup
         // slice:admin-commands
         // slice:content-editors
         // slice:map-event-editors
+        services.AddFeature<MapEventEditorFeature>();
         // slice:server-console
         services.AddHostedService<FeatureRegistrar>();
 
