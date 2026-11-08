@@ -48,7 +48,13 @@ public sealed class GameClient : IDisposable
         Social = new SocialFeature(this);
         Admin = new AdminFeature(this);
         Session = new SessionFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting, Chat, Social, Admin, Session })
+        Npcs = new NpcFeature(this);
+        Combat = new CombatFeature(this);
+        Spells = new SpellFeature(this);
+        Pets = new PetFeature(this);
+        Resources = new ResourceFeature(this);
+        Animations = new AnimationFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting, Chat, Social, Admin, Session, Npcs, Combat, Spells, Pets, Resources, Animations })
         {
             feature.Register();
         }
@@ -95,6 +101,18 @@ public sealed class GameClient : IDisposable
     public AdminFeature Admin { get; }
 
     public SessionFeature Session { get; }
+
+    public NpcFeature Npcs { get; }
+
+    public CombatFeature Combat { get; }
+
+    public SpellFeature Spells { get; }
+
+    public PetFeature Pets { get; }
+
+    public ResourceFeature Resources { get; }
+
+    public AnimationFeature Animations { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
