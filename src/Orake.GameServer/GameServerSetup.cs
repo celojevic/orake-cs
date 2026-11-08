@@ -82,6 +82,8 @@ public static class GameServerSetup
         services.AddFeature<MiscFeature>();
         // Phase 4 slices: each registers its services and features below its own marker.
         // slice:admin-commands
+        services.AddTicker<WarnBotService>();
+        services.AddFeature<AdminFeature>();
         // slice:content-editors
         // slice:map-event-editors
         services.AddFeature<MapEventEditorFeature>();
@@ -126,6 +128,7 @@ public static class GameServerSetup
         services.AddSingleton<IGuildStore, LegacyFileGuildStore>();
         services.AddSingleton<ISecurityList, LegacySecurityList>();
         services.AddSingleton<IMuteList, LegacyMuteList>();
+        services.AddSingleton<IBanList, LegacyBanList>();
         services.AddSingleton<IMarketStore, LegacyMarketStore>();
         services.AddSingleton<IBossKillCounter, LegacyBossKillCounter>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
