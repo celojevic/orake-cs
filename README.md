@@ -391,6 +391,27 @@ These are bug fixes. The wire format and the data files are unchanged.
 
 #### Admin commands
 #### Content editors
+- The editor saves (items, NPCs, shops, spells, resources, animations, quests, pets) read the record from the
+  VB6 in-memory layout with `Vb6MemoryReader`, the reverse of `Vb6MemoryWriter`. Fixed strings now go through
+  code page 1252 both ways (bytes 0x80-0x9F were sent as raw control characters before), so text such as `€`
+  survives the editor round trip.
+- VB6 accepted index 0 (the unused entry, saved as e.g. `item0.dat`) and short packets; both are ignored now.
+- VB6 took the content revision the editor sends but never wrote it to `data_revision.ini` (its
+  `SaveDataRevision` read the file instead of writing it), so after a restart clients kept their cached copy of the
+  old content. The revision is now saved with every edit.
+- A recipe with a type above 255 raised an overflow in VB6 after the name had already been changed; the save is
+  now ignored as a whole.
+- `EditNews` had no access check, so any player could overwrite `news.txt`; it now needs developer access.
+  `news.txt` is created if missing (VB6's `Kill` failed when the file did not exist).
+- `NewClass` was accepted at any time from any player, so a player could pick classes over and over and stack the
+  class stats each time (VB6 never sends `SNewClass`, so no real client asks legitimately). It now only works once
+  after the server offers a choice (`ContentEditorFeature.OfferNewClass`, VB6 `SendNewClass`). VB6 also gave the
+  start spells to the player whose slot number equalled the spell's position in the class list instead of the
+  sender; they now go to the sender.
+- Kept: the editors need developer access (`ADMIN_DEVELOPER`); the edit requests are logged to `Orake.AdminLog`
+  with VB6's texts, except the recipe and pet editor requests, which VB6 did not log. Saves are logged too.
+- Kept: the revision comes from the editor (it is not incremented by the server), and 0 or less becomes 1.
+- Kept: after a save nothing else is refreshed (map NPCs and resource nodes read the definitions live, as in VB6).
 #### Map and event editors
 #### Server console
 

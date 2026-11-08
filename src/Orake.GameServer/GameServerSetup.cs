@@ -83,6 +83,7 @@ public static class GameServerSetup
         // Phase 4 slices: each registers its services and features below its own marker.
         // slice:admin-commands
         // slice:content-editors
+        services.AddFeature<ContentEditorFeature>();
         // slice:map-event-editors
         // slice:server-console
         services.AddHostedService<FeatureRegistrar>();
@@ -132,6 +133,7 @@ public static class GameServerSetup
         services.AddSingleton<IHighscoreStore, LegacyHighscoreStore>();
         services.AddSingleton<ISavedPositionStore, LegacySavedPositionStore>();
         services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
+        services.AddSingleton<INewsStore, LegacyNewsStore>();
     }
 
     /// <summary>
