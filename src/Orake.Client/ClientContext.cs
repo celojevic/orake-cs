@@ -33,13 +33,25 @@ public sealed class ClientContext
 
     public Camera Camera { get; } = new();
 
-    /// <summary>Milliseconds since the client started; use for every timer (VB6 <c>GetTickCount</c>).</summary>
+    /// <summary>
+    /// Milliseconds since the client started, for the front end's own timers. Times stored by the client core (attack,
+    /// flash, chat bubble, blood stamps ...) use <see cref="Environment.TickCount64"/>; compare those with that clock.
+    /// </summary>
     public long Tick { get; set; }
 
     /// <summary>Screen pixel tile under the mouse (VB6 <c>CurX</c>/<c>CurY</c>).</summary>
     public int CursorTileX { get; set; }
 
     public int CursorTileY { get; set; }
+
+    /// <summary>The world's map renderer (minimap and night switches live here), set by the game screen.</summary>
+    public MapRenderer? Map { get; set; }
+
+    /// <summary>The world's entity renderer (name display, crawl key), set by the game screen.</summary>
+    public EntityRenderer? Entities { get; set; }
+
+    /// <summary>Whole-screen effects (overlay), set by the game screen.</summary>
+    public ScreenEffects? Effects { get; set; }
 
     /// <summary>A line for the client's log (console and <c>client.log</c>).</summary>
     public Action<string> Log { get; init; } = _ => { };

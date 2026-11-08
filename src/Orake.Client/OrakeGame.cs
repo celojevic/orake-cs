@@ -125,6 +125,7 @@ public sealed class OrakeGame : Game
         _clock += gameTime.ElapsedGameTime.TotalMilliseconds;
         _context.Tick = (long)_clock;
         _client.ProcessIncoming();
+        _client.Update();
         _input.Update(IsActive);
         _messages.Update(_input);
         _screen.Update(gameTime);

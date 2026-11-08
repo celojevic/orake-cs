@@ -25,6 +25,7 @@ public sealed class GameClient : IDisposable
     private readonly ConcurrentQueue<byte[]> _incoming = new();
     private PacketConnection? _connection;
     private CancellationTokenSource? _receiveCancellation;
+    private long _nextSecond;
 
     public GameClient(IClientCache? cache = null, Action<string>? log = null)
     {
@@ -178,6 +179,40 @@ public sealed class GameClient : IDisposable
         }
 
         return handled;
+    }
+
+    /// <summary>
+    /// The client-side timers of the VB6 game loop (<c>GameLoop</c>'s 25 ms and 1 s blocks): spell cooldowns and the cast
+    /// lock every call, and once a second the game clock, buff timers, the capture the flag round, world blessings and
+    /// the captcha countdown. A front end calls this every frame while in game; <paramref name="now"/> is
+    /// <see cref="Environment.TickCount64"/> by default, the clock the handlers stamp times with.
+    /// </summary>
+    public void Update(long? now = null)
+    {
+        var tick = now ?? Environment.TickCount64;
+        if (!State.InGame)
+        {
+            _nextSecond = tick + 1000;
+            return;
+        }
+
+        Spells.Update(tick);
+        if (tick < _nextSecond)
+        {
+            return;
+        }
+
+        _nextSecond = tick + 1000;
+        foreach (var buff in State.Combat.Buffs)
+        {
+            if (buff.Type != 0 && buff.Timer > 0)
+            {
+                buff.Timer--;
+            }
+        }
+
+        Session.AdvanceSecond();
+        Events.RaiseSecondElapsed();
     }
 
     /// <summary>Processes packets until the condition holds; for tests and scripted clients.</summary>

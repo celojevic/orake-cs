@@ -232,6 +232,45 @@ public sealed class SessionFeature(GameClient client) : ClientFeature(client)
         return false;
     }
 
+    /// <summary>
+    /// The once-a-second part of the VB6 game loop that belongs to the session: the game clock moves on by
+    /// <c>GameSecondsPerSecond</c> (wrapping minutes and hours), the capture the flag round and the world blessings count
+    /// down, and the captcha countdown runs. Called by <see cref="GameClient.Update"/>.
+    /// </summary>
+    public void AdvanceSecond()
+    {
+        var session = State.Session;
+        session.GameSeconds += session.GameSecondsPerSecond;
+        if (session.CtfTime > 0)
+        {
+            session.CtfTime--;
+        }
+
+        if (session.GameSeconds > 59)
+        {
+            // VB6 reset the seconds to 0 and added its constant GameMinutesPerMinute (1).
+            session.GameSeconds = 0;
+            session.GameMinutes++;
+            if (session.GameMinutes > 59)
+            {
+                session.GameMinutes = 0;
+                session.GameHours = (session.GameHours + 1) % 24;
+            }
+        }
+
+        if (State.WorldBlessTimer1 > 0)
+        {
+            State.WorldBlessTimer1--;
+        }
+
+        if (State.WorldBlessTimer2 > 0)
+        {
+            State.WorldBlessTimer2--;
+        }
+
+        TickCaptcha();
+    }
+
     /// <summary>Counts the captcha down by one second (VB6 <c>check_captcha_time</c>); the front end calls it every second.</summary>
     public void TickCaptcha()
     {
