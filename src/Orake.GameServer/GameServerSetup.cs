@@ -57,6 +57,9 @@ public static class GameServerSetup
         // Phase 3 slices: each registers its services and features below its own marker.
         // slice:shops-banks
         // slice:trade-parties
+        services.AddSingleton<PartyService>();
+        services.AddSingleton<TradeService>();
+        services.AddFeature<TradePartyFeature>();
         // slice:events-quests
         // slice:crafting-pets
         // slice:guilds-social-market
