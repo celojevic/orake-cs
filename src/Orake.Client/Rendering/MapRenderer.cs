@@ -55,11 +55,8 @@ public sealed partial class MapRenderer
     /// <summary>VB6 <c>WeatherParticle()</c>.</summary>
     public WeatherSystem Weather { get; } = new();
 
-    /// <summary>
-    /// VB6 <c>HUDClose</c>: the minimap shows only while the HUD is closed. The HUD's toggle should set this
-    /// (VB6 toggled it from <c>modInput</c>).
-    /// </summary>
-    public bool HudClosed { get; set; }
+    /// <summary>VB6 <c>HUDClose</c>: the minimap shows only while it is set (the HUD toggles <see cref="ClientContext.HudClose"/>).</summary>
+    public bool HudClosed => _context.HudClose;
 
     /// <summary>VB6 <c>NightDisabled</c> (an option; night is drawn unless it is set).</summary>
     public bool NightDisabled { get; set; }
