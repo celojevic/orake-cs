@@ -257,7 +257,7 @@ public sealed class Progression : IGameTicker
                 _packets.Stats(session);
                 _packets.Vital(session, Vital.Hp);
                 _packets.Vital(session, Vital.Mp);
-                // Phase 3: party vitals.
+                PartyVitals?.Invoke(session);
             }
 
             // VB6 PotionLogic: a potion blocks another of its kind for two 1-second cycles.
@@ -304,6 +304,9 @@ public sealed class Progression : IGameTicker
             }
         }
     }
+
+    /// <summary>Party vitals after a buff ends (set by the party service).</summary>
+    public Action<ClientSession>? PartyVitals { get; set; }
 }
 
 public static class Grammar

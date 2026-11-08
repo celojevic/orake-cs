@@ -380,7 +380,7 @@ public sealed class Inventory
         _packets.Inventory(session);
         _packets.Vital(session, Vital.Hp);
         _packets.Vital(session, Vital.Mp);
-        // Phase 3: party vitals.
+        PartyVitals?.Invoke(session);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -595,4 +595,7 @@ public sealed class Inventory
 
         return 0;
     }
+
+    /// <summary>Party vitals after an equipment change (set by the party service).</summary>
+    public Action<ClientSession>? PartyVitals { get; set; }
 }
