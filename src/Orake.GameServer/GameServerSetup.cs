@@ -60,6 +60,12 @@ public static class GameServerSetup
         // slice:events-quests
         // slice:crafting-pets
         // slice:guilds-social-market
+        services.AddSingleton<GuildService>();
+        services.AddTicker<MarketService>();
+        services.AddFeature<GuildFeature>();
+        services.AddFeature<SocialFeature>();
+        services.AddFeature<MarketFeature>();
+        services.AddFeature<GroupWarpFeature>();
         // slice:minigames-misc
         services.AddHostedService<FeatureRegistrar>();
 
