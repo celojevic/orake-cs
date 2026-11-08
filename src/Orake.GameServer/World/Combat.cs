@@ -482,7 +482,7 @@ public sealed partial class Combat
 
     /// <summary>
     /// VB6 <c>CanPlayerAttackNpc</c> (melee): the NPC must be in front of the player. Talking to friendly NPCs goes
-    /// through here too; their events and quests are Phase 3.
+    /// through here too (<see cref="TalkToNpc"/>).
     /// </summary>
     public bool CanPlayerAttackNpc(ClientSession attacker, int slot, bool isSpell = false)
     {
@@ -1312,7 +1312,7 @@ public sealed partial class Combat
                 _packets.ActionMsg(c.Map, "You didn't get anything", ChatColor.BrightRed, ActionMessageType.Scroll, c.X * 32, c.Y * 32);
             }
 
-            // Phase 3: resource "warp" events.
+            ResourceDepleted?.Invoke(session, resourceNum);
             _packets.Animation(c.Map, resource.Animation, node.X, node.Y);
         }
         else
@@ -1331,7 +1331,13 @@ public sealed partial class Combat
         }
 
         MapSound(c.Map, node.X, node.Y, 4, resourceNum);
-        // Phase 3: quest "train" tasks.
+        ResourceHit?.Invoke(session, resourceNum);
         return true;
     }
+
+    /// <summary>A resource node was emptied: its chance-based "warp" events (set by the event service).</summary>
+    public Action<ClientSession, int>? ResourceDepleted { get; set; }
+
+    /// <summary>A resource was hit: quest "train" tasks (set by the quest service).</summary>
+    public Action<ClientSession, int>? ResourceHit { get; set; }
 }
