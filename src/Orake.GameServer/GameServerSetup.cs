@@ -22,6 +22,7 @@ public static class GameServerSetup
         services.AddAuthentication();
 
         services.AddSingleton<GameContent>();
+        services.AddHostedService<PendingSavesDrain>(); // first, so it stops last
         services.AddHostedService<GameContentLoader>();
         services.AddSingleton<GameWorld>();
         services.AddHostedService<GameWorldLoader>();

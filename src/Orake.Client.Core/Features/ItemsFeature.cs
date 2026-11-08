@@ -23,6 +23,7 @@ public sealed class ItemsFeature(GameClient client) : ClientFeature(client)
 
     public override void Register()
     {
+        ContentRecords.LoadCached(Client, DataRevision.Item, Items.Definitions);
         Handle(ServerPacket.UpdateItem, HandleUpdateItem);
         Handle(ServerPacket.PlayerInv, HandlePlayerInv);
         Handle(ServerPacket.PlayerInvUpdate, HandlePlayerInvUpdate);
@@ -108,13 +109,12 @@ public sealed class ItemsFeature(GameClient client) : ClientFeature(client)
 
     private void HandleUpdateItem(PacketReader r)
     {
-        var index = r.ReadInt32();
-        if (index is < 1 or > MaxItems || ItemPackets.ReadRecord<ItemDefinition>(r) is not { } item)
+        var index = ContentRecords.Read(Client, r, DataRevision.Item, Items.Definitions);
+        if (index == 0)
         {
             return;
         }
 
-        Items.Definitions[index] = item;
         ItemUpdated?.Invoke(index);
         InventoryChanged?.Invoke();
     }
@@ -260,31 +260,5 @@ internal static class ItemPackets
         }
 
         return rand;
-    }
-
-    /// <summary>
-    /// A content record sent as its raw VB6 memory bytes (VB6 <c>CopyMemory ByVal VarPtr(Item(n)), data(0), LenB(Item(n))</c>);
-    /// null when the packet is too short.
-    /// </summary>
-    public static T? ReadRecord<T>(PacketReader r) where T : class, IVb6Record, new()
-    {
-        var size = RecordSize<T>.Value;
-        if (r.Remaining < size)
-        {
-            return null;
-        }
-
-        var data = new byte[size];
-        for (var i = 0; i < size; i++)
-        {
-            data[i] = r.ReadByte();
-        }
-
-        return Vb6MemoryReader.Read<T>(data);
-    }
-
-    private static class RecordSize<T> where T : IVb6Record, new()
-    {
-        public static readonly int Value = Vb6MemoryWriter.SizeOf(new T());
     }
 }

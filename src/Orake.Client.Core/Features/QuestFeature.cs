@@ -18,7 +18,6 @@ public sealed class QuestFeature(GameClient client) : ClientFeature(client)
     public const int AcceptOrder = 1, CancelOrder = 2;
 
     /// <summary>VB6 <c>LenB(Quest(N))</c>: the size of a quest record as the server sends it.</summary>
-    private static readonly int QuestRecordSize = Vb6MemoryWriter.SizeOf(new QuestDefinition());
 
     /// <summary>A quest definition arrived (UpdateQuest), with its number.</summary>
     public event Action<int>? QuestUpdated;
@@ -40,6 +39,7 @@ public sealed class QuestFeature(GameClient client) : ClientFeature(client)
 
     public override void Register()
     {
+        ContentRecords.LoadCached(Client, DataRevision.Quest, State.Quests.Definitions);
         Handle(ServerPacket.UpdateQuest, HandleUpdateQuest);
         Handle(ServerPacket.PlayerQuest, HandlePlayerQuest);
         Handle(ServerPacket.QuestMessage, HandleQuestMessage);
@@ -103,20 +103,12 @@ public sealed class QuestFeature(GameClient client) : ClientFeature(client)
     /// <summary>VB6 <c>HandleUpdateQuest</c>: the quest's raw VB6 memory bytes. (VB6 also saved it to its quest cache.)</summary>
     private void HandleUpdateQuest(PacketReader r)
     {
-        var questNum = r.ReadInt32();
-        var data = new byte[QuestRecordSize];
-        for (var i = 0; i < data.Length; i++)
+        var questNum = ContentRecords.Read(Client, r, DataRevision.Quest, State.Quests.Definitions);
+        if (questNum == 0)
         {
-            data[i] = r.ReadByte();
-        }
-
-        if (r.HasFailed || !QuestState.IsValid(questNum))
-        {
-            Client.Log($"Quest {questNum} data was invalid; ignoring it.");
             return;
         }
 
-        State.Quests.Definitions[questNum] = Vb6MemoryReader.Read<QuestDefinition>(data);
         QuestUpdated?.Invoke(questNum);
     }
 
