@@ -477,7 +477,7 @@ public sealed class Inventory
             _mapItems.SpawnInSlot(i, 0, 0, c.Map, 0, 0);
             _playerLog.LogInformation("{Name} picked up {Item} at ({X},{Y}) in map {Map}", session.Name, message, c.X, c.Y, c.Map);
             _packets.ActionMsg(c.Map, message, ChatColor.White, ActionMessageType.Scroll, c.X * 32, c.Y * 32);
-            // Phase 3: quest "gather" tasks.
+            ItemGathered?.Invoke(session, itemNum);
             return;
         }
     }
@@ -552,7 +552,8 @@ public sealed class Inventory
 
         _playerLog.LogInformation("{Name} dropped {Item} x{Amount} at ({X},{Y}) in map {Map}", session.Name, ItemName(itemNum), amount, c.X, c.Y, c.Map);
         _packets.InventoryUpdate(session, slot);
-        // Phase 3: quest "gather" tasks.
+        // VB6 passed the inventory slot here instead of the item number.
+        ItemGathered?.Invoke(session, itemNum);
 
         // As in VB6, the spawn uses the requested amount and resets the owner timer to 30 seconds.
         if (isFlag)
@@ -598,4 +599,7 @@ public sealed class Inventory
 
     /// <summary>Party vitals after an equipment change (set by the party service).</summary>
     public Action<ClientSession>? PartyVitals { get; set; }
+
+    /// <summary>An item was picked up or dropped: quest "gather" tasks (set by the quest service).</summary>
+    public Action<ClientSession, int>? ItemGathered { get; set; }
 }

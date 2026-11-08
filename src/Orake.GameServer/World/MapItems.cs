@@ -258,4 +258,7 @@ public sealed class MapItemService : IGameTicker
         SendAll(map);
         _nextRespawn[map] = GameLoop.Now + RespawnMs;
     }
+
+    /// <summary>VB6 <c>MapRespawn</c>'s item part (event command): same as <see cref="ResetMap"/>.</summary>
+    public void RespawnMap(int map) => ResetMap(map);
 }
