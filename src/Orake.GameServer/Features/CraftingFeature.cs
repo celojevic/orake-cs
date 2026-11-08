@@ -10,7 +10,7 @@ namespace Orake.GameServer.Features;
 
 /// <summary>
 /// Crafting at craft tiles (VB6 modCrafting: HandleDragItemTile, HandleSelectRecipe, HandleRequestRecipe(s),
-/// ItemDraggedToTile, DoRecipeLogic and helpers). The recipe editor (RequestEditRecipe/SaveRecipe) is Phase 4.
+/// ItemDraggedToTile, DoRecipeLogic and helpers). The recipe editor is in <see cref="ContentEditorFeature"/>.
 /// </summary>
 public sealed class CraftingFeature : IGameFeature
 {

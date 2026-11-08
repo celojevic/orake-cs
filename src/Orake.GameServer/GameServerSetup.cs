@@ -85,6 +85,7 @@ public static class GameServerSetup
         services.AddTicker<WarnBotService>();
         services.AddFeature<AdminFeature>();
         // slice:content-editors
+        services.AddFeature<ContentEditorFeature>();
         // slice:map-event-editors
         services.AddFeature<MapEventEditorFeature>();
         // slice:server-console
@@ -136,6 +137,7 @@ public static class GameServerSetup
         services.AddSingleton<IHighscoreStore, LegacyHighscoreStore>();
         services.AddSingleton<ISavedPositionStore, LegacySavedPositionStore>();
         services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
+        services.AddSingleton<INewsStore, LegacyNewsStore>();
     }
 
     /// <summary>
