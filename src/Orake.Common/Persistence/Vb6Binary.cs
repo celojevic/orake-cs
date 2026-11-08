@@ -1,4 +1,4 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Buffers.Binary;
 using Orake.Common.Text;
 
@@ -48,6 +48,12 @@ public interface IVb6Visitor
     /// Int32 element count and an Int32 lower bound. Only 1-dimensional arrays are supported.
     /// </summary>
     void ArrayDescriptor(ref int lowerBound, ref int count);
+
+    /// <summary>
+    /// A nested UDT. Always use this instead of calling <c>record.Visit</c> directly: the in-memory layout
+    /// (<see cref="Vb6MemoryWriter"/>) aligns and pads nested records.
+    /// </summary>
+    void Record(IVb6Record record);
 }
 
 public static class Vb6Binary
@@ -129,7 +135,7 @@ public static class Vb6Binary
     {
         for (var i = from; i <= to; i++)
         {
-            values[i].Visit(visitor);
+            visitor.Record(values[i]);
         }
     }
 }
@@ -171,6 +177,8 @@ public sealed class Vb6Reader : IVb6Visitor
         var length = BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
         value = VbString.Ansi.GetString(Take(length));
     }
+
+    public void Record(IVb6Record record) => record.Visit(this);
 
     public void ArrayDescriptor(ref int lowerBound, ref int count)
     {
@@ -278,6 +286,8 @@ public sealed class Vb6Writer : IVb6Visitor
         VbString.Ansi.GetBytes(value, _buffer.GetSpan(count));
         _buffer.Advance(count);
     }
+
+    public void Record(IVb6Record record) => record.Visit(this);
 
     public void ArrayDescriptor(ref int lowerBound, ref int count)
     {

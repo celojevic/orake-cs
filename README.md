@@ -8,7 +8,7 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | VB6 project | C# project | Status |
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
-| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 1 of 4 done (see below) |
+| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 2 of 4 done (see below) |
 | Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
 
@@ -21,7 +21,11 @@ and passes its tests.
    animations, quests, recipes, pets, events, guilds, market, classes/switches/variables .ini), storage
    interfaces with a legacy-file backend, the client listener (connect rules, packet size and flood limits),
    the main server link, and the packet id enums.
-2. **Login and world:** accounts, characters, joining maps, movement, chat.
+2. **Login and world (done):** account creation and login (through a pluggable authenticator), the character
+   screen (create, select, delete), entering the world with all content and player data, map loading, warps and
+   map edges, movement with tile rules, map/global/private chat, who's online, quitting and saving.
+   Systems from later phases are skipped and marked `Phase 3` in the code (NPCs, map items, inventory actions,
+   combat and death, guilds, pets, parties, trade, events, quests, deathmatch, instances, shops, banks).
 3. **Gameplay:** combat, NPCs, spells, items, then quests, events, pets, crafting, guilds, market, instances,
    deathmatch.
 4. **Admin tooling and editors.**
@@ -86,6 +90,27 @@ To add a backend such as PlayFab:
 3. Register it in the provider switch (`GameServerSetup.AddStorage`, `Orake.MainServer/Program.cs`) and bind
    its settings (title id, secret key) from configuration. Don't commit the secret.
 
+Stores must snapshot data synchronously in their `Save*` methods (before the first `await`), because the game
+keeps changing the live objects. The game loop never waits for a save to finish.
+
+## Login providers
+
+Login is separate from storage. `GameServer:AuthProvider` picks an `IAuthenticator` (`Orake.Common/Auth`), which
+only checks credentials and registers new logins. The account data still comes from `IAccountStore`, so you can,
+for example, log in through PlayFab and keep characters on disk.
+
+- `LegacyFiles`: the VB6 behaviour. The password is stored in plain text in the account file.
+
+To add PlayFab:
+
+1. Implement `IAuthenticator` in a PlayFab project. `AuthenticateAsync` can call PlayFab with the username and
+   password the existing client already sends, so the VB6 client works unchanged. To use session tickets instead,
+   the client has to be updated to send the ticket in the password field.
+2. `RegisterAsync` creates the PlayFab user and leaves `Account.Password` blank.
+3. Add a case in `GameServerSetup.AddAuthentication`.
+
+Calls to the authenticator don't block the server. The game loop resumes the login when PlayFab answers.
+
 Operations that must not run twice need care in a networked backend. `IRedeemCodeStore.TryClaimAsync` must be
 atomic, which with PlayFab usually means a CloudScript/Azure Function that does the check-and-remove.
 
@@ -120,6 +145,28 @@ These are bug fixes. The wire format and the data files are unchanged.
 - Oversized or flooding clients are disconnected but not auto-banned by IP (VB6 also banned them). This can be
   added back if wanted.
 - Missing data files load as cleared defaults instead of being created at startup.
+- Content updates are sent when the client's **item** revision is stale. VB6 checked the NPC revision before
+  sending items, so changed items only reached clients when NPCs changed too.
+- Map chat strips disallowed characters. VB6's filter (`Mid$(Msg, i, 1) = ""`) never removed anything.
+- Player data for a guild member whose guild isn't loaded no longer skips a byte, which used to corrupt the
+  rest of the packet for the client.
+- A resource tile without a resource no longer stops the map's whole resource list from being built.
+- The map's resource list is sent once on entering a map, not once per resource node.
+- Picking a character sprite outside the class's list is ignored instead of crashing.
+- An invisible player's data no longer hits VB6's Byte overflow.
+
+## Needs checking with a real client
+
+Some packets copy VB6 records straight from memory (`CopyMemory ... LenB(udt)`): items, NPCs, spells, shops,
+resources, animations, quests and pet definitions. `Vb6MemoryWriter` reproduces the layout from VB6's rules
+(4-byte packing, Doubles aligned to 4, Booleans 2 bytes, fixed strings as 2-byte Unicode characters). The tests
+check sizes worked out by hand from those rules, but the rules themselves can only be confirmed by a real VB6
+client:
+
+- If the client shows garbled item, NPC or spell data, the alignment rule is the first thing to check.
+- Quests have one fixed string (`TipSpeech`) directly after a Byte, so its offset depends on whether VB6 aligns
+  fixed strings to 1 or 2 bytes. 2 is used here.
+- Characters 0x80-0x9F in names are converted with Latin-1, VB6 used code page 1252 (e.g. "€").
 
 ### Main server
 

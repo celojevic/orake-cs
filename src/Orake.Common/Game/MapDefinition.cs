@@ -1,4 +1,4 @@
-using static Orake.Common.Game.GameConstants;
+﻿using static Orake.Common.Game.GameConstants;
 using Orake.Common.Persistence;
 
 namespace Orake.Common.Game;
@@ -78,7 +78,7 @@ public sealed class MapDefinition : IVb6Record
         {
             for (var y = 0; y <= MaxY; y++)
             {
-                Tiles[x, y].Visit(v);
+                v.Record(Tiles[x, y]);
             }
         }
 

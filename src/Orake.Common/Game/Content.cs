@@ -1,4 +1,4 @@
-using static Orake.Common.Game.GameConstants;
+﻿using static Orake.Common.Game.GameConstants;
 using Orake.Common.Persistence;
 using Orake.Common.Text;
 
@@ -601,7 +601,7 @@ public sealed class Auction : IVb6Record
         v.Int32(ref Price);
         v.Int32(ref EndDate);
         v.String(ref Date);
-        ItemRand.Visit(v);
+        v.Record(ItemRand);
     }
 }
 

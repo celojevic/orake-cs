@@ -1,21 +1,30 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Orake.Common.Auth;
 using Orake.Common.Storage;
 using Orake.GameServer.Content;
+using Orake.GameServer.Features;
 using Orake.GameServer.Networking;
+using Orake.GameServer.World;
 using Orake.Storage.LegacyFiles;
 
 namespace Orake.GameServer;
 
 public static class GameServerSetup
 {
-    /// <summary>Registers the game server. Hosted services start in this order: content, loop, clients, main link.</summary>
+    /// <summary>
+    /// Registers the game server. Hosted services start in this order: content, world, loop, feature handlers,
+    /// client listener, main server link.
+    /// </summary>
     public static IServiceCollection AddGameServer(this IServiceCollection services)
     {
         services.AddStorage();
+        services.AddAuthentication();
 
         services.AddSingleton<GameContent>();
         services.AddHostedService<GameContentLoader>();
+        services.AddSingleton<GameWorld>();
+        services.AddHostedService<GameWorldLoader>();
 
         services.AddSingleton<GameLoop>();
         services.AddHostedService(sp => sp.GetRequiredService<GameLoop>());
@@ -23,11 +32,27 @@ public static class GameServerSetup
         services.AddSingleton(sp => new ClientSessions(sp.GetRequiredService<IOptions<GameServerOptions>>().Value.MaxPlayers));
         services.AddSingleton<ClientPacketRouter>();
         services.AddSingleton<ClientListener>();
-        services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
-
         services.AddSingleton<MainServerLink>();
+
+        services.AddSingleton<PlayerStats>();
+        services.AddSingleton<GamePackets>();
+        services.AddSingleton<PlayerPersistence>();
+
+        // Game systems. Each registers its packet handlers at startup.
+        services.AddFeature<WorldFeature>();
+        services.AddFeature<AccountFeature>();
+        services.AddFeature<ChatFeature>();
+        services.AddHostedService<FeatureRegistrar>();
+
+        services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
         services.AddHostedService(sp => sp.GetRequiredService<MainServerLink>());
         return services;
+    }
+
+    private static void AddFeature<T>(this IServiceCollection services) where T : class, IGameFeature
+    {
+        services.AddSingleton<T>();
+        services.AddSingleton<IGameFeature>(sp => sp.GetRequiredService<T>());
     }
 
     /// <summary>
@@ -49,6 +74,25 @@ public static class GameServerSetup
         services.AddSingleton<ICharacterNameRegistry, LegacyCharacterNameRegistry>();
         services.AddSingleton<IGuildStore, LegacyFileGuildStore>();
         services.AddSingleton<ISecurityList, LegacySecurityList>();
+        services.AddSingleton<IMuteList, LegacyMuteList>();
+        services.AddSingleton<IMarketStore, LegacyMarketStore>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
+    }
+
+    /// <summary>
+    /// The authenticator is chosen by <c>GameServer:AuthProvider</c>, independently of storage (e.g. PlayFab login
+    /// with accounts still on disk). To add one, implement <see cref="IAuthenticator"/> and add a case here.
+    /// </summary>
+    private static void AddAuthentication(this IServiceCollection services)
+    {
+        services.AddSingleton<IAuthenticator>(sp =>
+        {
+            var options = sp.GetRequiredService<IOptions<GameServerOptions>>().Value;
+            return options.AuthProvider switch
+            {
+                "LegacyFiles" => new LegacyAuthenticator(sp.GetRequiredService<IAccountStore>()),
+                var unknown => throw new InvalidOperationException($"Unknown auth provider '{unknown}'."),
+            };
+        });
     }
 }

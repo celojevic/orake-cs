@@ -58,11 +58,13 @@ public sealed class LegacyFileAccountStore : IAccountStore
 
     public async Task SaveBanksAsync(string login, PlayerBanks banks, CancellationToken cancellationToken = default)
     {
+        var regular = Vb6Binary.Write(banks.Tabs[1], banks.Tabs[3]);
+        var member = Vb6Binary.Write(banks.Tabs[2], banks.Tabs[4]);
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            await LegacyFileLayout.WriteAtomicAsync(_layout.BankFile(login), Vb6Binary.Write(banks.Tabs[1], banks.Tabs[3]), cancellationToken);
-            await LegacyFileLayout.WriteAtomicAsync(_layout.MemberBankFile(login), Vb6Binary.Write(banks.Tabs[2], banks.Tabs[4]), cancellationToken);
+            await LegacyFileLayout.WriteAtomicAsync(_layout.BankFile(login), regular, cancellationToken);
+            await LegacyFileLayout.WriteAtomicAsync(_layout.MemberBankFile(login), member, cancellationToken);
         }
         finally
         {
@@ -77,6 +79,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
             throw new ArgumentOutOfRangeException(nameof(tab), tab, "Bank tab must be 1-4.");
         }
 
+        var tabData = Vb6Binary.Write(bank);
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -87,7 +90,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
             await ReadPairAsync(path, first, second, cancellationToken);
 
             // Tabs 1/2 are the first record in their file, tabs 3/4 the second.
-            var data = tab <= 2 ? Vb6Binary.Write(bank, second) : Vb6Binary.Write(first, bank);
+            byte[] data = tab <= 2 ? [.. tabData, .. Vb6Binary.Write(second)] : [.. Vb6Binary.Write(first), .. tabData];
             await LegacyFileLayout.WriteAtomicAsync(path, data, cancellationToken);
         }
         finally

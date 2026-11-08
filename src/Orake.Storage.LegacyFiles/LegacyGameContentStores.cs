@@ -50,6 +50,41 @@ public sealed class LegacyGameContentStores : IGameContentStores
     public Task<string[]> LoadVariableNamesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(LoadNames("variables.ini", "Variables", "Variable", MaxEventVariables));
 
+    private static readonly (DataRevision Kind, string Key)[] RevisionKeys =
+    [
+        (DataRevision.Item, "Item"), (DataRevision.Npc, "Npc"), (DataRevision.Shop, "Shop"),
+        (DataRevision.Spell, "Spell"), (DataRevision.Resource, "Resource"), (DataRevision.Animation, "Animation"),
+        (DataRevision.Quest, "Quest"), (DataRevision.Recipe, "Recipe"), (DataRevision.Pet, "Pet"),
+    ];
+
+    /// <summary><c>data_revision.ini</c>; a missing file means every revision is 1 (as VB6 created it).</summary>
+    public Task<short[]> LoadDataRevisionsAsync(CancellationToken cancellationToken = default)
+    {
+        var path = _layout.Combine("data_revision.ini");
+        var revisions = new short[RevisionKeys.Length + 1];
+        var exists = File.Exists(path);
+        var ini = IniFile.Load(path);
+        foreach (var (kind, key) in RevisionKeys)
+        {
+            revisions[(int)kind] = exists ? (short)VbConvert.ValInt(ini.Get("Revision", key)) : (short)1;
+        }
+
+        return Task.FromResult(revisions);
+    }
+
+    public Task SaveDataRevisionsAsync(short[] revisions, CancellationToken cancellationToken = default)
+    {
+        var path = _layout.Combine("data_revision.ini");
+        var ini = IniFile.Load(path);
+        foreach (var (kind, key) in RevisionKeys)
+        {
+            ini.Set("Revision", key, revisions[(int)kind].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        ini.Save(path);
+        return Task.CompletedTask;
+    }
+
     private string[] LoadNames(string file, string section, string keyPrefix, int count)
     {
         var ini = IniFile.Load(_layout.Combine(file));

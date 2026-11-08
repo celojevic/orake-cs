@@ -1,4 +1,4 @@
-using static Orake.Common.Game.GameConstants;
+﻿using static Orake.Common.Game.GameConstants;
 using Orake.Common.Persistence;
 using Orake.Common.Text;
 
@@ -140,7 +140,7 @@ public sealed class Character : IVb6Record
         v.FixedStrings(Friends, NameLength, 1, MaxPlayerFriends);
         v.Int32(ref AmountOfFriends);
         v.Bytes(EventGraphic, 1, MaxEvents);
-        Pet.Visit(v);
+        v.Record(Pet);
         v.Byte(ref Threshold);
         v.Int32(ref TenSecondLogoutTimer);
         v.Int32(ref Flag);
