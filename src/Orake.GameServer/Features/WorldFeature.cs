@@ -182,8 +182,8 @@ public sealed class WorldFeature : IGameFeature
         _packets.Experience(session);
         _packets.Stats(session);
 
-        // Instanced maps are Phase 3; a saved position on one would be outside 1..MaxMaps anyway.
-        if (c.Map <= 0 || c.Map > GameConstants.MaxMaps)
+        // Group-warp copies (maps 301-500) don't survive a logout: start over at map 4 (VB6 InInstanceMap).
+        if (c.Map <= 0 || c.Map > GameConstants.MaxMaps || InstancedMapService.IsGroupInstanceMap(c.Map))
         {
             Warp(session, 4, 10, 10);
         }
@@ -438,8 +438,30 @@ public sealed class WorldFeature : IGameFeature
         session.MovementCount++;
     }
 
+    /// <summary>
+    /// VB6 <c>ForcePlayerMove</c>: pushes the player one step (slide and threshold tiles), unless at the map edge.
+    /// </summary>
+    public void ForceMove(ClientSession session, Direction dir)
+    {
+        var c = session.Character!;
+        var map = _content.Maps[c.Map];
+        var atEdge = dir switch
+        {
+            Direction.Up => c.Y == 0,
+            Direction.Left => c.X == 0,
+            Direction.Down => c.Y == map.MaxY,
+            Direction.Right => c.X == map.MaxX,
+            _ => true,
+        };
+
+        if (!atEdge)
+        {
+            Move(session, dir, MovementType.Walking, sendToSelf: true);
+        }
+    }
+
     /// <summary>VB6 <c>PlayerMove</c>: one step, or onto the neighbouring map at an edge.</summary>
-    private void Move(ClientSession session, Direction dir, MovementType movement)
+    private void Move(ClientSession session, Direction dir, MovementType movement, bool sendToSelf = false)
     {
         if (!session.IsPlaying || session.Account!.IsFrozen == 1)
         {
@@ -542,7 +564,7 @@ public sealed class WorldFeature : IGameFeature
             {
                 c.X = (byte)x;
                 c.Y = (byte)y;
-                _packets.PlayerMove(session, movement, sendToSelf: false);
+                _packets.PlayerMove(session, movement, sendToSelf);
                 moved = true;
             }
         }
@@ -554,6 +576,8 @@ public sealed class WorldFeature : IGameFeature
             // Blocked: put the client back where the server thinks it is.
             Warp(session, c.Map, c.X, c.Y);
         }
+
+        PlayerMoved?.Invoke(session);
     }
 
     /// <summary>Effects of the tile the player is on (VB6 <c>PlayerMove</c>'s second Select Case).</summary>
@@ -605,8 +629,9 @@ public sealed class WorldFeature : IGameFeature
 
             case TileType.Threshold:
                 c.Threshold = c.Threshold == 1 ? (byte)0 : (byte)1;
+                ForceMove(session, dir);
                 _packets.Threshold(session);
-                return true; // Phase 3: VB6 also pushes the player one more step.
+                return true;
 
             case TileType.Craft:
                 if (tile.Data1 is > 0 and <= 5)
@@ -783,4 +808,7 @@ public sealed class WorldFeature : IGameFeature
         _persistence.SaveAccount(session);
         _sessions.SendToMap(c.Map, _packets.PlayerData(session));
     }
+
+    /// <summary>After every move attempt, blocked or not (VB6 <c>CheckPlayerOnItem</c> at the end of PlayerMove).</summary>
+    public event Action<ClientSession>? PlayerMoved;
 }

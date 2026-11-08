@@ -61,6 +61,13 @@ public static class GameServerSetup
         // slice:crafting-pets
         // slice:guilds-social-market
         // slice:minigames-misc
+        services.AddTicker<DeathmatchService>();
+        services.AddTicker<PoisonWarsService>();
+        services.AddTicker<AutoSaveService>();
+        services.AddSingleton<InstancedMapService>();
+        services.AddSingleton<HighscoreService>();
+        services.AddFeature<MinigamesFeature>();
+        services.AddFeature<MiscFeature>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -104,6 +111,8 @@ public static class GameServerSetup
         services.AddSingleton<IMarketStore, LegacyMarketStore>();
         services.AddSingleton<IBossKillCounter, LegacyBossKillCounter>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
+        services.AddSingleton<IHighscoreStore, LegacyHighscoreStore>();
+        services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
     }
 
     /// <summary>
