@@ -79,6 +79,14 @@ public sealed class ClientState
     /// <summary>VB6 <c>ClearPlayer</c>.</summary>
     public void ClearPlayer(int index) => Players[index] = new ClientPlayer();
 
+    public ChatState Chat { get; } = new();
+
+    public SocialState Social { get; } = new();
+
+    public AdminState Admin { get; } = new();
+
+    public SessionState Session { get; } = new();
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];

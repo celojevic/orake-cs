@@ -35,7 +35,11 @@ public sealed class GameClient : IDisposable
 
         Login = new LoginFeature(this);
         World = new WorldFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World })
+        Chat = new ChatFeature(this);
+        Social = new SocialFeature(this);
+        Admin = new AdminFeature(this);
+        Session = new SessionFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, Chat, Social, Admin, Session })
         {
             feature.Register();
         }
@@ -54,6 +58,14 @@ public sealed class GameClient : IDisposable
     public LoginFeature Login { get; }
 
     public WorldFeature World { get; }
+
+    public ChatFeature Chat { get; }
+
+    public SocialFeature Social { get; }
+
+    public AdminFeature Admin { get; }
+
+    public SessionFeature Session { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
