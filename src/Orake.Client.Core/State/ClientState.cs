@@ -91,6 +91,12 @@ public sealed class ClientState
     /// <summary>Deathmatch and capture the flag scores and flags.</summary>
     public MinigameState Minigames { get; } = new();
 
+    /// <summary>Item, shop and recipe definitions, our inventory and equipment, and the items on the map.</summary>
+    public ItemState Items { get; } = new();
+
+    /// <summary>The open shop, the bank, trades, the player market and auctions.</summary>
+    public EconomyState Economy { get; } = new();
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];
