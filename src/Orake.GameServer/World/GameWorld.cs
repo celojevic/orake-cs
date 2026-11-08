@@ -161,7 +161,8 @@ public sealed class GameWorld
 public sealed class MapResource
 {
     public byte State;
-    public long RespawnAt;
+    /// <summary>When the node was emptied; it refills after the resource's respawn time.</summary>
+    public long EmptiedAt;
     public int X;
     public int Y;
     public int Health;
@@ -174,14 +175,16 @@ public sealed class GameWorldLoader : IHostedService
     private readonly IGameContentStores _stores;
     private readonly IMarketStore _market;
     private readonly MapItemService _mapItems;
+    private readonly NpcService _npcs;
     private readonly ILogger<GameWorldLoader> _logger;
 
-    public GameWorldLoader(GameWorld world, IGameContentStores stores, IMarketStore market, MapItemService mapItems, ILogger<GameWorldLoader> logger)
+    public GameWorldLoader(GameWorld world, IGameContentStores stores, IMarketStore market, MapItemService mapItems, NpcService npcs, ILogger<GameWorldLoader> logger)
     {
         _world = world;
         _stores = stores;
         _market = market;
         _mapItems = mapItems;
+        _npcs = npcs;
         _logger = logger;
     }
 
@@ -189,6 +192,7 @@ public sealed class GameWorldLoader : IHostedService
     {
         await _world.LoadAsync(_stores, _market, cancellationToken);
         _mapItems.SpawnAll();
+        _npcs.SpawnAll();
         _logger.LogInformation("World ready: {Resources} resource nodes, market loaded", _world.Resources.Sum(r => r?.Length - 1 ?? 0));
     }
 

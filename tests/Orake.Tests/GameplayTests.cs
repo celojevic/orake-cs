@@ -243,9 +243,9 @@ public sealed class GameplayTests : IAsyncLifetime
         public Task SendAsync(PacketWriter packet) => _stream.WriteAsync(FrameDecoder.Frame(packet.WrittenSpan)).AsTask();
 
         /// <summary>Skips packets until one with this id (and matching the optional filter) arrives.</summary>
-        public async Task<Received> ReceiveUntilAsync(ServerPacket id, Func<PacketReader, bool>? filter = null)
+        public async Task<Received> ReceiveUntilAsync(ServerPacket id, Func<PacketReader, bool>? filter = null, TimeSpan? within = null)
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(within ?? TimeSpan.FromSeconds(10));
             var header = new byte[4];
             while (true)
             {

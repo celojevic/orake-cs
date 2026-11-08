@@ -40,12 +40,18 @@ public static class GameServerSetup
         services.AddSingleton<Inventory>();
         services.AddTicker<MapItemService>();
         services.AddTicker<Progression>();
+        services.AddSingleton<NpcService>();
+        services.AddSingleton<Combat>();
+        services.AddTicker<NpcAi>();
+        services.AddTicker<PlayerTimers>();
+        services.AddTicker<WorldClock>();
 
         // Game systems. Each registers its packet handlers at startup.
         services.AddFeature<WorldFeature>();
         services.AddFeature<AccountFeature>();
         services.AddFeature<ChatFeature>();
         services.AddFeature<ItemFeature>();
+        services.AddFeature<CombatFeature>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -87,6 +93,7 @@ public static class GameServerSetup
         services.AddSingleton<ISecurityList, LegacySecurityList>();
         services.AddSingleton<IMuteList, LegacyMuteList>();
         services.AddSingleton<IMarketStore, LegacyMarketStore>();
+        services.AddSingleton<IBossKillCounter, LegacyBossKillCounter>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
     }
 

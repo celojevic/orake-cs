@@ -560,6 +560,21 @@ public sealed class GamePackets
         To(session, p);
     }
 
+    /// <summary>
+    /// The clock for everyone (VB6 <c>SendClientTime</c>). Unlike the per-player packet above, VB6 wrote minute before
+    /// second here and added the deathmatch seconds left.
+    /// </summary>
+    public void ClientTimeToAll(int matchSecondsLeft = 0)
+    {
+        var p = Packet(ServerPacket.ClientTime, 12);
+        p.WriteByte(_world.Hour);
+        p.WriteByte(_world.Minute);
+        p.WriteByte(_world.Second);
+        p.WriteByte(_world.SecondsPerSecond);
+        p.WriteInt32(matchSecondsLeft);
+        _sessions.SendToAll(p);
+    }
+
     public void Threshold(ClientSession session)
     {
         var p = Packet(ServerPacket.Threshold, 5);
@@ -893,29 +908,18 @@ public sealed class GamePackets
         To(session, p);
     }
 
-    /// <summary>NPCs on the map. NPCs are not ported yet, so every slot is empty.</summary>
-    public void MapNpcs(ClientSession session)
-    {
-        var p = Packet(ServerPacket.MapNpcData, 400);
-        for (var i = 1; i <= GameConstants.MaxMapNpcs; i++)
-        {
-            p.WriteInt32(0);
-            p.WriteByte(0);
-            p.WriteByte(0);
-            p.WriteByte(0);
-            p.WriteInt32(0);
-        }
-
-        To(session, p);
-    }
-
     /// <summary>
     /// The map's resource nodes. VB6 sends entries 0..count (count + 1 entries, the first unused) and sent the same
     /// packet count + 1 times; once is enough.
     /// </summary>
-    public void ResourceCache(ClientSession session)
+    public void ResourceCache(ClientSession session) => To(session, ResourceCachePacket(session.Map));
+
+    /// <summary>Sends the resource nodes to everyone on the map (VB6 <c>SendResourceCacheToMap</c>).</summary>
+    public void ResourceCacheToMap(int map) => _sessions.SendToMap(map, ResourceCachePacket(map));
+
+    private PacketWriter ResourceCachePacket(int map)
     {
-        var resources = _world.Resources[session.Map];
+        var resources = _world.Resources[map];
         var count = resources.Length - 1;
         var p = Packet(ServerPacket.ResourceCache, 8 + (resources.Length * 9));
         p.WriteInt32(count);
@@ -929,7 +933,7 @@ public sealed class GamePackets
             }
         }
 
-        To(session, p);
+        return p;
     }
 
     public static void MapDone(ClientSession session) => To(session, Packet(ServerPacket.MapDone, 4));

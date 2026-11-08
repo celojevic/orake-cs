@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,14 +19,19 @@ public sealed class GameLoop : BackgroundService
 {
     private readonly Channel<Func<Task>> _work = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
     private readonly ILogger<GameLoop> _logger;
-    private readonly IEnumerable<IGameTicker> _tickers;
+    private readonly IServiceProvider _services;
+    private IGameTicker[] _tickers = [];
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly LoopSynchronizationContext _context;
     private int _loopThreadId;
 
-    public GameLoop(IEnumerable<IGameTicker> tickers, ILogger<GameLoop> logger)
+    /// <summary>
+    /// Tickers are resolved when the loop starts rather than injected, because most game services depend on the
+    /// loop (directly or through the network services) and many tickers depend on those services.
+    /// </summary>
+    public GameLoop(IServiceProvider services, ILogger<GameLoop> logger)
     {
-        _tickers = tickers;
+        _services = services;
         _logger = logger;
         _context = new LoopSynchronizationContext(this);
     }
@@ -78,6 +84,7 @@ public sealed class GameLoop : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         StoppingToken = stoppingToken;
+        _tickers = _services.GetServices<IGameTicker>().ToArray();
         _started.TrySetResult();
         var nextTick = Now;
 

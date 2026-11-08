@@ -92,6 +92,22 @@ public sealed class ClientSession
     public long ItemUseTimer;
     public byte CurrentSpec;
     public long SpecTimer;
+    // Combat
+    public long AttackTimer;
+    public long AttackCountTimer;
+    public long DeathTimer;
+    public bool StopRegen;
+    public long StopRegenTimer;
+    public int SingleAttacker;
+    public long SingleAttackerTimer;
+    /// <summary>Percent of damage reflected by an active counter spell.</summary>
+    public int InCounter;
+    public long StunTimer;
+    public bool DidTalkToDmTrainer;
+    /// <summary>NPC number the player is talking to (events), and where.</summary>
+    public int InChatWith;
+    public int ChatMap;
+    public int ChatMapNpc;
     public long MovementTimer;
     public int MovementCount;
     public int AttackCount;
