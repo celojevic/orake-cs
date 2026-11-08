@@ -7,7 +7,8 @@ namespace Orake.GameServer.Features;
 
 /// <summary>
 /// Pet packets (VB6 HandleRequestPets, HandlePetMove, HandleSetPetBehaviour, HandleReleasePet, HandlePetSpell) and
-/// the pet's part in logout, map changes, respawning, NPC attacks and pet items. The pet editor is Phase 4.
+/// the pet's part in logout, map changes, respawning, NPC attacks and pet items. The pet editor is in
+/// <see cref="ContentEditorFeature"/>.
 /// </summary>
 public sealed class PetFeature : IGameFeature
 {
