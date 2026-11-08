@@ -80,15 +80,16 @@ public static class GameServerSetup
         services.AddSingleton<HighscoreService>();
         services.AddFeature<MinigamesFeature>();
         services.AddFeature<MiscFeature>();
-        // Phase 4 slices: each registers its services and features below its own marker.
-        // slice:admin-commands
         services.AddTicker<WarnBotService>();
         services.AddFeature<AdminFeature>();
-        // slice:content-editors
         services.AddFeature<ContentEditorFeature>();
-        // slice:map-event-editors
         services.AddFeature<MapEventEditorFeature>();
-        // slice:server-console
+        services.AddSingleton<Operator.LogSwitches>();
+        services.ConfigureOptions<Operator.LogSwitchFilters>();
+        services.AddTicker<Operator.ShutdownCountdown>();
+        services.AddTicker<Operator.LoopStats>();
+        services.AddFeature<Operator.OperatorFeature>();
+        services.AddSingleton<Operator.ServerCommands>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -138,6 +139,7 @@ public static class GameServerSetup
         services.AddSingleton<ISavedPositionStore, LegacySavedPositionStore>();
         services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
         services.AddSingleton<INewsStore, LegacyNewsStore>();
+        services.AddSingleton<IBlockedIpList, LegacyBlockedIpList>();
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -143,6 +143,12 @@ public sealed class ClientListener : BackgroundService
 
     private async Task OnConnectedAsync(Socket socket, CancellationToken stoppingToken)
     {
+        if (IsIpBlocked is { } isBlocked && await isBlocked((socket.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? string.Empty, stoppingToken))
+        {
+            socket.Dispose();
+            return;
+        }
+
         var slot = _sessions.FindFreeSlot();
         if (slot < 0)
         {
@@ -244,6 +250,9 @@ public sealed class ClientListener : BackgroundService
         packet.WriteInt32(_sessions.HighIndex);
         _sessions.SendToAll(packet);
     }
+
+    /// <summary>Checked before a client gets a slot; a blocked address is dropped without a message (VB6 FindBlockIP).</summary>
+    public Func<string, CancellationToken, Task<bool>>? IsIpBlocked { get; set; }
 }
 
 /// <summary>

@@ -8,7 +8,7 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | VB6 project | C# project | Status |
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
-| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 3 of 4 done (see below) |
+| Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
 | Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
 
@@ -84,6 +84,33 @@ be overridden from the command line (`--GameServer:Port=8091`) or with environme
 settings replace the VB6 `network.ini` and the static parts of `options.ini`.
 
 Type `help` in either console for admin commands.
+
+The game server is headless; its console replaces the VB6 server form. Players are named by character name or by
+connection slot (`#3`). Commands run on the game loop, so they are safe while players are online.
+
+| Command | VB6 form equivalent |
+|---|---|
+| `status`, `players`, `network` | status labels, player list, network online list |
+| `say <message>` | chat box (global message) |
+| `kick <player> [reason]`, `disconnect <player>`, `captcha <player>` | player list menu: Kick, Disconnect, Send Captcha |
+| `ban` / `permban <player> [reason]` | player list menu: Ban (temporary / permanent) |
+| `access <player> <0-4>` | Make Moderator / Mapper / Developer / Admin, Remove Admin |
+| `member <player> month\|year`, `mute <player> [reason]`, `unmute <player>` | membership and mute menu items |
+| `bless1 <minutes>\|off`, `bless2 <minutes>\|off`, `bless` | World Bless 1 / 2 check boxes and sliders (1-1440 minutes) |
+| `maintenance [on\|off]` | Maintenance Mode (runtime only; set `MaintenanceMode` in appsettings to keep it) |
+| `shutdown [seconds]`, `shutdown cancel` | Shut Down / Cancel (30-second countdown by default) |
+| `save`, `updateall` | save everyone online and the market; Update All Data (content revisions) |
+| `blockip <ip>`, `unblockip <ip>`, `blockedips` | Block IP / Rmv B.IP (`blockip.txt`) |
+| `netremove <login>` | Remove (a stuck entry on the network online list) |
+| `account <login> [show\|inv <char>\|bank <tab>]` | account editor: view |
+| `account <login> access\|member\|freeze\|password ...` | account editor: account details |
+| `account <login> setinv <char> <slot> <item> <amount>`, `setbank <tab> <slot> <item> <amount>` | account editor: inventory and bank |
+| `account <login> char <char> sprite\|pk\|pos ...` | (new) basic character fields, offline accounts only |
+| `highscores <column> [count]`, `highscores update` | highscores window |
+| `logs [events\|inventory\|respond] [on\|off]` | Event Logs / Player Inv Log / Respond Log check boxes |
+| `time`, `cps` | Game Time and CPS labels |
+| `deathmatch [force]` | (new) launch a deathmatch; VB6 had no way to start one |
+| `quit` | close the window (stops at once; players are saved) |
 
 ## Storage backends
 
@@ -434,6 +461,36 @@ These are bug fixes. The wire format and the data files are unchanged.
 - Saving an event sends the new definition to every player in game. VB6 only stored it, so players kept the old event until they logged in again.
 - Kept: a map save "warps" everyone on the map (the mapper included) to where they stand, so their clients see the new revision and reload the map; NPCs and map items respawn from the new map.
 #### Server console
+- The VB6 server form, account editor and highscores window are console commands (see "Running"). Players are
+  picked by exact character name or slot instead of from a list.
+- A cancelled shutdown starts over at the full countdown next time. VB6 kept its seconds counter, so a second
+  shutdown resumed where the first stopped and skipped the first warning. The countdown length can be given
+  (`shutdown 60`); players are kicked 5 seconds before the end, or at once for a shorter countdown.
+- Kept: the "Server Shutdown." message is sent after everyone has been kicked, so nobody sees it.
+- Switching a world blessing off sends the blessing timers to the clients. VB6 sent nothing, so clients kept
+  showing the old timer (check with a real client that a 0-second timer hides it).
+- Account editor: edits of an account online on this server change the live account and save it, like VB6
+  `SaveEditPlayer` (with the "edited by an administrator" message). VB6's other save path looked the account up by
+  *character* name, so an online player whose character name differed from the login had the file written under
+  them and the edit was lost at logout. Offline accounts are loaded, changed and saved through the account store
+  and relayed to the main server like any save; accounts in game on another server are refused.
+- The account editor can no longer rename the login (VB6 let the login text box be edited, which split the
+  account from its file). Passwords are changed through the login provider. Membership needs an explicit end date
+  (`member on 12/31/2030`), `month` or `year`; VB6 pre-filled today's date, which expired at once.
+- Changing an inventory or bank slot to a different item clears the old item's random stats (VB6 kept them).
+- Access changes from the console are saved right away (VB6 changed them in memory until the next save).
+- Blocked IPs use VB6's `blockip.txt` and are dropped without a message on every connection, as in VB6. The
+  automatic block after 8 connections from one IP is still not ported.
+- The code editor (`frmCode`) is not ported: the game server's `Data\Codes` list was never used for redeeming
+  (codes are redeemed on the main server, whose console has the `code` commands).
+- `highscores update` saves the rows of everyone in game. VB6 rebuilt its Access table from every account file;
+  highscores are kept current on level-ups and logouts, and the account store does not list accounts.
+- The log check boxes switch logger categories at runtime: event logs = `Orake.EventLog`, player inventory log =
+  `Orake.PlayerLog` and `Orake.Market`, respond log = Debug level for `Orake.GameServer.*`. Event and inventory
+  logs start on (VB6's boxes started unchecked).
+- CPS shows game loop ticks per second (40 when healthy) and the slowest gap between ticks. VB6's CPS lock, timer
+  log (commented out in VB6), ping "Check" button (the ping is in `status`), Auto DC and Discord announcements are
+  not ported. VB6 could not set the game clock either; `time` only shows it.
 
 Kept on purpose, because they decide game balance (flag them if they should change):
 
