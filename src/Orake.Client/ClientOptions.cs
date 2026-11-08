@@ -3,7 +3,7 @@ namespace Orake.Client;
 /// <summary>
 /// Start-up settings, from the command line:
 /// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 --login name --password pass --character 1
-/// --screenshot out.png --screenshot-after 3 --width 800 --height 600</c>.
+/// --screenshot out.png --screenshot-after 3 --width 800 --height 600 --open-window inventory,character:2</c>.
 /// </summary>
 public sealed class ClientOptions
 {
@@ -34,6 +34,18 @@ public sealed class ClientOptions
 
     public int Height { get; set; } = 600;
 
+    /// <summary>
+    /// <c>--width</c> or <c>--height</c> was given; otherwise the size saved by the options window
+    /// (<see cref="Ui.GameOptions.Resolution"/>) is used.
+    /// </summary>
+    public bool SizeGiven { get; set; }
+
+    /// <summary>
+    /// Windows to open on entering the game, for screenshots (comma separated window names, a ":n" suffix turns a
+    /// window's pages n times; see <see cref="Ui.Hud.OpenWindowByName"/>).
+    /// </summary>
+    public string? OpenWindows { get; set; }
+
     public static ClientOptions Parse(string[] args)
     {
         var options = new ClientOptions();
@@ -50,8 +62,9 @@ public sealed class ClientOptions
                 case "--character": options.Character = int.Parse(Next()); break;
                 case "--screenshot": options.Screenshot = Next(); break;
                 case "--screenshot-after": options.ScreenshotAfter = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
-                case "--width": options.Width = int.Parse(Next()); break;
-                case "--height": options.Height = int.Parse(Next()); break;
+                case "--width": options.Width = int.Parse(Next()); options.SizeGiven = true; break;
+                case "--height": options.Height = int.Parse(Next()); options.SizeGiven = true; break;
+                case "--open-window": options.OpenWindows = Next(); break;
                 default: throw new ArgumentException($"Unknown option {args[i]}.");
             }
         }

@@ -107,6 +107,20 @@ internal static class SampleWorld
             FemaleSprite=3
             Attack=5
             Endurance=5
+            StartItemCount=5
+            StartItem1=1
+            StartValue1=1500000
+            StartItem2=2
+            StartValue2=1
+            StartItem3=3
+            StartValue3=25
+            StartItem4=4
+            StartValue4=1
+            StartItem5=1
+            StartValue5=250
+            StartSpellCount=2
+            StartSpell1=1
+            StartSpell2=2
             [CLASS2]
             Name=Archer
             MaleSprite=4
@@ -118,6 +132,15 @@ internal static class SampleWorld
         var stores = new LegacyGameContentStores(new LegacyFileLayout(dataDirectory));
         await stores.Items.SaveAsync(1, new ItemDefinition { Name = "Gold".PadRight(20), Type = (byte)ItemType.Currency, Pic = 1, Stackable = 1 });
         await stores.Items.SaveAsync(2, new ItemDefinition { Name = "Bronze Sword".PadRight(20), Type = (byte)ItemType.Weapon, Pic = 2, Data2 = 5 });
+        // Inventory, spell book and hotbar windows: a few things to show (the Warrior starts with them).
+        await stores.Items.SaveAsync(3, new ItemDefinition
+        {
+            Name = "Health Potion".PadRight(20), Type = (byte)ItemType.Consume, Pic = 3, Stackable = 1, AddHp = 20, Price = 10,
+            Description = "A small red potion.".PadRight(255),
+        });
+        await stores.Items.SaveAsync(4, new ItemDefinition { Name = "Leather Armor".PadRight(20), Type = (byte)ItemType.Armor, Pic = 4, PDef = 3, Price = 50 });
+        await stores.Spells.SaveAsync(1, new SpellDefinition { Name = "Fireball".PadRight(20), Type = (byte)SpellType.DamageHp, Icon = 1, MpCost = 5, Vital = 12, CooldownTime = 3 });
+        await stores.Spells.SaveAsync(2, new SpellDefinition { Name = "Heal".PadRight(20), Type = (byte)SpellType.HealHp, Icon = 2, MpCost = 4, Vital = 10, CooldownTime = 5 });
         await stores.Npcs.SaveAsync(1, new NpcDefinition { Name = "Rat".PadRight(20), Sprite = 6, Hp = 5, Level = 1, Behaviour = 0, SpawnSecs = 5 });
 
         var map = new MapDefinition { Name = "Dev Field".PadRight(20), Moral = 0 };

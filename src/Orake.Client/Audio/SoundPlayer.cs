@@ -16,6 +16,7 @@ public sealed class SoundPlayer : IDisposable
     private readonly Dictionary<string, SoundEffect?> _effects = new(StringComparer.OrdinalIgnoreCase);
     private Song? _song;
     private string? _songName;
+    private int _musicVolume = 100;
 
     public SoundPlayer(string dataDirectory, Action<string> log)
     {
@@ -29,6 +30,27 @@ public sealed class SoundPlayer : IDisposable
 
     /// <summary>VB6 <c>Options.Music</c>.</summary>
     public bool MusicEnabled { get; set; } = true;
+
+    /// <summary>VB6 <c>soundVol</c> (0-100): scales every effect.</summary>
+    public int SoundVolume { get; set; } = 100;
+
+    /// <summary>VB6 <c>musicVol</c> (0-100; VB6 <c>FSOUND_SetVolume 0, musicVol</c>).</summary>
+    public int MusicVolume
+    {
+        get => _musicVolume;
+        set
+        {
+            _musicVolume = Math.Clamp(value, 0, 100);
+            try
+            {
+                MediaPlayer.Volume = _musicVolume / 100f;
+            }
+            catch (Exception ex) when (ex is NoAudioHardwareException or InvalidOperationException)
+            {
+                // No audio device.
+            }
+        }
+    }
 
     /// <summary>VB6 <c>PlaySound</c>. Volume 0-1, pan -1..1 (VB6 panned map sounds by position).</summary>
     public void Play(string file, float volume = 1f, float pan = 0f)
@@ -61,7 +83,7 @@ public sealed class SoundPlayer : IDisposable
 
         try
         {
-            effect?.Play(Math.Clamp(volume, 0, 1), 0, Math.Clamp(pan, -1, 1));
+            effect?.Play(Math.Clamp(volume * (SoundVolume / 100f), 0, 1), 0, Math.Clamp(pan, -1, 1));
         }
         catch (Exception ex) when (ex is NoAudioHardwareException or InvalidOperationException)
         {

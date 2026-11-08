@@ -348,18 +348,28 @@ public sealed class WorldInput(Hud hud)
             return;
         }
 
-        if (entry.SlotType == SpellFeature.HotbarItem && state.Items.Item(entry.Slot) is { Type: (byte)ItemType.Pet })
+        if (entry.SlotType == SpellFeature.HotbarItem && state.Items.Item(entry.Slot) is { Type: (byte)ItemType.Pet } && !TryStartPetSpawn())
         {
-            if (_petSpawnTimer > Now)
-            {
-                hud.CreateBattleMsg("Your pet needs to rest a while longer!", ChatColor.BrightRed);
-                return;
-            }
-
-            _petSpawnTimer = Now + 300_000;
+            return;
         }
 
         Context.Client.Spells.UseHotbar(slot);
+    }
+
+    /// <summary>
+    /// VB6 <c>PetSpawnTimer</c>, shared by the hotbar and the inventory: a pet whistle can be used once every five
+    /// minutes. Returns false (with VB6's battle message) while the pet is resting, else starts the wait.
+    /// </summary>
+    public bool TryStartPetSpawn()
+    {
+        if (_petSpawnTimer > Now)
+        {
+            hud.CreateBattleMsg("Your pet needs to rest a while longer!", ChatColor.BrightRed);
+            return false;
+        }
+
+        _petSpawnTimer = Now + 300_000;
+        return true;
     }
 
     /// <summary>
