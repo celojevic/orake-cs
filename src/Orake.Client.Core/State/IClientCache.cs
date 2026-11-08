@@ -17,8 +17,9 @@ public interface IClientCache
     void SaveDataRevisions(short[] revisions);
 }
 
-public sealed class InMemoryClientCache : IClientCache
+public sealed class InMemoryClientCache : IClientCache, IClientContentCache
 {
+    private readonly Dictionary<(DataRevision Kind, int Index), byte[]> _content = new();
     private readonly Dictionary<int, MapDefinition> _maps = new();
     private short[] _revisions = ClientState.NewDataRevisions();
 
@@ -29,4 +30,8 @@ public sealed class InMemoryClientCache : IClientCache
     public short[] LoadDataRevisions() => (short[])_revisions.Clone();
 
     public void SaveDataRevisions(short[] revisions) => _revisions = (short[])revisions.Clone();
+
+    public bool TryLoadContent(DataRevision kind, int index, out byte[] data) => _content.TryGetValue((kind, index), out data!);
+
+    public void SaveContent(DataRevision kind, int index, byte[] data) => _content[(kind, index)] = data;
 }

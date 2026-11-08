@@ -9,7 +9,7 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
 | Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
-| Client (networking and game state) | `src/Orake.Client.Core` | In progress (see "Client core") |
+| Client (networking and game state) | `src/Orake.Client.Core` | Ported (see "Client core") |
 | Client & DevSuite (rendering, input, windows) | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
 
@@ -114,6 +114,42 @@ connection slot (`#3`). Commands run on the game loop, so they are safe while pl
 | `time`, `cps` | Game Time and CPS labels |
 | `deathmatch [force]` | (new) launch a deathmatch; VB6 had no way to start one |
 | `quit` | close the window (stops at once; players are saved) |
+
+## Client core
+
+`src/Orake.Client.Core` is the VB6 game client without its renderer, input handling or windows: the connection
+(`GameClient`), a handler for every packet the VB6 client handled (all 129 in `modHandleData`), the senders from
+`modClientTCP` and the other modules that built packets, and the state the client kept in globals (`ClientState`).
+It is the base for a new front end (MonoGame or another renderer), and for bots and load tests.
+
+- Packets are queued as they arrive and handled only in `GameClient.ProcessIncoming()`, on the caller's thread, the
+  way VB6 handled socket data on its UI thread. A front end calls it once per frame and then draws from `State`.
+- Everything VB6 did to the UI (message boxes, opening windows, sounds, chat lines) is a C# event, either on
+  `GameClient.Events` (login, map loading) or on the feature that owns it (`client.Chat`, `client.Trade`,
+  `client.Quests`, ...).
+- Features: `Login`, `World` (maps, players, movement), `Chat`, `Social` (friends, blocks, guilds), `Admin`,
+  `Session` (ping, clock, sounds, effects, captcha, news), `Items`, `ShopBank`, `Trade`, `Market`, `Crafting`,
+  `Npcs`, `Combat`, `Spells`, `Pets`, `Resources`, `Animations`, `EventSystem`, `Quests`, `Party`, `Minigames`.
+- `IClientCache` is what VB6 kept on disk: maps (checked by revision), data revisions and, through the optional
+  `IClientContentCache`, the content records. A cache without content support makes the client ask for all content
+  again at login. The default `InMemoryClientCache` keeps everything for the life of the process.
+- The DevSuite's editor packets (item, NPC, map, event editors ...) are not part of the game client and aren't
+  handled yet.
+
+The client's packet layouts were written from the VB6 *client* source, independently of the server port, and the
+`Client*Tests` run it against the real game server, so they also check the server's layouts. That found these
+mismatches:
+
+- ClientTime: the VB6 server wrote hour, second, minute and the VB6 client read hour, minute, second, so a new
+  player's clock had minutes and seconds swapped. The server now writes the order the client reads.
+- Leaving a deathmatch team: the VB6 client sends the team without the game mode. VB6's server read the missing
+  value as 0; the port dropped the packet as truncated, so leaving never worked. The game mode is now optional.
+- FriendsList: the servers send only the friends that are set, while the VB6 client read 50 entries. The client
+  stops at the end of the packet.
+- MarketData: the VB6 client's `MAX_MARKET_DATA` was 7000 and the server's 1000, so the client read past the end
+  of the packet. The client reads 1000.
+- NPC definitions: the VB6 client's `NpcRec` lacked `Animated` and had 18 stat requirements instead of 15 (same total
+  size), so it misread `Stage2Npc2` and the requirements. The client uses the server's layout.
 
 ## Storage backends
 
@@ -511,6 +547,24 @@ Kept on purpose, because they decide game balance (flag them if they should chan
 - Area debuffs do nothing outside "single" and safe maps (VB6 had no branch for them).
 - Aggressive NPCs attack half as often as their 1-second timer allows (VB6 flips a coin each tick between
   casting a spell and attacking, even for NPCs without spells).
+
+### Client
+
+- Moving: the move packet carries the tile being left, then the player steps (as VB6 did). VB6's "stepped on a warp"
+  check after a move tested for zero offsets right after setting them, so it never fired; it isn't ported, since the
+  server's CheckForMap does the job.
+- InGame reset the logout timer of player 1 (the handler's unused `Index` argument) instead of our own.
+- Bad packets (out-of-range slots and indexes, truncated data) are ignored instead of crashing or applying half.
+- Chat bubbles: ClearChatBubble clears NPC bubbles only (VB6 could clear a player's bubble with the same number).
+  Flash checks player targets against the player limit (VB6 used the map NPC limit). Sounds on map row 0 play.
+- Captcha: a third wrong answer logs out, as running out of time does (VB6 stopped the game loop but kept the socket
+  open).
+- SwitchesAndVariables no longer pops up an empty "Guild Invitation" (a copy-paste leftover). The Threshold value is
+  stored (its assignment was commented out). A QuestMessage without an offer clears the previous offer.
+- CloseTrade clears the offers and their worth. Blood can appear on tile (0,0). Projectiles with an invalid attacker
+  or target are dropped before taking a slot. NpcDead only cancels auto-attack when the target is an NPC.
+- Left to the front end: collision checks before moving, slash commands, attack speed and other render-loop
+  timers, sprite sizes for click targeting, sound file lookup, and how chat and messages are shown.
 
 ## Needs checking with a real client
 

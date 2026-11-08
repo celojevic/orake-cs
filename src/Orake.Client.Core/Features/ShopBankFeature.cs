@@ -28,6 +28,7 @@ public sealed class ShopBankFeature(GameClient client) : ClientFeature(client)
 
     public override void Register()
     {
+        ContentRecords.LoadCached(Client, DataRevision.Shop, State.Items.Shops);
         Handle(ServerPacket.UpdateShop, HandleUpdateShop);
         Handle(ServerPacket.OpenShop, HandleOpenShop);
         Handle(ServerPacket.ResetShopAction, _ =>
@@ -129,13 +130,12 @@ public sealed class ShopBankFeature(GameClient client) : ClientFeature(client)
 
     private void HandleUpdateShop(PacketReader r)
     {
-        var index = r.ReadInt32();
-        if (index is < 1 or > MaxShops || ItemPackets.ReadRecord<ShopDefinition>(r) is not { } shop)
+        var index = ContentRecords.Read(Client, r, DataRevision.Shop, State.Items.Shops);
+        if (index == 0)
         {
             return;
         }
 
-        State.Items.Shops[index] = shop;
         ShopUpdated?.Invoke(index);
     }
 
