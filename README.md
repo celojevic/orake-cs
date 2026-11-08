@@ -260,6 +260,40 @@ These are bug fixes. The wire format and the data files are unchanged.
   member, wherever they are.
 - Kept: a new member's vitals go to the party, but the new member only sees the others' vitals when they change.
 #### Events and quests
+- **An event that loops on itself no longer freezes the server.** VB6 ran events with `GoTo`, so a conditional
+  branch or "go to" that led back to itself spun forever on the game loop (a fix for this was committed and then
+  reverted). A run now stops after 1,000 commands without waiting for the player; the event ends and a warning is
+  logged.
+- The client can only pick the next step after a message or one of the shown menu's choices. VB6 ran any step
+  the client named, so a modified client could skip conditions and jump straight to a reward.
+- An NPC whose event doesn't start (conditions not met, or the player is already in an event) no longer stays
+  frozen facing the player, and NPCs turn back to their old direction when a conversation ends (VB6 never did).
+- Quest-giving NPCs check the status of their own quest. VB6 looked at quest number 1, so once quest 1 was
+  completed every quest giver went silent (or, if quest 1 was repeatable, talking to any of them reopened it).
+- Accepting a quest checks its requirements (level, items, previous quest). VB6 skipped them, so a modified
+  client could accept any quest. If the start items don't fit, the ones already handed out are taken back (VB6
+  kept them, so "accepting" again gave more).
+- Only quests in progress can be cancelled. VB6 also "cancelled" quests that were never started and took their
+  start items from players who happened to own them.
+- Party slay and kill tasks only count for members who have the quest in progress. VB6 counted any member on the
+  same task number, including members who had cancelled it, who could then complete it and get the rewards.
+- A quest whose 10th task isn't marked as its end no longer crashes task checks with a subscript error.
+- Killing a two-stage boss counts once for slay tasks (VB6 counted the first stage twice), "reach" tasks are
+  checked once per warp (VB6 checked twice), and dropping an item checks "gather" tasks for that item (VB6
+  passed the inventory slot number).
+- The "change graphic" command for the map or everyone sets each player's own character data for the event on
+  the triggering player's map. VB6 wrote into the character slot the triggering player was using and looked the
+  event up on each player's own map. With a tile in row or column 0 it now does nothing instead of leaving the
+  player stuck in the event.
+- Out-of-range event data (missing values, event, switch, variable, stat or vital numbers, tiles off the map) is
+  ignored where VB6 hit runtime errors.
+- Saving the switch and variable names needs developer access (VB6 accepted it from any client).
+- Kept: "open event" for the map or everyone only opens the door for the triggering player, although the others
+  are told it opened.
+- Kept: a non-stackable quest reward is given once whatever its amount, while the space check counts one slot
+  per amount; a stack sets a "gather" count to its own amount; required classes are never checked; 16 quests
+  can be in progress (VB6 refused only above 15).
+- Kept: an event's sprite change is undone when the player logs out (the saved sprite is restored).
 #### Crafting and pets
 #### Guilds, friends and the market
 - Guild kicks need the rank's "Can Kick" permission (VB6 never checked it, so any member could kick anyone but
