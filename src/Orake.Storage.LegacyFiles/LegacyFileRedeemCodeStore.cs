@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using Orake.Common.Storage;
 using Orake.Common.Text;
 
-namespace Orake.MainServer.Storage;
+namespace Orake.Storage.LegacyFiles;
 
 /// <summary>
 /// Stores redeem codes as <c>&lt;dataDir&gt;/codes/Code{slot}.dat</c>, byte-compatible with the VB6 main server,

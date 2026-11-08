@@ -1,32 +1,39 @@
 using System.Net.Sockets;
-using Orake.Common.Networking;
 
-namespace Orake.MainServer.Networking;
+namespace Orake.Common.Networking;
 
 /// <summary>
-/// One connected game server. Receiving runs on its own task and posts packets to the hub;
-/// sending is only done from the hub's loop.
+/// A TCP connection carrying length-prefixed packets. Receiving runs on its own task and hands each packet to
+/// a callback; sending is synchronous and meant to be called from a single owner (the server's event loop).
 /// </summary>
-public sealed class GameServerConnection : IDisposable
+public sealed class PacketConnection : IDisposable
 {
     private readonly Socket _socket;
-    private readonly FrameDecoder _decoder = new();
+    private readonly FrameDecoder _decoder;
     private int _closed;
 
-    public GameServerConnection(int slot, Socket socket)
+    public PacketConnection(int slot, Socket socket, int maxFrameLength = FrameDecoder.DefaultMaxFrameLength)
     {
         Slot = slot;
         _socket = socket;
         _socket.NoDelay = true;
         _socket.SendTimeout = 5000;
+        _decoder = new FrameDecoder(maxFrameLength);
         RemoteAddress = socket.RemoteEndPoint?.ToString() ?? "unknown";
+        RemoteIp = (socket.RemoteEndPoint as System.Net.IPEndPoint)?.Address.ToString() ?? "unknown";
     }
 
     public int Slot { get; }
 
+    /// <summary>IP and port.</summary>
     public string RemoteAddress { get; }
 
+    public string RemoteIp { get; }
+
     public bool IsOpen => Volatile.Read(ref _closed) == 0;
+
+    /// <summary>Why the connection ended, if it was because of a protocol error.</summary>
+    public string? CloseReason { get; private set; }
 
     /// <summary>Reads packets until the connection ends; the returned task never throws.</summary>
     public async Task ReceiveLoopAsync(Func<byte[], ValueTask> onPacket, CancellationToken cancellationToken)
@@ -49,9 +56,13 @@ public sealed class GameServerConnection : IDisposable
                 }
             }
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or OperationCanceledException or InvalidDataException)
+        catch (InvalidDataException ex)
         {
-            // Connection ended, was closed locally, or sent a corrupt stream. The caller handles cleanup.
+            CloseReason = ex.Message;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            // Connection ended or was closed locally. The caller handles cleanup.
         }
     }
 
@@ -74,6 +85,8 @@ public sealed class GameServerConnection : IDisposable
             return false;
         }
     }
+
+    public bool Send(PacketWriter packet) => Send(FrameDecoder.Frame(packet.WrittenSpan));
 
     public void Dispose()
     {

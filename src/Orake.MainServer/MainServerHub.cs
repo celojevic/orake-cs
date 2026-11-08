@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Orake.Common.Networking;
 using Orake.Common.Protocol;
 using Orake.Common.Storage;
-using Orake.MainServer.Networking;
 
 namespace Orake.MainServer;
 
@@ -27,8 +26,8 @@ public sealed class MainServerHub : BackgroundService
     private readonly ILogger<MainServerHub> _logger;
     private readonly Channel<HubEvent> _events = Channel.CreateUnbounded<HubEvent>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource<int> _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Dictionary<GameToMainPacket, Func<GameServerConnection, PacketReader, Task>> _handlers;
-    private readonly GameServerConnection?[] _connections;
+    private readonly Dictionary<GameToMainPacket, Func<PacketConnection, PacketReader, Task>> _handlers;
+    private readonly PacketConnection?[] _connections;
     private readonly OnlinePlayer[] _players;
     private CancellationToken _stoppingToken;
 
@@ -37,7 +36,7 @@ public sealed class MainServerHub : BackgroundService
         _options = options.Value;
         _codes = codes;
         _logger = logger;
-        _connections = new GameServerConnection?[_options.MaxGameServers + 1];
+        _connections = new PacketConnection?[_options.MaxGameServers + 1];
         _players = new OnlinePlayer[_options.MaxPlayers + 1];
         for (var i = 0; i < _players.Length; i++)
         {
@@ -249,14 +248,14 @@ public sealed class MainServerHub : BackgroundService
             return;
         }
 
-        var connection = new GameServerConnection(slot, socket);
+        var connection = new PacketConnection(slot, socket);
         _connections[slot] = connection;
         _logger.LogInformation("Game server {Slot} connected from {Address}", slot, connection.RemoteAddress);
         _ = ReceiveAsync(connection);
         SendPlayerOnline(connection);
     }
 
-    private async Task ReceiveAsync(GameServerConnection connection)
+    private async Task ReceiveAsync(PacketConnection connection)
     {
         await connection.ReceiveLoopAsync(
             payload => _events.Writer.WriteAsync(new PacketReceived(connection, payload), _stoppingToken),
@@ -264,7 +263,7 @@ public sealed class MainServerHub : BackgroundService
         _events.Writer.TryWrite(new ClientDisconnected(connection));
     }
 
-    private void CloseGameServer(GameServerConnection connection)
+    private void CloseGameServer(PacketConnection connection)
     {
         _logger.LogInformation("Game server {Slot} ({Address}) disconnected", connection.Slot, connection.RemoteAddress);
         connection.Dispose();
@@ -285,7 +284,7 @@ public sealed class MainServerHub : BackgroundService
         }
     }
 
-    private async Task DispatchAsync(GameServerConnection connection, byte[] payload)
+    private async Task DispatchAsync(PacketConnection connection, byte[] payload)
     {
         var reader = new PacketReader(payload);
         var packetId = (GameToMainPacket)reader.ReadInt32();
@@ -298,11 +297,11 @@ public sealed class MainServerHub : BackgroundService
         await handler(connection, reader);
     }
 
-    private bool IsCurrent(GameServerConnection connection) => _connections[connection.Slot] == connection;
+    private bool IsCurrent(PacketConnection connection) => _connections[connection.Slot] == connection;
 
     private bool IsValidPlayerSlot(int slot) => slot >= 1 && slot <= _options.MaxPlayers;
 
-    private bool Rejected(PacketReader reader, GameServerConnection from, string packetName)
+    private bool Rejected(PacketReader reader, PacketConnection from, string packetName)
     {
         if (!reader.HasFailed)
         {
@@ -317,7 +316,7 @@ public sealed class MainServerHub : BackgroundService
     // Incoming packets
     // ---------------------------------------------------------------------------------------------
 
-    private Task HandlePlayerOnline(GameServerConnection from, PacketReader reader)
+    private Task HandlePlayerOnline(PacketConnection from, PacketReader reader)
     {
         var slot = reader.ReadInt32();
         var login = reader.ReadString();
@@ -337,7 +336,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandleRemovePlayerOnline(GameServerConnection from, PacketReader reader)
+    private Task HandleRemovePlayerOnline(PacketConnection from, PacketReader reader)
     {
         var slot = reader.ReadInt32();
         if (!Rejected(reader, from, nameof(GameToMainPacket.RemovePlayerOnline)) && IsValidPlayerSlot(slot))
@@ -348,7 +347,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandlePlayerStatus(GameServerConnection from, PacketReader reader)
+    private Task HandlePlayerStatus(PacketConnection from, PacketReader reader)
     {
         var slot = reader.ReadInt32();
         var status = reader.ReadByte();
@@ -361,7 +360,7 @@ public sealed class MainServerHub : BackgroundService
     }
 
     /// <summary>A game server asks whether its idea of a player slot matches ours, and gets corrected if not.</summary>
-    private Task HandleCheckOnline(GameServerConnection from, PacketReader reader)
+    private Task HandleCheckOnline(PacketConnection from, PacketReader reader)
     {
         var slot = reader.ReadInt32();
         var login = reader.ReadString();
@@ -383,7 +382,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandlePlayerDataToServer(GameServerConnection from, PacketReader reader)
+    private Task HandlePlayerDataToServer(PacketConnection from, PacketReader reader)
     {
         var account = RelayWireFormat.ReadAccount(reader);
         if (Rejected(reader, from, nameof(GameToMainPacket.PlayerDataToServer)))
@@ -397,7 +396,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandlePlayerBankToServer(GameServerConnection from, PacketReader reader)
+    private Task HandlePlayerBankToServer(PacketConnection from, PacketReader reader)
     {
         var userName = reader.ReadString();
         var bankType = reader.ReadByte();
@@ -415,7 +414,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandleGuildData(GameServerConnection from, PacketReader reader)
+    private Task HandleGuildData(PacketConnection from, PacketReader reader)
     {
         var slot = reader.ReadInt32();
         var guild = RelayWireFormat.ReadGuild(reader);
@@ -432,7 +431,7 @@ public sealed class MainServerHub : BackgroundService
     }
 
     /// <summary>Relays a security/ban record (IP, MAC, HDID, login, name, each with a flag) to the other servers.</summary>
-    private Task HandleSecurityFile(GameServerConnection from, PacketReader reader)
+    private Task HandleSecurityFile(PacketConnection from, PacketReader reader)
     {
         var writer = PacketWriter.ForMessage(MainToGamePacket.SecurityFile);
         for (var i = 0; i < 5; i++)
@@ -450,7 +449,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private async Task HandleRedeemCode(GameServerConnection from, PacketReader reader)
+    private async Task HandleRedeemCode(PacketConnection from, PacketReader reader)
     {
         var playerIndex = reader.ReadInt32();
         var code = reader.ReadString();
@@ -488,7 +487,7 @@ public sealed class MainServerHub : BackgroundService
         SendTo(from, BuildPlayerMsg(playerIndex, CodeRedeemedMessage));
     }
 
-    private Task HandleAddName(GameServerConnection from, PacketReader reader)
+    private Task HandleAddName(PacketConnection from, PacketReader reader)
     {
         var name = reader.ReadString();
         if (!Rejected(reader, from, nameof(GameToMainPacket.AddName)))
@@ -501,7 +500,7 @@ public sealed class MainServerHub : BackgroundService
         return Task.CompletedTask;
     }
 
-    private Task HandlePing(GameServerConnection from, PacketReader reader)
+    private Task HandlePing(PacketConnection from, PacketReader reader)
     {
         SendTo(from, PacketWriter.ForMessage(MainToGamePacket.Ping, 4));
         return Task.CompletedTask;
@@ -518,7 +517,7 @@ public sealed class MainServerHub : BackgroundService
     }
 
     /// <summary>Tells a game server its own slot number plus the full online list.</summary>
-    private void SendPlayerOnline(GameServerConnection connection)
+    private void SendPlayerOnline(PacketConnection connection)
     {
         var writer = PacketWriter.ForMessage(MainToGamePacket.PlayerOnline, 8 * 1024);
         writer.WriteInt16((short)connection.Slot);
@@ -577,7 +576,7 @@ public sealed class MainServerHub : BackgroundService
         return writer;
     }
 
-    private IEnumerable<GameServerConnection> ConnectedServers()
+    private IEnumerable<PacketConnection> ConnectedServers()
     {
         for (var slot = 1; slot <= _options.MaxGameServers; slot++)
         {
@@ -588,12 +587,12 @@ public sealed class MainServerHub : BackgroundService
         }
     }
 
-    private static void SendTo(GameServerConnection connection, PacketWriter packet) =>
+    private static void SendTo(PacketConnection connection, PacketWriter packet) =>
         connection.Send(FrameDecoder.Frame(packet.WrittenSpan));
 
     private void SendToAll(PacketWriter packet) => SendToAllBut(null, packet);
 
-    private void SendToAllBut(GameServerConnection? except, PacketWriter packet)
+    private void SendToAllBut(PacketConnection? except, PacketWriter packet)
     {
         var framed = FrameDecoder.Frame(packet.WrittenSpan);
         foreach (var connection in ConnectedServers().ToList())
@@ -632,9 +631,9 @@ public sealed class MainServerHub : BackgroundService
 
     private sealed record ClientConnected(Socket Socket) : HubEvent;
 
-    private sealed record PacketReceived(GameServerConnection Connection, byte[] Payload) : HubEvent;
+    private sealed record PacketReceived(PacketConnection Connection, byte[] Payload) : HubEvent;
 
-    private sealed record ClientDisconnected(GameServerConnection Connection) : HubEvent;
+    private sealed record ClientDisconnected(PacketConnection Connection) : HubEvent;
 
     private sealed record Invocation(Action Run) : HubEvent;
 
