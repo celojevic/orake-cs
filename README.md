@@ -208,6 +208,30 @@ These are bug fixes. The wire format and the data files are unchanged.
 <!-- Phase 3 slices: each adds its fixed bugs under its own heading. -->
 #### Shops and banks
 #### Trade and parties
+- **Trade offers are checked again when both players accept.** VB6 trusted the offer, so a stack that shrank after
+  it was offered (e.g. by depositing it in the bank during the trade) was paid out in full while only the rest was
+  taken: a currency dupe. An offer whose slot no longer holds the offered item or amount is now removed, both
+  players are told the offer changed, and both have to accept again.
+- Offering 0 of a currency/stackable item is ignored. VB6 accepted it and then took the whole stack in the trade.
+- Accepting a trade request from a player who meanwhile started another trade (or opened a bank/shop) is refused
+  with "That player is busy."; VB6 put that player in two trades at once.
+- The "accepted" flag is cleared when a trade starts and ends. VB6 never cleared it, so an old acceptance could
+  complete a later trade without the player pressing accept.
+- Trade requests and party invitations from a player who logged out are dropped. VB6 kept the slot number, so the
+  next player in that slot could be traded with or invited by accident, and stale requests kept players "busy".
+- The trade window's total worth uses the offered item's own type (VB6 used the inventory slot number as the item
+  number for the currency check), the last inventory slot shows its random stats, and an overflowing total is
+  capped instead of the whole update being dropped.
+- Joining an existing party, or finding it full, clears the invitation. VB6 left it set, which blocked the player
+  from sending party invitations even after becoming leader.
+- Party chat checks each member's whole block list (VB6 checked one entry, at the member's party position).
+- There is room for a party per two players. VB6 had 35 parties for 95 players; the 36th wrote into party 0.
+- When the leader leaves, the "... You have left the party." message names the new leader (VB6 named whoever was
+  in the player slot equal to the loop counter).
+- Kept: dying takes the player out of their party (a two-player party is disbanded), as VB6 `KillPlayer` did.
+- Kept: party members share no experience (VB6's `Party_ShareExp` is never called). Party loot is rolled for any
+  member, wherever they are.
+- Kept: a new member's vitals go to the party, but the new member only sees the others' vitals when they change.
 #### Events and quests
 #### Crafting and pets
 #### Guilds, friends and the market
