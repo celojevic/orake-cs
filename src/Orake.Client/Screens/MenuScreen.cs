@@ -7,14 +7,14 @@ namespace Orake.Client.Screens;
 
 /// <summary>
 /// Login, registration, the character list and character creation (VB6 <c>frmMenu</c> and <c>Render_Menu</c>). The VB6
-/// form's picture boxes become panels at the same place (168, 272, 438x213); the text boxes and label buttons keep their
-/// positions inside them.
+/// form's picture boxes become panels where its <c>Form_Resize</c> put them (185, 324, 438x213, black); the text boxes
+/// and label buttons keep their positions inside them.
 /// </summary>
 public sealed class MenuScreen : IScreen
 {
     private enum Panel { Login, Register, Characters, NewCharacter, Loading }
 
-    private static readonly Point Origin = new(168, 272);
+    private static readonly Point Origin = new(185, 324);
 
     private readonly ClientContext _context;
     private readonly MessageBox _messages;
@@ -25,8 +25,9 @@ public sealed class MenuScreen : IScreen
     private readonly TextBox _registerPassword2 = Box(168, 112, '*');
     private readonly TextBox _registerEmail = Box(168, 136);
     private readonly TextBox _characterName = Box(152, 64);
-    private readonly TextButton _loginTab = new() { Text = "Login", Bounds = new Rectangle(Origin.X, Origin.Y - 28, 100, 22) };
-    private readonly TextButton _registerTab = new() { Text = "Register", Bounds = new Rectangle(Origin.X + 108, Origin.Y - 28, 100, 22) };
+    // VB6 Buttons(7) and Buttons(8): the Login and Register picture buttons above the panel.
+    private readonly ImageButton _loginTab = new() { Picture = 7, FallbackText = "Login", Bounds = new Rectangle(272, 297, 126, 25) };
+    private readonly ImageButton _registerTab = new() { Picture = 8, FallbackText = "Register", Bounds = new Rectangle(402, 297, 126, 25) };
     private readonly TextButton _loginButton = Button(136, 168, 81, "Login");
     private readonly TextButton _registerButton = Button(184, 184, 81, "Register");
     private readonly TextButton _newCharacter = Button(168, 184, 97, "New Character");
@@ -59,6 +60,8 @@ public sealed class MenuScreen : IScreen
         _registerEmail.Submitted += () => _ = RegisterAsync();
         _characterName.Submitted += Create;
 
+        _loginTab.HoverSound = () => context.Sound.Play("Cursor1.wav");
+        _registerTab.HoverSound = _loginTab.HoverSound;
         _loginTab.Clicked += () => Show(Panel.Login);
         _registerTab.Clicked += () => Show(Panel.Register);
         _loginButton.Clicked += () => _ = LoginAsync();
@@ -111,6 +114,12 @@ public sealed class MenuScreen : IScreen
             button.Update(input);
         }
 
+        if (_panel is Panel.Login or Panel.Register)
+        {
+            _loginTab.Update(input);
+            _registerTab.Update(input);
+        }
+
         // Character slots: click a face to select it (VB6 picFaces).
         if (_panel == Panel.Characters && input.LeftClicked && !input.MouseHandled)
         {
@@ -135,11 +144,25 @@ public sealed class MenuScreen : IScreen
         // VB6 Render_Menu: the background (GUI 33) and the frame (GUI 31).
         r.Gui(33, 0, 0);
         r.Gui(31, 0, 0);
-        r.RenderText(r.Fonts.Georgia, "Orake Classic", Origin.X + 140, Origin.Y - 70, VbColors.White);
+        if (!r.Textures.HasArt)
+        {
+            r.RenderText(r.Fonts.Georgia, "Orake Classic", Origin.X + 140, Origin.Y - 70, VbColors.White);
+        }
+
+        // VB6 Render_Menu: the website link and the version.
+        const string site = "https://orakeonline.com/";
+        r.RenderText(site, 10, 25, _context.Input.MouseIn(10, 25, r.TextWidth(site), 14) ? VbColors.Cyan : VbColors.Yellow);
+        var v = _context.Client.Login.ClientVersion;
+        var version = $"Current Version: {v.Major}.{v.Minor}.{v.Revision}";
+        r.RenderText(version, 780 - r.TextWidth(version), 12, VbColors.White);
 
         var panel = new Rectangle(Origin.X, Origin.Y, 438, 213);
-        r.Fill(panel, new Color(225, 210, 180, 235));
-        r.Outline(panel, new Color(70, 50, 30), 2);
+        r.Fill(panel, Color.Black);
+        if (_panel is Panel.Login or Panel.Register)
+        {
+            _loginTab.Draw(r, _context.Input);
+            _registerTab.Draw(r, _context.Input);
+        }
         switch (_panel)
         {
             case Panel.Login:
@@ -217,7 +240,7 @@ public sealed class MenuScreen : IScreen
         Label("Gender:", 80, 128);
         Label("Outfit:", 320, 84);
         var r = _context.Renderer;
-        r.RenderText(ClassName(_classIndex), Origin.X + 176, Origin.Y + 99, VbColors.Black);
+        r.RenderText(ClassName(_classIndex), Origin.X + 176, Origin.Y + 99, VbColors.White);
         r.Outline(new Rectangle(Origin.X + (_sex == Sex.Male ? 152 : 224), Origin.Y + 128, _sex == Sex.Male ? 65 : 73, 17), Color.Yellow, 2);
         DrawSprite(NewCharacterSprite(), Origin.X + 320, Origin.Y + 104);
     }
@@ -406,8 +429,8 @@ public sealed class MenuScreen : IScreen
 
     private IEnumerable<TextButton> Buttons() => _panel switch
     {
-        Panel.Login => [_loginTab, _registerTab, _loginButton],
-        Panel.Register => [_loginTab, _registerTab, _registerButton],
+        Panel.Login => [_loginButton],
+        Panel.Register => [_registerButton],
         Panel.Characters => [_newCharacter, _useCharacter, _deleteCharacter],
         Panel.NewCharacter => [_classPrevious, _classNext, _male, _female, _spriteNext, _create, _back],
         _ => [],
@@ -415,13 +438,13 @@ public sealed class MenuScreen : IScreen
 
     private static Rectangle SlotBounds(int slot) => new(Origin.X + 48 + ((slot - 1) * 115), Origin.Y + 40, 105, 105);
 
-    private void Label(string text, int x, int y) => _context.Renderer.RenderText(text, Origin.X + x, Origin.Y + y, VbColors.Black);
+    private void Label(string text, int x, int y) => _context.Renderer.RenderText(text, Origin.X + x, Origin.Y + y, VbColors.White);
 
     private static TextBox Box(int x, int y, char? password = null) =>
         new() { Bounds = new Rectangle(Origin.X + x, Origin.Y + y - 2, 185, 19), PasswordChar = password, MaxLength = 40 };
 
     private static TextButton Button(int x, int y, int width, string text) =>
-        new() { Bounds = new Rectangle(Origin.X + x, Origin.Y + y, width, 20), Text = text };
+        new() { Bounds = new Rectangle(Origin.X + x, Origin.Y + y, width, 20), Text = text, LabelStyle = true };
 
     /// <summary>Tab moves to the next box, wrapping around.</summary>
     private static void Chain(params TextBox[] boxes)

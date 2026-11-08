@@ -81,8 +81,13 @@ public sealed class TextBox
 
     public void Draw(Renderer r)
     {
-        r.Fill(Bounds, new Color(255, 255, 255, 230));
-        r.Outline(Bounds, Focused ? new Color(60, 90, 160) : new Color(90, 90, 90));
+        // VB6 TextBox with BorderStyle None: a flat white field.
+        r.Fill(Bounds, Color.White);
+        if (Focused)
+        {
+            r.Outline(Bounds, new Color(60, 90, 160));
+        }
+
         var shown = PasswordChar is { } mask ? new string(mask, Text.Length) : Text;
         if (Focused && (_blink % 1000) < 500)
         {
@@ -103,6 +108,9 @@ public sealed class TextButton
 
     public bool Enabled { get; set; } = true;
 
+    /// <summary>Drawn like the VB6 menu's label buttons: white text, yellow on hover, no box.</summary>
+    public bool LabelStyle { get; set; }
+
     public event Action? Clicked;
 
     public void Update(InputState input)
@@ -117,12 +125,80 @@ public sealed class TextButton
     public void Draw(Renderer r, InputState input)
     {
         var hover = Enabled && input.MouseIn(Bounds);
+        if (LabelStyle)
+        {
+            var labelWidth = r.TextWidth(Text);
+            r.RenderText(Text, Bounds.X + ((Bounds.Width - labelWidth) / 2), Bounds.Y + 2,
+                !Enabled ? VbColors.Grey : hover ? VbColors.Yellow : VbColors.White);
+            return;
+        }
+
         r.Fill(Bounds, hover ? new Color(120, 90, 50, 220) : new Color(70, 55, 35, 200));
         r.Outline(Bounds, new Color(30, 20, 10));
         var width = r.TextWidth(Text);
         var font = r.Fonts.Default;
         r.RenderText(font, Text, Bounds.X + ((Bounds.Width - width) / 2), Bounds.Y + Math.Max(0, (Bounds.Height - font.LineHeight) / 2),
             Enabled ? VbColors.White : VbColors.Grey);
+    }
+}
+
+/// <summary>
+/// A VB6 picture button (<c>Tex_Buttons</c>/<c>_h</c>/<c>_c</c> by <c>PicNum</c>): normal, hover and pressed images, with
+/// the hover sound. Falls back to a text button when the game's art is missing.
+/// </summary>
+public sealed class ImageButton
+{
+    private bool _pressed;
+    private bool _hovered;
+
+    public Rectangle Bounds { get; set; }
+
+    public int Picture { get; set; }
+
+    /// <summary>Shown only when there is no art.</summary>
+    public string FallbackText { get; set; } = string.Empty;
+
+    public event Action? Clicked;
+
+    /// <summary>Played when the mouse comes over the button (VB6 <c>Sound_ButtonHover</c>).</summary>
+    public Action? HoverSound { get; set; }
+
+    public void Update(InputState input)
+    {
+        var over = input.MouseIn(Bounds);
+        if (over && !_hovered)
+        {
+            HoverSound?.Invoke();
+        }
+
+        _hovered = over;
+        if (input.LeftClicked && over && !input.MouseHandled)
+        {
+            _pressed = true;
+            input.MouseHandled = true;
+        }
+
+        if (input.LeftReleased)
+        {
+            if (_pressed && over)
+            {
+                Clicked?.Invoke();
+            }
+
+            _pressed = false;
+        }
+    }
+
+    public void Draw(Renderer r, InputState input)
+    {
+        if (!r.Textures.HasArt)
+        {
+            new TextButton { Bounds = Bounds, Text = FallbackText }.Draw(r, input);
+            return;
+        }
+
+        var set = _pressed ? TextureSet.ButtonClicked : input.MouseIn(Bounds) ? TextureSet.ButtonHover : TextureSet.Button;
+        r.RenderTexture(set, Picture, Bounds.X, Bounds.Y, 0, 0, Bounds.Width, Bounds.Height, Bounds.Width, Bounds.Height);
     }
 }
 
