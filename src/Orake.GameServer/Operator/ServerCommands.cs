@@ -25,6 +25,7 @@ public sealed class ServerCommands
 
     private static readonly string[] AccessNames = ["Normal", "Mod", "Mapper", "Developer", "Admin"];
 
+    private readonly WarnBotService _warnBot;
     private readonly GameLoop _loop;
     private readonly ClientSessions _sessions;
     private readonly ClientListener _clients;
@@ -71,6 +72,7 @@ public sealed class ServerCommands
         ShutdownCountdown shutdown,
         LoopStats loopStats,
         LogSwitches logs,
+        WarnBotService warnBot,
         IAccountStore accounts,
         IAuthenticator auth,
         ISecurityList security,
@@ -83,6 +85,7 @@ public sealed class ServerCommands
         ILoggerFactory loggers)
     {
         _loop = loop;
+        _warnBot = warnBot;
         _sessions = sessions;
         _clients = clients;
         _router = router;
@@ -119,6 +122,7 @@ public sealed class ServerCommands
         "kick <player> [reason]               kick with a message",
         "disconnect <player>                  close the connection without a message",
         "captcha <player>                     send the captcha check",
+        "botcheck <player>                    anti-bot challenge: chat is blocked until they type the code",
         "ban <player> [reason]                ban IP and account",
         "permban <player> [reason]            ban IP, MAC, hard disk and account",
         "access <player> <0-4>                set access (0 normal, 1 mod, 2 mapper, 3 developer, 4 admin)",
@@ -170,6 +174,7 @@ public sealed class ServerCommands
                 "kick" => await KickAsync(args, rest),
                 "disconnect" => await DisconnectAsync(args),
                 "captcha" => await CaptchaAsync(args),
+                "botcheck" => await BotCheckAsync(args),
                 "ban" => await BanAsync(args, rest, permanent: false),
                 "permban" => await BanAsync(args, rest, permanent: true),
                 "access" => await AccessAsync(args),
@@ -465,6 +470,18 @@ public sealed class ServerCommands
             var session = FindPlaying(target);
             ClientSessions.SendTo(session, ClientSessions.Packet(ServerPacket.CCC, 4));
             return [$"Sent the captcha to {session.Name}."];
+        });
+    }
+
+    /// <summary>The anti-bot challenge (VB6 <c>WarnPlayerBot</c>, which nothing in VB6 called).</summary>
+    private Task<IReadOnlyList<string>> BotCheckAsync(string[] args)
+    {
+        var target = RequireTarget(args, "botcheck <player>");
+        return _loop.InvokeAsync<IReadOnlyList<string>>(() =>
+        {
+            var session = FindPlaying(target);
+            _warnBot.WarnBot(session);
+            return [$"Sent the bot check to {session.Name} (code {session.WarnBotMessage.ToLowerInvariant()})."];
         });
     }
 
