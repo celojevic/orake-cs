@@ -77,6 +77,7 @@ public sealed partial class Hud
         Commands.OpenUrl += OpenUrl;
         Commands.BugReportRequested += RequestBugReport;
         client.Events.SecondElapsed += () => World.OneSecondTick();
+        client.Quests.QuestCompleted += QuestCompleted;
 
         Chat = new ChatWindow(this);
         Register(Chat);
@@ -95,6 +96,11 @@ public sealed partial class Hud
         Register(new GuildWindow(this));
         Register(new PetWindow(this));
         Register(new FriendsWindow(this));
+        Register(new ShopWindow(this));
+        Register(new BankWindow(this));
+        Register(new TradeWindow(this));
+        Register(new EventChatWindow(this));
+        Register(new QuestDialogueWindow(this));
 
         // W1: the player's own windows and small dialogs.
         Register(new CurrencyWindow(this));
@@ -759,6 +765,7 @@ public sealed partial class Hud
         Bars.Draw();
         Window(GuiWindowId.Party)?.Draw();
         Bars.DrawMapNameAndTime();
+        DrawTrackQuest();
 
         foreach (var id in WindowDrawOrder)
         {
@@ -768,6 +775,7 @@ public sealed partial class Hud
             }
         }
 
+        RenderQuestComplete();
         foreach (var window in _windows)
         {
             if (window is { Visible: true })

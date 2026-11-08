@@ -5,18 +5,6 @@ using static Orake.Common.Game.GameConstants;
 
 namespace Orake.Client.Ui.Windows;
 
-/// <summary>What the currency box asks for (VB6 <c>CurrencyMenu</c>).</summary>
-public enum CurrencyMenu
-{
-    None = 0,
-    Drop = 1,
-    Deposit = 2,
-    Withdraw = 3,
-    Trade = 4,
-    Sell = 5,
-    AddAuction = 6,
-}
-
 /// <summary>What became of a typed amount.</summary>
 public enum CurrencyOutcome
 {
@@ -177,8 +165,9 @@ public static class CurrencyInput
 /// <summary>
 /// The "how many?" box in the chat box's place (VB6 <c>DrawCurrency</c>, <c>Currency_MouseDown</c>/<c>MouseUp</c> and
 /// the currency part of <c>HandleKeyPresses</c>): for dropping, depositing, withdrawing, offering, selling a stack or
-/// listing a bank item at the market. Other windows open it with <see cref="Open"/>; the market's amount is handed to
-/// <see cref="AuctionAmountChosen"/>.
+/// listing a bank item at the market. Other windows open it with <see cref="Hud.AskCurrency"/> (or <see cref="Open"/>,
+/// which supplies VB6's question); it works on <see cref="Hud.CurrencyMenu"/>, <see cref="Hud.CurrencyText"/> and
+/// <see cref="Hud.CurrencyItem"/>. The market's amount is handed to <see cref="AuctionAmountChosen"/>.
 /// </summary>
 public sealed class CurrencyWindow : HudWindow
 {
@@ -201,13 +190,13 @@ public sealed class CurrencyWindow : HudWindow
     public event Action<int, int>? AuctionAmountChosen;
 
     /// <summary>VB6 <c>CurrencyMenu</c>.</summary>
-    public CurrencyMenu Menu { get; private set; }
+    public CurrencyMenu Menu => Hud.CurrencyMenu;
 
     /// <summary>VB6 <c>tmpCurrencyItem</c>: the inventory slot, or the bank slot for withdrawing and the market.</summary>
-    public int Slot { get; private set; }
+    public int Slot => Hud.CurrencyItem;
 
     /// <summary>VB6 <c>CurrencyText</c>.</summary>
-    public string Question { get; private set; } = string.Empty;
+    public string Question => Hud.CurrencyText;
 
     /// <summary>VB6 <c>sDialogue</c>: what has been typed.</summary>
     public string Text { get; private set; } = string.Empty;
@@ -232,13 +221,16 @@ public sealed class CurrencyWindow : HudWindow
     /// </summary>
     public void Open(CurrencyMenu menu, int slot, string? question = null)
     {
-        Menu = menu;
-        Slot = slot;
-        Question = question ?? QuestionFor(menu);
         Text = string.Empty;
         _acceptPressed = _closePressed = false;
-        Hud.SetVisible(GuiWindowId.Currency, true);
-        Hud.InChat = true;
+        Hud.AskCurrency(menu, question ?? QuestionFor(menu), slot);
+    }
+
+    /// <summary>VB6 <c>sDialogue = ""</c> when the box is opened.</summary>
+    public override void Opened()
+    {
+        Text = string.Empty;
+        _acceptPressed = _closePressed = false;
     }
 
     /// <summary>The caret blink (VB6 <c>chatShowLine</c>, every 500 ms).</summary>
@@ -334,8 +326,8 @@ public sealed class CurrencyWindow : HudWindow
     /// <summary>VB6: closing resets the box (<c>tmpCurrencyItem = 0</c>, <c>CurrencyMenu = 0</c>, <c>sDialogue = ""</c>) and gives the chat box back.</summary>
     public override void Closed()
     {
-        Menu = CurrencyMenu.None;
-        Slot = 0;
+        Hud.CurrencyMenu = CurrencyMenu.None;
+        Hud.CurrencyItem = 0;
         Text = string.Empty;
         _acceptPressed = _closePressed = false;
         Hud.InChat = false;
@@ -383,6 +375,7 @@ public sealed class CurrencyWindow : HudWindow
             case CurrencyMenu.AddAuction:
                 // VB6 also closed the bank window and stopped picking (IsPickingAuction = False).
                 Hud.SetVisible(GuiWindowId.Bank, false);
+                Hud.PickingAuction = false;
                 AuctionAmountChosen?.Invoke(Slot, amount);
                 break;
         }
