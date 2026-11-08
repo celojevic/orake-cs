@@ -39,7 +39,12 @@ public sealed class GameClient : IDisposable
         Quests = new QuestFeature(this);
         Party = new PartyFeature(this);
         Minigames = new MinigameFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames })
+        Items = new ItemsFeature(this);
+        ShopBank = new ShopBankFeature(this);
+        Trade = new TradeFeature(this);
+        Market = new MarketFeature(this);
+        Crafting = new CraftingFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting })
         {
             feature.Register();
         }
@@ -68,6 +73,16 @@ public sealed class GameClient : IDisposable
 
     /// <summary>Deathmatch and capture the flag.</summary>
     public MinigameFeature Minigames { get; }
+
+    public ItemsFeature Items { get; }
+
+    public ShopBankFeature ShopBank { get; }
+
+    public TradeFeature Trade { get; }
+
+    public MarketFeature Market { get; }
+
+    public CraftingFeature Crafting { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
