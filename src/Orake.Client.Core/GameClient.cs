@@ -44,7 +44,11 @@ public sealed class GameClient : IDisposable
         Trade = new TradeFeature(this);
         Market = new MarketFeature(this);
         Crafting = new CraftingFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting })
+        Chat = new ChatFeature(this);
+        Social = new SocialFeature(this);
+        Admin = new AdminFeature(this);
+        Session = new SessionFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting, Chat, Social, Admin, Session })
         {
             feature.Register();
         }
@@ -83,6 +87,14 @@ public sealed class GameClient : IDisposable
     public MarketFeature Market { get; }
 
     public CraftingFeature Crafting { get; }
+
+    public ChatFeature Chat { get; }
+
+    public SocialFeature Social { get; }
+
+    public AdminFeature Admin { get; }
+
+    public SessionFeature Session { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
