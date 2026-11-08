@@ -119,7 +119,8 @@ public sealed class SpellService : IGameTicker
     {
         TargetType.Player when _sessions[target] is { Character: { } t } && t.Map == map => (t.X, t.Y),
         TargetType.Npc when target is >= 1 and <= GameConstants.MaxMapNpcs => (_npcs.On(map)[target].X, _npcs.On(map)[target].Y),
-        // Phase 3e: pets as targets.
+        // VB6 never lets a player target a pet; kept for completeness of BufferSpell's range/path checks.
+        TargetType.Pet when _sessions[target] is { Character: { Pet.Alive: true } t } && t.Map == map => (t.Pet.X, t.Pet.Y),
         _ => null,
     };
 

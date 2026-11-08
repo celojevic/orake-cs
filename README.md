@@ -210,6 +210,39 @@ These are bug fixes. The wire format and the data files are unchanged.
 #### Trade and parties
 #### Events and quests
 #### Crafting and pets
+- `CAcceptAlchy` is ignored. It answered `SAlchyQuestion`, which the server no longer sends; it trusted the
+  inventory slot from the last Cast packet, so a forged packet sold any stack anywhere for a quarter of its price
+  without the alchemy spell, mana or cooldown.
+- The crafting space check no longer compares inventory slot numbers with item numbers (VB6 counted unrelated slots
+  as free, so the ingredients could be taken and the product lost for lack of space).
+- Pet spells use the pet's spell for the cast time (VB6 read the owner's spell in the same slot; with no spell
+  there the cast never went off and the pet, which can't move or attack while casting, was stuck for good).
+- "Do nothing" makes the pet follow its owner (VB6 set its target to player slot 1, so it attacked that player).
+- Pets check the tile above them for players when moving up (VB6 checked the tile up and to the right).
+- Attack-on-sight pets only consider live pets (VB6 also "saw" the empty pet of petless players at 0,0, which
+  kept them from looking for NPCs).
+- A pet whose target pet's owner logged out drops the target (VB6 kept it and the pet stood still forever).
+- Pet mana heals restore mana (VB6 added them to health); targeted pet heals and mana drains cost mana and start the
+  cooldown (VB6 never counted them as cast, so they were free and unlimited); a heal on another pet sends that pet's
+  HP/MP (VB6 sent a malformed vital packet).
+- A targeted-area pet spell out of range is not cast (as for players).
+- A pet killing another pet clears the targets of pets aimed at it (VB6 instead cleared everyone's target on the
+  victim's owner, who was still alive).
+- A pet killing an NPC that turns into its stage 2 runs the quest "slay" check once (VB6 ran it twice).
+- NPC critical hits on pets use the NPC's stats (VB6 used the owner's slot number as the NPC number).
+- A pet item with a 0 max HP/MP does nothing (VB6 divided by zero).
+- Kept: there is no pet spell type in CastSpell: pets come only from pet items (Data1 = pet number). Players can't
+  target or hurt pets (no packet targets one, and pet damage/heal over time is stored but never ticked), so those
+  parts of VB6 are not ported.
+- Kept: summoned pets have all stats 0 (VB6 copies the stats and then zeroes them), so they hit for level / 5; a
+  map change releases and re-summons the pet at full health; pets don't regenerate.
+- Kept: attack-on-sight pets look for other players' pets only, never players (VB6 tested the wrong pet's Alive flag);
+  a pet following its owner doesn't look for NPCs; a targeted pet spell without a target aims at the pet itself.
+- Kept: pet area heals and mana drains reach every player and pet in range; a heal aimed at an NPC heals the
+  caster's pet; pets only damage players on a PvP server; killing a non-PK's pet makes the owner a player killer.
+- Kept: tile recipes also need and use their second item (VB6 `Not TileRecipe` on a Byte is only false for 255);
+  a non-stackable product gives one item whatever the recipe's count; Slayer recipes give no experience; recipes
+  needing the dragged item as a tool are offered at any station.
 #### Guilds, friends and the market
 #### Deathmatch, CTF, Poison Wars, instances and misc
 

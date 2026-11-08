@@ -315,10 +315,12 @@ public sealed class WorldFeature : IGameFeature
         else
         {
             MapChanging?.Invoke(session, c.Map, map);
+            var oldMap = c.Map;
             _packets.LeaveMap(session, c.Map);
             c.Map = map;
             c.X = (byte)x;
             c.Y = (byte)y;
+            MapChanged?.Invoke(session, oldMap);
         }
 
         _packets.SpecBar(session);
@@ -783,4 +785,7 @@ public sealed class WorldFeature : IGameFeature
         _persistence.SaveAccount(session);
         _sessions.SendToMap(c.Map, _packets.PlayerData(session));
     }
+
+    /// <summary>After a player has moved to another map, with the new position set: (player, old map).</summary>
+    public event Action<ClientSession, int>? MapChanged;
 }
