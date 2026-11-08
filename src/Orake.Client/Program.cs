@@ -11,6 +11,12 @@ catch (Exception ex) when (ex is ArgumentException or FormatException)
     return 2;
 }
 
+if (!options.SizeGiven)
+{
+    // The resolution picked in the options window (VB6 Options.resolution).
+    (options.Width, options.Height) = Orake.Client.Ui.GameOptions.ResolutionSize(Orake.Client.Ui.GameOptions.LoadOrCreate(Orake.Client.Ui.GameOptions.DefaultPath).Resolution);
+}
+
 using var game = new OrakeGame(options);
 game.Run();
 if (game.FailureReason is { } reason)

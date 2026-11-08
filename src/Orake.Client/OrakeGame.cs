@@ -99,6 +99,13 @@ public sealed class OrakeGame : Game
         {
             _screen = _game;
             _enteredGameAt = _clock;
+            foreach (var name in (_options.OpenWindows ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!_game.Hud.OpenWindowByName(name))
+                {
+                    Log($"--open-window: unknown window '{name}'.");
+                }
+            }
         };
         events.Disconnected += () =>
         {
