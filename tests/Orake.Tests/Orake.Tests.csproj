@@ -23,6 +23,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Orake.Common\Orake.Common.csproj" />
     <ProjectReference Include="..\..\src\Orake.MainServer\Orake.MainServer.csproj" />
+    <ProjectReference Include="..\..\src\Orake.Storage.LegacyFiles\Orake.Storage.LegacyFiles.csproj" />
+    <ProjectReference Include="..\..\src\Orake.GameServer\Orake.GameServer.csproj" />
   </ItemGroup>
 
 </Project>

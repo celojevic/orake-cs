@@ -8,54 +8,89 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | VB6 project | C# project | Status |
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
-| Server 1 PVE (game server) | – | Next |
+| Server 1 PVE (game server) | `src/Orake.GameServer` | Phase 1 of 4 done (see below) |
 | Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
 | Other tools | – | As needed |
+
+### Game server phases
+
+The VB6 game server is about 41k lines and 317 packet types, so it is ported in phases. Each phase builds
+and passes its tests.
+
+1. **Foundation (done):** every data file format (accounts, banks, items, NPCs, maps, spells, shops, resources,
+   animations, quests, recipes, pets, events, guilds, market, classes/switches/variables .ini), storage
+   interfaces with a legacy-file backend, the client listener (connect rules, packet size and flood limits),
+   the main server link, and the packet id enums.
+2. **Login and world:** accounts, characters, joining maps, movement, chat.
+3. **Gameplay:** combat, NPCs, spells, items, then quests, events, pets, crafting, guilds, market, instances,
+   deathmatch.
+4. **Admin tooling and editors.**
+
+The `status` console command shows how many client packets have handlers so far.
 
 ## Layout
 
 ```
-src/Orake.Common        shared code: wire format, game data models, storage interfaces
-  Networking/           PacketReader/PacketWriter (legacy byte layout), FrameDecoder (length-prefixed TCP framing)
-  Protocol/             packet ids and the relayed account/bank/guild layouts
-  Game/                 data models (Account, Character, Guild, ...) and constants
-  Storage/              storage interfaces + in-memory implementation
-  Text/VbString         VB6 string semantics (String * N padding, Trim$, TrimToNull)
-src/Orake.MainServer    main server: hub, admin console, storage backends
-tests/Orake.Tests       unit tests and end-to-end tests over real sockets
+src/Orake.Common              shared code
+  Networking/                 PacketReader/Writer (legacy byte layout), FrameDecoder, PacketConnection
+  Protocol/                   packet ids (main server and game client) and the relayed account/bank/guild layouts
+  Game/                       data models: Account, Character, Bank, Guild, content definitions, constants
+  Persistence/                VB6 binary record format (Put/Get) and .ini files
+  Storage/                    storage interfaces (+ in-memory implementations)
+  Text/VbString               VB6 string semantics (String * N padding, Trim$, TrimToNull)
+src/Orake.Storage.LegacyFiles storage backend: the VB6 data folder, byte-compatible
+src/Orake.MainServer          main server
+src/Orake.GameServer          game server
+tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
 
-## Running the main server
+Each saved VB6 record implements `IVb6Record`. Its one `Visit` method lists the fields in file order and is
+used for both reading and writing, so the two can't drift apart. The tests check every record's size against
+the size worked out from the VB6 type.
+
+## Running
 
 ```
 dotnet run --project src/Orake.MainServer
+dotnet run --project src/Orake.GameServer
 ```
 
-Settings live in `appsettings.json` under `MainServer`, and any of them can be overridden from the
-command line (`--MainServer:Port=7091`) or with environment variables (`MainServer__Port=7091`).
-To use an existing VB6 data folder, point `DataDirectory` at it.
+Settings live in each program's `appsettings.json` (`MainServer` / `GameServer` sections), and any of them can
+be overridden from the command line (`--GameServer:Port=8091`) or with environment variables
+(`GameServer__Port=8091`). To use an existing VB6 data folder, point `DataDirectory` at it. The game server's
+settings replace the VB6 `network.ini` and the static parts of `options.ini`.
 
-Type `help` in the console for admin commands. They replace the old server and code-editor forms.
+Type `help` in either console for admin commands.
 
 ## Storage backends
 
-All persistence goes through interfaces in `Orake.Common/Storage` (for now `IRedeemCodeStore`).
-`MainServer:Storage:Provider` picks the implementation:
+All persistence goes through interfaces in `Orake.Common/Storage`:
 
-- `LegacyFiles`: the VB6 `data/codes/CodeN.dat` files, byte-compatible.
-- `InMemory`: nothing is saved (tests and local experiments).
+| Interface | Holds |
+|---|---|
+| `IAccountStore` | accounts and bank tabs |
+| `ICharacterNameRegistry` | taken character names |
+| `IGuildStore` | guilds |
+| `ISecurityList` | IP/MAC/HDID bans, account locks, warnings |
+| `IGameContentStores` | items, NPCs, maps, spells, ... |
+| `IRedeemCodeStore` | redeem codes (main server) |
+
+`Orake.Storage.LegacyFiles` implements all of them on the VB6 data folder. The provider setting
+(`GameServer:StorageProvider`, `MainServer:Storage:Provider`) chooses the backend.
 
 To add a backend such as PlayFab:
 
 1. Create a project (e.g. `src/Orake.Storage.PlayFab`) that references `Orake.Common` and the PlayFab SDK.
-2. Implement the interface. `TryClaimAsync` must be atomic, so a code can't be redeemed twice. With PlayFab that
-   usually means a CloudScript/Azure Function that does the check-and-remove, not a read followed by a write
-   from the server.
-3. Add a case for it in the provider switch in `Orake.MainServer/Program.cs` and bind its settings
-   (title id, secret key) from configuration. Don't commit the secret.
+2. Implement the interfaces you want to move. You can mix backends, for example accounts in PlayFab and game
+   content still on disk.
+3. Register it in the provider switch (`GameServerSetup.AddStorage`, `Orake.MainServer/Program.cs`) and bind
+   its settings (title id, secret key) from configuration. Don't commit the secret.
 
-Account saves follow the same pattern when the game server is ported: an `IAccountStore` with
-a legacy `.bin` implementation and room for PlayFab or a database.
+Operations that must not run twice need care in a networked backend. `IRedeemCodeStore.TryClaimAsync` must be
+atomic, which with PlayFab usually means a CloudScript/Azure Function that does the check-and-remove.
+
+The legacy account format stores **passwords in plain text** (as VB6 did). A new backend should store hashes;
+the store interface hides this from game code.
 
 ## Conventions for the port
 
@@ -71,6 +106,22 @@ a legacy `.bin` implementation and room for PlayFab or a database.
 ## Behaviour changes from VB6
 
 These are bug fixes. The wire format and the data files are unchanged.
+
+### Game server
+
+- **Relayed bank tabs no longer overwrite each other.** VB6 wrote every bank tab received from the main server
+  at the start of the bank file, so a player's tab 3 replaced tab 1 (and tab 4 replaced tab 2) on every other
+  game server. Each tab is now saved in its own place.
+- **Banned IPs are disconnected.** VB6 sent the "you have been banned" message but never closed the connection.
+- The main server link reconnects automatically. VB6 refused to start without the main server and never
+  reconnected.
+- Saves are atomic (temp file + replace), so a crash can't leave a half-written account.
+- Logins used as file names are validated, so a crafted name can't reach files outside the data folder.
+- Oversized or flooding clients are disconnected but not auto-banned by IP (VB6 also banned them). This can be
+  added back if wanted.
+- Missing data files load as cleared defaults instead of being created at startup.
+
+### Main server
 
 - Bad input no longer crashes the server or leaves it stuck: out-of-range player slots, truncated packets
   and unknown packet ids are logged and dropped, and an invalid frame length closes only that connection

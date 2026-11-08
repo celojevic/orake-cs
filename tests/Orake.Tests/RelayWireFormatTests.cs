@@ -27,7 +27,7 @@ public class RelayWireFormatTests
         Assert.Equal("Hero        ", relayed.Characters[2].Name);
         Assert.Equal(42, relayed.Characters[2].Stats[(int)Stat.Slayer]);
         Assert.Equal(1, relayed.Characters[2].Switches[GameConstants.MaxEventSwitches]);
-        Assert.Equal("Alice", relayed.Characters[2].Friends[1]);
+        Assert.Equal("Alice".PadRight(GameConstants.NameLength), relayed.Characters[2].Friends[1]);
         Assert.True(relayed.Characters[3].Pet.Alive);
         Assert.Equal(99, relayed.PoisonWarsTimer);
 

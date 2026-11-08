@@ -1,0 +1,138 @@
+using System.Threading.Channels;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Orake.GameServer;
+
+/// <summary>
+/// The game server's single-threaded event loop. All game state is touched only from here: network threads,
+/// the main-server link and the admin console post work into it. Matches the VB6 server's single-threaded model,
+/// so ported logic needs no locks.
+/// </summary>
+public sealed class GameLoop : BackgroundService
+{
+    private readonly Channel<Func<Task>> _work = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly ILogger<GameLoop> _logger;
+    private readonly IEnumerable<IGameTicker> _tickers;
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public GameLoop(IEnumerable<IGameTicker> tickers, ILogger<GameLoop> logger)
+    {
+        _tickers = tickers;
+        _logger = logger;
+    }
+
+    /// <summary>How often <see cref="IGameTicker.Tick"/> runs.</summary>
+    public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(25);
+
+    /// <summary>Milliseconds since startup (replaces VB6 <c>GetTick</c>; never wraps).</summary>
+    public static long Now => Environment.TickCount64;
+
+    /// <summary>Stops the loop when cancelled; set once the loop is running.</summary>
+    public CancellationToken StoppingToken { get; private set; }
+
+    public Task Started => _started.Task;
+
+    public void Post(Action action) => Post(() =>
+    {
+        action();
+        return Task.CompletedTask;
+    });
+
+    public void Post(Func<Task> work)
+    {
+        if (!_work.Writer.TryWrite(work))
+        {
+            _logger.LogDebug("Dropped work posted after shutdown");
+        }
+    }
+
+    /// <summary>Runs a function on the loop and returns its result to the caller.</summary>
+    public Task<T> InvokeAsync<T>(Func<T> function)
+    {
+        var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Post(() =>
+        {
+            try
+            {
+                completion.SetResult(function());
+            }
+            catch (Exception ex)
+            {
+                completion.SetException(ex);
+            }
+        });
+        return completion.Task;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        StoppingToken = stoppingToken;
+        _started.TrySetResult();
+        var nextTick = Now;
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var wait = nextTick - Now;
+            if (wait <= 0)
+            {
+                RunTickers();
+                nextTick = Now + (long)TickInterval.TotalMilliseconds;
+                continue;
+            }
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            timeout.CancelAfter(TimeSpan.FromMilliseconds(wait));
+            try
+            {
+                if (!await _work.Reader.WaitToReadAsync(timeout.Token))
+                {
+                    return;
+                }
+            }
+            catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+            {
+                continue;
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            while (_work.Reader.TryRead(out var work))
+            {
+                try
+                {
+                    await work();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    _logger.LogError(ex, "Unhandled error in game loop work item");
+                }
+            }
+        }
+
+        _work.Writer.TryComplete();
+    }
+
+    private void RunTickers()
+    {
+        foreach (var ticker in _tickers)
+        {
+            try
+            {
+                ticker.Tick(Now);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled error in {Ticker}", ticker.GetType().Name);
+            }
+        }
+    }
+}
+
+/// <summary>Periodic game logic (the VB6 <c>ServerLoop</c> timers). Runs on the game loop.</summary>
+public interface IGameTicker
+{
+    void Tick(long now);
+}

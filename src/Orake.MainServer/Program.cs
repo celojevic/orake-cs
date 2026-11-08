@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using Orake.Common.Storage;
 using Orake.MainServer;
 using Orake.MainServer.Admin;
-using Orake.MainServer.Storage;
+using Orake.Storage.LegacyFiles;
 
 var builder = Host.CreateApplicationBuilder(args);
 

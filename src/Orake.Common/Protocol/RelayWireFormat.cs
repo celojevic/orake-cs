@@ -5,60 +5,71 @@ using Orake.Common.Text;
 
 namespace Orake.Common.Protocol;
 
+/// <summary>Which VB6 program's encoding quirks to reproduce.</summary>
+public enum RelayStyle
+{
+    /// <summary>The main server: <c>TrimToNull</c> on most text; empty wire strings leave fixed fields unset (nulls).</summary>
+    MainServer,
+
+    /// <summary>A game server: <c>Trim$</c> on most text; empty wire strings blank fixed fields (spaces).</summary>
+    GameServer,
+}
+
 /// <summary>
 /// Wire layout of the account, bank and guild data relayed between game servers through the main server.
-/// Field order and per-field trimming match the VB6 main server exactly, because unported VB6 game servers
-/// still parse these packets.
+/// Field order matches the VB6 programs exactly; <see cref="RelayStyle"/> selects the small differences in how
+/// each program trims text, so the C# programs produce byte-identical packets.
 /// </summary>
 public static class RelayWireFormat
 {
-    public static Account ReadAccount(PacketReader reader)
+    public static Account ReadAccount(PacketReader reader, RelayStyle style = RelayStyle.MainServer)
     {
         var account = new Account
         {
-            Login = reader.ReadFixedString(AccountLength),
-            Password = reader.ReadFixedString(NameLength),
+            Login = ReadFixed(reader, AccountLength, style),
+            Password = ReadFixed(reader, NameLength, style),
             Access = reader.ReadByte(),
         };
 
         for (var i = 1; i <= MaxPlayerCharacters; i++)
         {
-            ReadCharacter(reader, account.Characters[i]);
+            ReadCharacter(reader, account.Characters[i], style);
         }
 
         account.IsMember = reader.ReadByte();
-        account.DateCount = reader.ReadString();
+        account.DateCount = ReadFixed(reader, NameLength, style);
         account.MacAddress = reader.ReadString();
         account.Hdid = reader.ReadString();
         account.Warns = reader.ReadByte();
         account.IsFrozen = reader.ReadByte();
         account.PoisonWarsCooldown = reader.ReadByte();
         account.PoisonWarsTimer = reader.ReadInt32();
-        account.EmailAddress = reader.ReadFixedString(EmailLength);
+        account.EmailAddress = ReadFixed(reader, EmailLength, style);
 
         for (var i = 1; i <= MaxPlayerFriends; i++)
         {
-            account.BlockedPlayers[i] = reader.ReadFixedString(AccountLength);
+            account.BlockedPlayers[i] = ReadFixed(reader, AccountLength, style);
         }
 
         return account;
     }
 
-    public static void WriteAccount(PacketWriter writer, Account account)
+    public static void WriteAccount(PacketWriter writer, Account account, RelayStyle style = RelayStyle.MainServer)
     {
-        writer.WriteString(VbString.TrimToNull(account.Login));
-        writer.WriteString(VbString.TrimToNull(account.Password));
+        var trim = TrimFor(style);
+        writer.WriteString(trim(account.Login));
+        writer.WriteString(trim(account.Password));
         writer.WriteByte(account.Access);
 
         for (var i = 1; i <= MaxPlayerCharacters; i++)
         {
-            WriteCharacter(writer, account.Characters[i]);
+            WriteCharacter(writer, account.Characters[i], trim);
         }
 
         writer.WriteByte(account.IsMember);
-        writer.WriteString(VbString.TrimToNull(account.DateCount));
-        writer.WriteString(account.MacAddress);
-        writer.WriteString(account.Hdid);
+        writer.WriteString(trim(account.DateCount));
+        writer.WriteString(style == RelayStyle.GameServer ? VbString.Trim(account.MacAddress) : account.MacAddress);
+        writer.WriteString(style == RelayStyle.GameServer ? VbString.Trim(account.Hdid) : account.Hdid);
         writer.WriteByte(account.Warns);
         writer.WriteByte(account.IsFrozen);
         writer.WriteByte(account.PoisonWarsCooldown);
@@ -71,14 +82,14 @@ public static class RelayWireFormat
         }
     }
 
-    public static Bank ReadBank(PacketReader reader)
+    public static Bank ReadBank(PacketReader reader, RelayStyle style = RelayStyle.MainServer)
     {
         var bank = new Bank();
         for (var i = 1; i <= MaxBank; i++)
         {
             bank.Items[i].ItemNum = reader.ReadInt32();
             bank.Items[i].Value = reader.ReadInt32();
-            ReadRandomItem(reader, bank.RandomItems[i]);
+            ReadRandomItem(reader, bank.RandomItems[i], style);
         }
 
         return bank;
@@ -94,13 +105,13 @@ public static class RelayWireFormat
         }
     }
 
-    public static Guild ReadGuild(PacketReader reader)
+    public static Guild ReadGuild(PacketReader reader, RelayStyle style = RelayStyle.MainServer)
     {
         var guild = new Guild
         {
             InUse = reader.ReadBool(),
             Name = reader.ReadString(),
-            Tag = reader.ReadFixedString(GuildTagLength),
+            Tag = ReadFixed(reader, GuildTagLength, style),
             FileId = reader.ReadInt32(),
         };
 
@@ -113,7 +124,7 @@ public static class RelayWireFormat
             member.Founder = reader.ReadBool();
             member.Online = reader.ReadBool();
             member.Rank = reader.ReadInt16();
-            member.Comment = reader.ReadFixedString(GuildTextLength);
+            member.Comment = ReadFixed(reader, GuildTextLength, style);
         }
 
         for (var i = 1; i <= MaxGuildRanks; i++)
@@ -127,7 +138,7 @@ public static class RelayWireFormat
             }
         }
 
-        guild.Welcome = reader.ReadFixedString(GuildTextLength);
+        guild.Welcome = ReadFixed(reader, GuildTextLength, style);
         guild.RecruitRank = reader.ReadInt16();
         guild.Color = reader.ReadInt16();
         return guild;
@@ -168,9 +179,17 @@ public static class RelayWireFormat
         writer.WriteInt16(guild.Color);
     }
 
-    private static void ReadCharacter(PacketReader reader, Character character)
+    private static Func<string?, string> TrimFor(RelayStyle style) =>
+        style == RelayStyle.MainServer ? VbString.TrimToNull : VbString.Trim;
+
+    private static string ReadFixed(PacketReader reader, int length, RelayStyle style) =>
+        style == RelayStyle.MainServer
+            ? reader.ReadFixedString(length)
+            : VbString.ToFixed(reader.ReadString(), length);
+
+    private static void ReadCharacter(PacketReader reader, Character character, RelayStyle style)
     {
-        character.Name = reader.ReadFixedString(AccountLength);
+        character.Name = ReadFixed(reader, AccountLength, style);
         character.Sex = reader.ReadByte();
         character.Class = reader.ReadInt32();
         character.Sprite = reader.ReadInt32();
@@ -192,6 +211,7 @@ public static class RelayWireFormat
             character.Vitals[i] = reader.ReadInt32();
         }
 
+        // Unlike the account file, the wire interleaves the three stat arrays.
         for (var i = 1; i <= StatCount; i++)
         {
             character.Stats[i] = reader.ReadInt32();
@@ -242,12 +262,12 @@ public static class RelayWireFormat
 
         for (var i = 1; i <= MaxPlayerInventory; i++)
         {
-            ReadRandomItem(reader, character.RandomInventory[i]);
+            ReadRandomItem(reader, character.RandomInventory[i], style);
         }
 
         for (var i = 1; i <= EquipmentCount; i++)
         {
-            ReadRandomItem(reader, character.RandomEquipment[i]);
+            ReadRandomItem(reader, character.RandomEquipment[i], style);
         }
 
         character.SpriteOld = reader.ReadInt32();
@@ -266,7 +286,7 @@ public static class RelayWireFormat
 
         for (var i = 1; i <= MaxPlayerFriends; i++)
         {
-            character.Friends[i] = reader.ReadString();
+            character.Friends[i] = ReadFixed(reader, NameLength, style);
         }
 
         character.AmountOfFriends = reader.ReadInt32();
@@ -277,7 +297,7 @@ public static class RelayWireFormat
         }
 
         var pet = character.Pet;
-        pet.Name = reader.ReadFixedString(NameLength);
+        pet.Name = ReadFixed(reader, NameLength, style);
         pet.Sprite = reader.ReadInt32();
         pet.Health = reader.ReadInt32();
         pet.Mana = reader.ReadInt32();
@@ -313,7 +333,7 @@ public static class RelayWireFormat
         character.ItemRight = reader.ReadInt32();
     }
 
-    private static void WriteCharacter(PacketWriter writer, Character character)
+    private static void WriteCharacter(PacketWriter writer, Character character, Func<string?, string> trim)
     {
         writer.WriteString(character.Name);
         writer.WriteByte(character.Sex);
@@ -387,7 +407,7 @@ public static class RelayWireFormat
 
         for (var i = 1; i <= MaxPlayerInventory; i++)
         {
-            WriteRandomItem(writer, character.RandomInventory[i], VbString.TrimToNull);
+            WriteRandomItem(writer, character.RandomInventory[i], trim);
         }
 
         for (var i = 1; i <= EquipmentCount; i++)
@@ -411,7 +431,7 @@ public static class RelayWireFormat
 
         for (var i = 1; i <= MaxPlayerFriends; i++)
         {
-            writer.WriteString(VbString.TrimToNull(character.Friends[i]));
+            writer.WriteString(trim(character.Friends[i]));
         }
 
         writer.WriteInt32(character.AmountOfFriends);
@@ -422,7 +442,7 @@ public static class RelayWireFormat
         }
 
         var pet = character.Pet;
-        writer.WriteString(VbString.TrimToNull(pet.Name));
+        writer.WriteString(trim(pet.Name));
         writer.WriteInt32(pet.Sprite);
         writer.WriteInt32(pet.Health);
         writer.WriteInt32(pet.Mana);
@@ -458,10 +478,10 @@ public static class RelayWireFormat
         writer.WriteInt32(character.ItemRight);
     }
 
-    private static void ReadRandomItem(PacketReader reader, RandomItemStats item)
+    private static void ReadRandomItem(PacketReader reader, RandomItemStats item, RelayStyle style)
     {
-        item.Prefix = reader.ReadFixedString(NameLength);
-        item.Suffix = reader.ReadFixedString(NameLength);
+        item.Prefix = ReadFixed(reader, NameLength, style);
+        item.Suffix = ReadFixed(reader, NameLength, style);
         for (var i = 1; i <= StatCount; i++)
         {
             item.Stats[i] = reader.ReadInt32();
