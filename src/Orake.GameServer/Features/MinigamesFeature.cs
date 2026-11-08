@@ -31,14 +31,19 @@ public sealed class MinigamesFeature : IGameFeature
         router.Register(ClientPacket.LaunchCtf, (_, _) => { });
     }
 
+    /// <summary>
+    /// VB6 HandleTeamChoice. The VB6 client's "leave team" button sends only the team (3) without a game mode; the VB6
+    /// server's buffer read the missing Long as 0, so a missing game mode is accepted here too.
+    /// </summary>
     private void HandleTeamChoice(ClientSession session, PacketReader reader)
     {
         var team = reader.ReadInt32();
-        var gameMode = reader.ReadInt32();
         if (reader.HasFailed || !session.IsPlaying)
         {
             return;
         }
+
+        var gameMode = reader.Remaining >= 4 ? reader.ReadInt32() : 0;
 
         _deathmatch.TeamChoice(session, team, gameMode);
     }

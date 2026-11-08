@@ -79,6 +79,18 @@ public sealed class ClientState
     /// <summary>VB6 <c>ClearPlayer</c>.</summary>
     public void ClearPlayer(int index) => Players[index] = new ClientPlayer();
 
+    /// <summary>Party members' vitals (VB6 <c>Player().Vital()</c> as filled by PartyVitals).</summary>
+    public PartyVitals PartyVitals { get; } = new();
+
+    /// <summary>Event definitions, the open NPC conversation, switch and variable names.</summary>
+    public EventState Events { get; } = new();
+
+    /// <summary>Quest definitions, our quest progress and the tracked quest.</summary>
+    public QuestState Quests { get; } = new();
+
+    /// <summary>Deathmatch and capture the flag scores and flags.</summary>
+    public MinigameState Minigames { get; } = new();
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];
