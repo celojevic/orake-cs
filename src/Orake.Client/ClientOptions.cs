@@ -1,0 +1,61 @@
+namespace Orake.Client;
+
+/// <summary>
+/// Start-up settings, from the command line:
+/// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 --login name --password pass --character 1
+/// --screenshot out.png --screenshot-after 3 --width 800 --height 600</c>.
+/// </summary>
+public sealed class ClientOptions
+{
+    /// <summary>The VB6 client's <c>Data Files</c> folder (graphics, sound, music, maps).</summary>
+    public string DataDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "Data Files");
+
+    /// <summary>The game server (VB6 <c>GAME_IP1</c>/<c>PORT1</c>).</summary>
+    public string Host { get; set; } = "localhost";
+
+    public int Port { get; set; } = 8090;
+
+    /// <summary>Log in with these right away (for testing).</summary>
+    public string? Login { get; set; }
+
+    public string? Password { get; set; }
+
+    /// <summary>With an automatic login, enter the world with this character slot.</summary>
+    public int? Character { get; set; }
+
+    /// <summary>Save a screenshot here and exit (for testing without looking at the window).</summary>
+    public string? Screenshot { get; set; }
+
+    /// <summary>Seconds to wait before the screenshot (counted from entering the game when logging in automatically).</summary>
+    public double ScreenshotAfter { get; set; } = 2;
+
+    /// <summary>The logical screen size (VB6 default 800x600).</summary>
+    public int Width { get; set; } = 800;
+
+    public int Height { get; set; } = 600;
+
+    public static ClientOptions Parse(string[] args)
+    {
+        var options = new ClientOptions();
+        for (var i = 0; i < args.Length; i++)
+        {
+            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value.");
+            switch (args[i].ToLowerInvariant())
+            {
+                case "--data": options.DataDirectory = Next(); break;
+                case "--host": options.Host = Next(); break;
+                case "--port": options.Port = int.Parse(Next()); break;
+                case "--login": options.Login = Next(); break;
+                case "--password": options.Password = Next(); break;
+                case "--character": options.Character = int.Parse(Next()); break;
+                case "--screenshot": options.Screenshot = Next(); break;
+                case "--screenshot-after": options.ScreenshotAfter = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--width": options.Width = int.Parse(Next()); break;
+                case "--height": options.Height = int.Parse(Next()); break;
+                default: throw new ArgumentException($"Unknown option {args[i]}.");
+            }
+        }
+
+        return options;
+    }
+}

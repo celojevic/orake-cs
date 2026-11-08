@@ -1,0 +1,178 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Orake.Client.Core;
+using Orake.Common.Game;
+using Orake.GameServer;
+using Orake.GameServer.Networking;
+using Orake.Storage.LegacyFiles;
+
+// A game server on a small sample world, with an account ready to log in, for running the MonoGame client
+// without the real game data:
+//   dotnet run --project tools/Orake.DevServer -- [--port 8090] [--data <folder>] [--exit-after <seconds>]
+// Then: OrakeClient --host 127.0.0.1 --port <port> --login dev --password dev --character 1
+
+var port = 0;
+string? dataDirectory = null;
+double? exitAfter = null;
+for (var i = 0; i < args.Length; i++)
+{
+    switch (args[i])
+    {
+        case "--port": port = int.Parse(args[++i]); break;
+        case "--data": dataDirectory = args[++i]; break;
+        case "--exit-after": exitAfter = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+        default: Console.Error.WriteLine($"Unknown option {args[i]}"); return 2;
+    }
+}
+
+var temporary = dataDirectory is null;
+dataDirectory ??= Path.Combine(Path.GetTempPath(), "orake-devserver", Guid.NewGuid().ToString("N"));
+var fresh = !Directory.Exists(Path.Combine(dataDirectory, "accounts"));
+if (fresh)
+{
+    await SampleWorld.WriteAsync(dataDirectory);
+}
+
+var builder = Host.CreateApplicationBuilder();
+builder.Logging.ClearProviders();
+builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
+builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+{
+    ["GameServer:Port"] = port.ToString(),
+    ["GameServer:DataDirectory"] = dataDirectory,
+    ["GameServer:MainServer:Host"] = "127.0.0.1",
+    ["GameServer:MainServer:Port"] = "1", // no main server; the link just keeps retrying
+    ["GameServer:MainServer:ReconnectDelay"] = "01:00:00",
+});
+builder.Services.AddOptions<GameServerOptions>().Bind(builder.Configuration.GetSection(GameServerOptions.SectionName));
+builder.Services.AddGameServer();
+using var host = builder.Build();
+await host.StartAsync();
+var listeningPort = await host.Services.GetRequiredService<ClientListener>().ListeningPort.WaitAsync(TimeSpan.FromSeconds(10));
+
+if (fresh)
+{
+    await SampleWorld.CreateAccountAsync(listeningPort);
+}
+
+Console.WriteLine($"Ready port={listeningPort} login=dev password=dev data={dataDirectory}");
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    stop.Cancel();
+};
+if (exitAfter is { } seconds)
+{
+    stop.CancelAfter(TimeSpan.FromSeconds(seconds));
+}
+
+try
+{
+    await Task.Delay(Timeout.Infinite, stop.Token);
+}
+catch (OperationCanceledException)
+{
+}
+
+await host.StopAsync();
+if (temporary)
+{
+    try
+    {
+        Directory.Delete(dataDirectory, recursive: true);
+    }
+    catch (IOException)
+    {
+    }
+}
+
+return 0;
+
+/// <summary>A one-map world: a grass field with a pond and a fence, a rat, a sword and some gold.</summary>
+internal static class SampleWorld
+{
+    public const int StartMap = 77;
+
+    public static async Task WriteAsync(string dataDirectory)
+    {
+        Directory.CreateDirectory(dataDirectory);
+        await File.WriteAllTextAsync(Path.Combine(dataDirectory, "classes.ini"), """
+            [CLASS1]
+            Name=Warrior
+            MaleSprite=1,2
+            FemaleSprite=3
+            Attack=5
+            Endurance=5
+            [CLASS2]
+            Name=Archer
+            MaleSprite=4
+            FemaleSprite=5
+            Archery=5
+            Endurance=3
+            """);
+
+        var stores = new LegacyGameContentStores(new LegacyFileLayout(dataDirectory));
+        await stores.Items.SaveAsync(1, new ItemDefinition { Name = "Gold".PadRight(20), Type = (byte)ItemType.Currency, Pic = 1, Stackable = 1 });
+        await stores.Items.SaveAsync(2, new ItemDefinition { Name = "Bronze Sword".PadRight(20), Type = (byte)ItemType.Weapon, Pic = 2, Data2 = 5 });
+        await stores.Npcs.SaveAsync(1, new NpcDefinition { Name = "Rat".PadRight(20), Sprite = 6, Hp = 5, Level = 1, Behaviour = 0, SpawnSecs = 5 });
+
+        var map = new MapDefinition { Name = "Dev Field".PadRight(20), Moral = 0 };
+        for (var x = 0; x <= map.MaxX; x++)
+        {
+            for (var y = 0; y <= map.MaxY; y++)
+            {
+                var tile = map.Tiles[x, y];
+                tile.Layers[(int)MapLayer.Ground].Tileset = 1;
+                tile.Layers[(int)MapLayer.Ground].X = (x + y) % 2;
+                if (x is >= 3 and <= 6 && y is >= 3 and <= 5)
+                {
+                    tile.Layers[(int)MapLayer.Mask].Tileset = 1;
+                    tile.Layers[(int)MapLayer.Mask].X = 2;
+                    tile.Layers[(int)MapLayer.Mask].Y = 1;
+                    tile.Type = (byte)TileType.Blocked;
+                }
+
+                if (y == 14 && x is >= 8 and <= 20)
+                {
+                    tile.Layers[(int)MapLayer.Fringe].Tileset = 1;
+                    tile.Layers[(int)MapLayer.Fringe].X = 3;
+                    tile.Layers[(int)MapLayer.Fringe].Y = 2;
+                }
+            }
+        }
+
+        map.Npcs[1] = 1;
+        map.Tiles[18, 6].Type = (byte)TileType.NpcSpawn;
+        map.Tiles[18, 6].Data1 = 1;
+        map.Tiles[12, 7].Type = (byte)TileType.Item;
+        map.Tiles[12, 7].Data1 = 1;
+        map.Tiles[12, 7].Data2 = 50;
+        map.Tiles[13, 7].Type = (byte)TileType.Item;
+        map.Tiles[13, 7].Data1 = 2;
+        map.Tiles[13, 7].Data2 = 1;
+        await stores.Maps.SaveAsync(StartMap, map);
+    }
+
+    /// <summary>Registers dev/dev with a warrior named Dev.</summary>
+    public static async Task CreateAccountAsync(int port)
+    {
+        using var client = new GameClient();
+        await client.ConnectAsync("127.0.0.1", port);
+        var characterScreen = false;
+        var newCharacterScreen = false;
+        client.Events.CharacterScreen += () => characterScreen = true;
+        client.Events.NewCharacterScreen += () => newCharacterScreen = true;
+        client.Login.SendNewAccount("dev", "dev", "dev@example.com");
+        await client.WaitUntilAsync(() => characterScreen);
+        client.Login.SendRequestNewChar(1);
+        await client.WaitUntilAsync(() => newCharacterScreen);
+        client.Login.SendAddChar("Dev", Sex.Male, 1, 0);
+        await client.WaitUntilAsync(() => client.State.InGame && client.State.CanMove);
+        client.Session.Logout();
+        await Task.Delay(500);
+    }
+}
