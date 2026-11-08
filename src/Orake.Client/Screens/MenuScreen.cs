@@ -222,7 +222,7 @@ public sealed class MenuScreen : IScreen
         DrawSprite(NewCharacterSprite(), Origin.X + 320, Origin.Y + 104);
     }
 
-    /// <summary>Frame 0 of the down-facing row of a character sheet (4 frames x 4 directions, VB6 <c>NewCharacterDrawSprite</c>).</summary>
+    /// <summary>Frame 0 of the first row of a character sheet (8 frames x 4 directions, VB6 <c>NewCharacterDrawSprite</c>).</summary>
     private void DrawSprite(int sprite, int x, int y)
     {
         var texture = _context.Renderer.Textures.Get(TextureSet.Character, sprite);
@@ -231,7 +231,7 @@ public sealed class MenuScreen : IScreen
             return;
         }
 
-        var w = texture.Width / 4;
+        var w = texture.Width / 8;
         var h = texture.Height / 4;
         _context.Renderer.RenderTexture(texture, x + ((32 - w) / 2), y + 32 - h, 0, 0, w, h, w, h);
     }

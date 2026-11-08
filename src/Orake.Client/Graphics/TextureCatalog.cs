@@ -206,10 +206,10 @@ public sealed class TextureCatalog : IDisposable
         }
     }
 
-    /// <summary>Placeholder sized like the real sheets (characters are 4x4 frames, tilesets 8 tiles wide, ...).</summary>
+    /// <summary>Placeholder sized like the real sheets (characters are 8 frames x 4 directions of 32x48, tilesets 8 tiles wide, ...).</summary>
     private Texture2D Placeholder(TextureSet set) => set switch
     {
-        TextureSet.Character or TextureSet.Paperdoll => PlaceholderOfSize(128, 192, (int)set),
+        TextureSet.Character or TextureSet.Paperdoll => PlaceholderOfSize(256, 192, (int)set),
         TextureSet.Tileset => PlaceholderOfSize(256, 256, (int)set),
         TextureSet.Gui => PlaceholderOfSize(64, 64, (int)set),
         TextureSet.Panorama or TextureSet.Fog => PlaceholderOfSize(256, 256, (int)set),
