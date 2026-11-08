@@ -13,6 +13,14 @@ public sealed class CombatFeature : IGameFeature
 {
     private const int MaxAttacksPerSecond = 5;
     private const int SoundEntityItem = 2;
+    private const int PoisonWarsMap = 131;
+    private const int PoisonWarsBow = 1010;
+
+    /// <summary>Poison Wars arrows (set by the Poison Wars service).</summary>
+    public Action<ClientSession, int>? PoisonWarsShot { get; set; }
+
+    /// <summary>Events on the tile in front of the attacker (VB6 CheckEvent; set by the event service).</summary>
+    public Action<ClientSession, int, int>? TileEvent { get; set; }
 
     private readonly ClientSessions _sessions;
     private readonly ClientListener _clients;
@@ -20,6 +28,7 @@ public sealed class CombatFeature : IGameFeature
     private readonly GamePackets _packets;
     private readonly NpcService _npcs;
     private readonly Combat _combat;
+    private readonly SpellService _spells;
     private readonly ILogger<CombatFeature> _logger;
 
     public CombatFeature(
@@ -29,8 +38,10 @@ public sealed class CombatFeature : IGameFeature
         GamePackets packets,
         NpcService npcs,
         Combat combat,
+        SpellService spells,
         ILogger<CombatFeature> logger)
     {
+        _spells = spells;
         _sessions = sessions;
         _clients = clients;
         _content = content;
@@ -55,7 +66,10 @@ public sealed class CombatFeature : IGameFeature
             return;
         }
 
-        // Phase 3: don't interrupt a spell that is still being cast.
+        if (_spells.IsCasting(session))
+        {
+            return;
+        }
 
         var now = GameLoop.Now;
         if (session.AttackCountTimer < now)
@@ -115,14 +129,41 @@ public sealed class CombatFeature : IGameFeature
 
         if (shoot)
         {
-            // Phase 3: shooting (and the Poison Wars bow on map 131). VB6 stopped here whenever a target was set.
-            if (session.TargetType != TargetType.None)
+            if (map == PoisonWarsMap)
+            {
+                if (weaponNum == PoisonWarsBow)
+                {
+                    PoisonWarsShot?.Invoke(session, weapon!.Projectile);
+                    return;
+                }
+            }
+            else
+            {
+                switch (session.TargetType)
+                {
+                    case TargetType.Npc:
+                        _combat.TryPlayerShootNpc(session, session.Target, spec: false);
+                        break;
+                    case TargetType.Player when _sessions[session.Target] is { } victim:
+                        _combat.TryPlayerShootPlayer(session, victim, spec: false);
+                        break;
+                }
+
+                // VB6 stopped here whenever a target was set.
+                if (session.TargetType != TargetType.None)
+                {
+                    return;
+                }
+            }
+        }
+
+        foreach (var other in _sessions.All.Where(o => o != session && o.Character is not null).ToList())
+        {
+            if (_combat.TryPlayerAttackPlayer(session, other, spec: false))
             {
                 return;
             }
         }
-
-        // Phase 3: melee against players.
 
         for (var slot = 1; slot <= GameConstants.MaxMapNpcs; slot++)
         {
@@ -144,7 +185,7 @@ public sealed class CombatFeature : IGameFeature
 
         if (front is { } tile && !_combat.HitResource(session, tile.X, tile.Y))
         {
-            // Phase 3: events on the tile in front.
+            TileEvent?.Invoke(session, tile.X, tile.Y);
         }
     }
 

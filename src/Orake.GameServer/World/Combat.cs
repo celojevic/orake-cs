@@ -14,7 +14,7 @@ namespace Orake.GameServer.World;
 /// gathering (VB6 modCombat: Try/Can/…AttackNpc/Player, NpcAttack…, KillPlayer, OnDeath, DropAll…, CheckResource).
 /// Comments mark the VB6 bugs that were fixed and the quirks that were kept on purpose.
 /// </summary>
-public sealed class Combat
+public sealed partial class Combat
 {
     /// <summary>Animation numbers used by combat.</summary>
     private const int CritAnimation = 6, DodgeAnimation = 7, ParryAnimation = 8, DeathAnimation = 10;
@@ -84,6 +84,16 @@ public sealed class Combat
     private bool NpcCrits(int npcNum) => Roll(PlayerStats.CLng(_content.Npcs[npcNum].Stats[(int)Stat.Attack] / 25.0));
 
     private bool NpcDodges(int npcNum) => Roll(PlayerStats.CLng(_content.Npcs[npcNum].Stats[(int)Stat.Endurance] / 8.0));
+
+    public static bool InRangeOf(int range, int x1, int y1, int x2, int y2) => InRange(range, x1, y1, x2, y2);
+
+    public bool IsPvpServer => _options.PvP;
+
+    /// <summary>Spell damage from an NPC (VB6 calls <c>NpcAttackPlayer</c> directly).</summary>
+    public void NpcHitsPlayer(int map, int slot, ClientSession victim, int damage) => NpcAttackPlayer(map, slot, victim, damage);
+
+    /// <summary>Runs when a player dies, before items drop (trade and party cleanup; set by those services).</summary>
+    public Action<ClientSession>? PlayerDying { get; set; }
 
     private static bool InRange(int range, int x1, int y1, int x2, int y2) =>
         PlayerStats.CLng(Math.Sqrt(Math.Pow(x1 - x2, 2) + Math.Pow(y1 - y2, 2))) <= range;
@@ -343,7 +353,7 @@ public sealed class Combat
 
         _progression.SetVital(victim, Vital.Hp, c.Vitals[(int)Vital.Hp] - damage);
         _packets.Vital(victim, Vital.Hp);
-        // Phase 3: party vitals.
+        PartyVitals?.Invoke(victim);
         victim.StopRegen = true;
         victim.StopRegenTimer = GameLoop.Now;
 
@@ -474,7 +484,7 @@ public sealed class Combat
     /// VB6 <c>CanPlayerAttackNpc</c> (melee): the NPC must be in front of the player. Talking to friendly NPCs goes
     /// through here too; their events and quests are Phase 3.
     /// </summary>
-    public bool CanPlayerAttackNpc(ClientSession attacker, int slot)
+    public bool CanPlayerAttackNpc(ClientSession attacker, int slot, bool isSpell = false)
     {
         var c = attacker.Character!;
         if (c.Map is <= 0 or > GameConstants.MaxMaps)
@@ -494,6 +504,11 @@ public sealed class Combat
         if (npc.Vitals[(int)Vital.Hp] <= 0 && behaviour is not (NpcBehaviour.Friendly or NpcBehaviour.Shopkeeper or NpcBehaviour.DeathmatchTrainer))
         {
             return false;
+        }
+
+        if (isSpell)
+        {
+            return CanSpellHitNpc(attacker, map, slot, definition, behaviour);
         }
 
         var (sprX, sprY) = _npcs.SpriteSize(npc);
@@ -553,7 +568,7 @@ public sealed class Combat
 
             case NpcBehaviour.Friendly:
             case NpcBehaviour.Shopkeeper:
-                // Phase 3: quest tasks, NPC events and quest dialogs.
+                TalkToNpc?.Invoke(attacker, map, slot);
                 return false;
         }
 
@@ -674,7 +689,7 @@ public sealed class Combat
             var spell = _content.Spells[spellNum];
             if (spell.AoE > 0)
             {
-                // Phase 3: area spells cast by weapons.
+                Spells.ItemCastSpellAoE(attacker, spellNum, slot, TargetType.Npc);
                 return true;
             }
 
@@ -851,7 +866,10 @@ public sealed class Combat
                 _packets.Animation(map, _content.Spells[weapon.CastSpell].SpellAnim, npc.X, npc.Y, TargetType.Npc, slot);
             }
 
-            // Phase 3: rage attacks that fire extra projectiles.
+            if (spec && weapon is { Projectiles: > 0 })
+            {
+                FireProjectile(attacker, (Direction)c.Dir, damage, 30, spec);
+            }
         }
 
         Flash(map, slot, isNpc: true);
@@ -877,7 +895,28 @@ public sealed class Combat
             GainRage(attacker);
             npc.StopRegen = true;
             npc.StopRegenTimer = GameLoop.Now;
-            // Phase 3: stuns and damage/heal over time from spells.
+            if (spellNum > 0 && !overTime)
+            {
+                var spell = _content.Spells[spellNum];
+                if (spell.StunDuration > 0)
+                {
+                    npc.StunDuration = spell.StunDuration;
+                    npc.StunTimer = GameLoop.Now;
+                }
+
+                if (spell.Duration > 0)
+                {
+                    if ((SpellType)spell.Type is SpellType.HealHp or SpellType.HealMp)
+                    {
+                        OverTimeEffect.Add(npc.Hots, spellNum, attacker.Slot, TargetType.Player, stat, GameLoop.Now);
+                    }
+                    else
+                    {
+                        OverTimeEffect.Add(npc.Dots, spellNum, attacker.Slot, TargetType.Player, stat, GameLoop.Now);
+                    }
+                }
+            }
+
             _npcs.SendVitals(map, slot);
         }
     }
@@ -894,13 +933,23 @@ public sealed class Combat
         var npc = _npcs.On(map)[slot];
         var npcNum = npc.Num;
 
-        // Phase 3: party loot rolls (VB6 picked a random member per drop).
-        var luck = DropChanceMultiplier(killer);
+        // In a party each drop is rolled for a random member (with their luck) and announced to the party.
+        var party = PartyOf?.Invoke(killer);
         for (var n = 1; n <= GameConstants.MaxNpcDrops; n++)
         {
-            if (definition.DropItem[n] > 0 && Random.Shared.NextDouble() <= definition.DropChance[n] * luck)
+            if (definition.DropItem[n] <= 0)
             {
-                _mapItems.Spawn(definition.DropItem[n], definition.DropItemValue[n], map, npc.X, npc.Y, killer.Name);
+                continue;
+            }
+
+            var winner = party is { Count: > 0 } ? party[VbRandom.Rand(1, party.Count) - 1] : killer;
+            if (Random.Shared.NextDouble() <= definition.DropChance[n] * DropChanceMultiplier(winner))
+            {
+                _mapItems.Spawn(definition.DropItem[n], definition.DropItemValue[n], map, npc.X, npc.Y, winner.Name);
+                if (party is { Count: > 0 })
+                {
+                    PartyMessage?.Invoke(killer, $"{winner.Name} Won {_inventory.ItemName(definition.DropItem[n])}!", ChatColor.Red);
+                }
             }
         }
 
@@ -910,7 +959,7 @@ public sealed class Combat
         }
 
         _packets.Animation(map, DeathAnimation, npc.X, npc.Y);
-        // Phase 3: the NPC's trigger event.
+        NpcTriggerEvent?.Invoke(killer, definition.TriggerEvent);
 
         if (definition.Stage2Npc2 is > 0 and <= GameConstants.MaxMapNpcs && !_npcs.On(map)[definition.Stage2Npc2].IsAlive)
         {
@@ -929,7 +978,7 @@ public sealed class Combat
             _npcs.Remove(map, slot, startRespawnTimer: true);
         }
 
-        // Phase 3: quest "slay" tasks.
+        NpcKilled?.Invoke(killer, npcNum);
         GainRage(killer);
     }
 
@@ -949,13 +998,32 @@ public sealed class Combat
         }
     }
 
-    /// <summary>VB6 <c>GetPlayerDropChanceMulti</c>: lucky rings raise drop chances (party bonus is Phase 3).</summary>
-    private double DropChanceMultiplier(ClientSession s) => s.Character!.Equipment[(int)EquipmentSlot.Ring] switch
+    /// <summary>The killer's party members (set by the party service).</summary>
+    public Func<ClientSession, IReadOnlyList<ClientSession>>? PartyOf { get; set; }
+
+    /// <summary>A message to the player's party (set by the party service).</summary>
+    public Action<ClientSession, string, ChatColor>? PartyMessage { get; set; }
+
+    /// <summary>Starts an NPC's "on death" event (set by the event service).</summary>
+    public Action<ClientSession, int>? NpcTriggerEvent { get; set; }
+
+    /// <summary>
+    /// VB6 <c>GetPlayerDropChanceMulti</c>: a lucky ring raises drop chances, plus 0.5% for each party member on the
+    /// same map wearing one. (VB6 checked player slots 1-4 instead of the party's members.)
+    /// </summary>
+    private double DropChanceMultiplier(ClientSession s)
     {
-        GreenLuckyRing => 1.02,
-        RedLuckyRing => 1.04,
-        _ => 1,
-    };
+        static bool Lucky(int ring) => ring is GreenLuckyRing or RedLuckyRing;
+        var ring = s.Character!.Equipment[(int)EquipmentSlot.Ring];
+        if (!Lucky(ring))
+        {
+            return 1;
+        }
+
+        var partyBonus = (PartyOf?.Invoke(s) ?? [])
+            .Count(m => m != s && m.Map == s.Map && Lucky(m.Character!.Equipment[(int)EquipmentSlot.Ring])) * 0.005;
+        return (ring == GreenLuckyRing ? 1.02 : 1.04) + partyBonus;
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Death
@@ -965,7 +1033,7 @@ public sealed class Combat
     public void KillPlayer(ClientSession victim, ClientSession? killer, TargetType killerType)
     {
         var c = victim.Character!;
-        // Phase 3: close an open trade, leave the party.
+        PlayerDying?.Invoke(victim);
 
         if (c.Map != 131)
         {
@@ -1100,7 +1168,8 @@ public sealed class Combat
             Warp(session, Features.WorldFeature.StartMap, Features.WorldFeature.StartX, Features.WorldFeature.StartY);
         }
 
-        // Phase 3: clear damage/heal over time.
+        OverTimeEffect.ClearAll(session.Dots);
+        OverTimeEffect.ClearAll(session.Hots);
         session.SpellBufferSpell = 0;
         session.Target = 0;
         session.TargetType = TargetType.None;

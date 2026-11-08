@@ -22,11 +22,13 @@ public sealed class NpcAi : IGameTicker
     private readonly GamePackets _packets;
     private readonly NpcService _npcs;
     private readonly Combat _combat;
+    private readonly SpellService _spells;
     private long _nextTick;
     private long _nextRegen;
 
-    public NpcAi(ClientSessions sessions, GameContent content, GameWorld world, GamePackets packets, NpcService npcs, Combat combat)
+    public NpcAi(ClientSessions sessions, GameContent content, GameWorld world, GamePackets packets, NpcService npcs, Combat combat, SpellService spells)
     {
+        _spells = spells;
         _sessions = sessions;
         _content = content;
         _world = world;
@@ -97,7 +99,6 @@ public sealed class NpcAi : IGameTicker
                 npc.SingleAttackTimer = 0;
             }
 
-            // Phase 3: damage and heal over time on NPCs.
         }
     }
 
@@ -380,14 +381,21 @@ public sealed class NpcAi : IGameTicker
                 // VB6 flips a coin each tick between casting and attacking, so NPCs without spells attack half as often.
                 if (VbRandom.Int(2) == 1)
                 {
-                    // Phase 3: NPC spells.
+                    if (_sessions[npc.Target] is { IsPlaying: true } spellTarget && spellTarget.Map == map)
+                    {
+                        _spells.NpcCastAt(map, slot, spellTarget);
+                    }
+
                     return;
                 }
 
                 if (_sessions[npc.Target] is { IsPlaying: true } player && player.Map == map)
                 {
                     _combat.TryNpcAttackPlayer(map, slot, player, ranged);
-                    // Phase 3: NPC heal spells.
+                    if (npc.IsAlive)
+                    {
+                        _spells.NpcHealAfterAttack(map, slot);
+                    }
                 }
                 else
                 {

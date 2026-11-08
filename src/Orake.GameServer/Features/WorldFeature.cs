@@ -50,6 +50,7 @@ public sealed class WorldFeature : IGameFeature
         MapItemService mapItems,
         NpcService npcs,
         Combat combat,
+        SpellService spells,
         ILogger<WorldFeature> logger)
     {
         _options = options.Value;
@@ -66,6 +67,7 @@ public sealed class WorldFeature : IGameFeature
         _npcs = npcs;
         _logger = logger;
         combat.Warp = Warp;
+        spells.Warp = Warp;
 
         _clients.SessionClosed += LeftGame;
         _mainServer.PlayerMessageReceived += (session, message) => _packets.PlayerMsg(session, message, ChatColor.White);

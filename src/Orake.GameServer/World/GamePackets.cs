@@ -237,6 +237,18 @@ public sealed class GamePackets
         SendRecords(session, DataRevision.Resource, ServerPacket.UpdateResource, _content.Resources, r => r.Name, forced);
     }
 
+    public void ItemDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Item, ServerPacket.UpdateItem, _content.Items, i => i.Name, forced);
+
+    public void AnimationDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Animation, ServerPacket.UpdateAnimation, _content.Animations, a => a.Name, forced);
+
+    public void NpcDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Npc, ServerPacket.UpdateNpc, _content.Npcs, n => n.Name, forced);
+
+    public void ShopDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Shop, ServerPacket.UpdateShop, _content.Shops, s => s.Name, forced);
+
+    public void SpellDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Spell, ServerPacket.UpdateSpell, _content.Spells, s => s.Name, forced);
+
+    public void ResourceDefinitions(ClientSession session, bool forced) => SendRecords(session, DataRevision.Resource, ServerPacket.UpdateResource, _content.Resources, r => r.Name, forced);
+
     public void QuestsRecipesPets(ClientSession session, bool forced = false)
     {
         SendRecords(session, DataRevision.Quest, ServerPacket.UpdateQuest, _content.Quests, q => q.Name, forced);

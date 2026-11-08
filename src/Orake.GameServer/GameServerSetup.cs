@@ -42,6 +42,7 @@ public static class GameServerSetup
         services.AddTicker<Progression>();
         services.AddSingleton<NpcService>();
         services.AddSingleton<Combat>();
+        services.AddTicker<SpellService>();
         services.AddTicker<NpcAi>();
         services.AddTicker<PlayerTimers>();
         services.AddTicker<WorldClock>();
@@ -52,6 +53,7 @@ public static class GameServerSetup
         services.AddFeature<ChatFeature>();
         services.AddFeature<ItemFeature>();
         services.AddFeature<CombatFeature>();
+        services.AddFeature<SpellFeature>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());

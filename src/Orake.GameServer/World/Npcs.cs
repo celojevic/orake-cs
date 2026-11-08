@@ -31,6 +31,11 @@ public sealed class MapNpc
     public int SingleAttacker;
     public long SingleAttackTimer;
 
+    /// <summary>Heal spells cast since spawning (limited by the NPC's sorcery).</summary>
+    public int Heals;
+    public readonly OverTimeEffect[] Dots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+    public readonly OverTimeEffect[] Hots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+
     public bool IsAlive => Num > 0;
 }
 
@@ -160,6 +165,7 @@ public sealed class NpcService
         npc.Vitals[(int)Vital.Mp] = MaxVital(npcNum, Vital.Mp);
         npc.Dir = (byte)VbRandom.Rand(0, 3);
         npc.StopRegen = false;
+        npc.Heals = 0;
         npc.StunDuration = 0;
         npc.SingleAttacker = 0;
         npc.InChatWith = 0;
@@ -510,7 +516,8 @@ public sealed class NpcService
         npc.TargetType = TargetType.None;
         npc.Vitals[(int)Vital.Hp] = 0;
         npc.SpawnWait = startRespawnTimer ? GameLoop.Now : 0;
-        // Phase 3: clear damage/heal-over-time effects.
+        OverTimeEffect.ClearAll(npc.Dots);
+        OverTimeEffect.ClearAll(npc.Hots);
 
         var dead = ClientSessions.Packet(ServerPacket.NpcDead, 8);
         dead.WriteInt32(slot);
