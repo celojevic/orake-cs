@@ -157,7 +157,7 @@ public sealed class Progression : IGameTicker
 
         _packets.Experience(session);
         _sessions.SendToMap(c.Map, _packets.PlayerData(session));
-        // Phase 3: highscores (VB6 SaveHighscore).
+        StatLevelledUp?.Invoke(session);
     }
 
     /// <summary>The highest of Attack, Archery and Sorcery, ties keeping the earlier stat (VB6 <c>highStat</c>).</summary>
@@ -307,6 +307,9 @@ public sealed class Progression : IGameTicker
 
     /// <summary>Party vitals after a buff ends (set by the party service).</summary>
     public Action<ClientSession>? PartyVitals { get; set; }
+
+    /// <summary>After a player gains a level in any stat (VB6 <c>SaveHighscore</c> in CheckPlayerLevelUp).</summary>
+    public Action<ClientSession>? StatLevelledUp { get; set; }
 }
 
 public static class Grammar

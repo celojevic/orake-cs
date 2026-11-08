@@ -63,6 +63,7 @@ public static class GameServerSetup
         services.AddSingleton<TradeService>();
         services.AddFeature<TradePartyFeature>();
         // slice:events-quests
+        services.AddFeature<CustomScriptFeature>();
         services.AddSingleton<QuestService>();
         services.AddSingleton<EventService>();
         services.AddFeature<QuestFeature>();
@@ -76,6 +77,13 @@ public static class GameServerSetup
         services.AddFeature<MarketFeature>();
         services.AddFeature<GroupWarpFeature>();
         // slice:minigames-misc
+        services.AddTicker<DeathmatchService>();
+        services.AddTicker<PoisonWarsService>();
+        services.AddTicker<AutoSaveService>();
+        services.AddSingleton<InstancedMapService>();
+        services.AddSingleton<HighscoreService>();
+        services.AddFeature<MinigamesFeature>();
+        services.AddFeature<MiscFeature>();
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
@@ -120,6 +128,9 @@ public static class GameServerSetup
         services.AddSingleton<IBossKillCounter, LegacyBossKillCounter>();
         services.AddSingleton<IGameContentStores, LegacyGameContentStores>();
         services.AddSingleton<IEventNameStore, LegacyEventNameStore>();
+        services.AddSingleton<IHighscoreStore, LegacyHighscoreStore>();
+        services.AddSingleton<ISavedPositionStore, LegacySavedPositionStore>();
+        services.AddSingleton<IPlayerReportStore, LegacyPlayerReportStore>();
     }
 
     /// <summary>

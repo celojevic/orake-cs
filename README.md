@@ -341,6 +341,17 @@ These are bug fixes. The wire format and the data files are unchanged.
   needs some gold and takes 1; the auction packets (`AddAuct`, `Bid`, `RemoveBid`) do nothing.
 #### Deathmatch, CTF, Poison Wars, instances and misc
 
+- VB6 never started a deathmatch: `LaunchMatch` had no callers (the LaunchCtf handler is commented out) and nothing counted the match time down. The match flow is ported for a later admin command: a running match counts down once per second and ends after 3 minutes, and kills between opposing teams in a running deathmatch score through VB6's otherwise unused `AwardPointToTeam`. LaunchCtf stays a no-op.
+- Ending a match no longer stops at the first team slot whose player has no character (VB6 then never reset the teams, so they stayed full).
+- The deathmatch checks on warping (warp spells blocked in a running match; losing the team place when changing maps) look at the player's map. VB6 compared the map of the NPC the player last talked to.
+- Poison Wars arrows of a player who logged out are dropped; VB6 credited their kills to whoever took the player slot. The respawn of the Poison Wars map sends the cleared item list once instead of 500 packets. A Poison Wars cooldown saved on the account restarts at login (VB6 compared tick counts from another server run).
+- Kept: Poison Wars arrows clamp a pixel position to the tile count at the right/bottom edge, the first arrow removed ends that tick's pass, and the "inventory full" message says +4 Grak Tokens although a kill gives 6.
+- Warp tiles with VB6's instanced-map bit (1 << 24) warp to the original map (the whole party for party members). VB6 copied the map above MAX_MAPS, where `PlayerMove` refused to move anyone; supporting real copies would need every per-map array to grow.
+- Highscores are kept in `highscores.txt` (tab-separated, same columns as VB6's `tblHighscores`). VB6 used an Access database at a hard-coded path, which .NET can't open portably; export the table as tab-separated text with headers to keep old scores. A highscore request for an unknown column, or with an empty table, sends nothing, as in VB6 (where the query failed).
+- Changing the password goes through the authenticator, which compares the old password like a login does. VB6 ignored case.
+- Bug reports and suggestions are written to `Bugs\{name}.ini` / `Suggestions\{name}.ini` next to the data folder, as in VB6.
+- Kept: the auto-disconnect of idle players is not ported; VB6's "Auto DC" box was off by default.
+
 Kept on purpose, because they decide game balance (flag them if they should change):
 
 - Blocking adds 1 damage (VB6 subtracted the Boolean `True`, which is -1).
