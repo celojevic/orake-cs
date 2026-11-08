@@ -97,6 +97,14 @@ public sealed class ClientState
     /// <summary>The open shop, the bank, trades, the player market and auctions.</summary>
     public EconomyState Economy { get; } = new();
 
+    public ChatState Chat { get; } = new();
+
+    public SocialState Social { get; } = new();
+
+    public AdminState Admin { get; } = new();
+
+    public SessionState Session { get; } = new();
+
     public static short[] NewDataRevisions()
     {
         var revisions = new short[MaxDataRevision + 1];
