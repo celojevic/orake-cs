@@ -13,8 +13,8 @@ namespace Orake.GameServer.Features;
 
 /// <summary>
 /// Entering and leaving the world, warping, map loading and movement (VB6 JoinGame, LeftGame, PlayerWarp,
-/// HandleNeedMap, PlayerMove, HandlePlayerMove/Dir). Systems not ported yet (NPCs, map items, guilds, pets, parties,
-/// trade, deathmatch, instances, quests, events) are skipped and marked "Phase 3".
+/// HandleNeedMap, PlayerMove, HandlePlayerMove/Dir). Other systems plug in through the tile handlers and events
+/// declared here.
 /// </summary>
 public sealed class WorldFeature : IGameFeature
 {
@@ -315,10 +315,12 @@ public sealed class WorldFeature : IGameFeature
         else
         {
             MapChanging?.Invoke(session, c.Map, map);
+            var oldMap = c.Map;
             _packets.LeaveMap(session, c.Map);
             c.Map = map;
             c.X = (byte)x;
             c.Y = (byte)y;
+            MapChanged?.Invoke(session, oldMap);
         }
 
         _packets.SpecBar(session);
@@ -815,4 +817,7 @@ public sealed class WorldFeature : IGameFeature
 
     /// <summary>After every move attempt, blocked or not (VB6 <c>CheckPlayerOnItem</c> at the end of PlayerMove).</summary>
     public event Action<ClientSession>? PlayerMoved;
+
+    /// <summary>After a player has moved to another map, with the new position set: (player, old map).</summary>
+    public event Action<ClientSession, int>? MapChanged;
 }

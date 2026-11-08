@@ -12,9 +12,10 @@ public sealed class QuestFeature : IGameFeature
 
     private readonly QuestService _quests;
 
-    public QuestFeature(QuestService quests, WorldFeature world)
+    public QuestFeature(QuestService quests, WorldFeature world, CraftingFeature crafting)
     {
         _quests = quests;
+        crafting.ItemCrafted += (session, item) => _quests.CheckTasks(session, QuestTaskType.Gather, item);
 
         // VB6 PlayerWarp checked "reach" tasks twice per warp; once is enough.
         world.Warped += (session, map) => _quests.CheckTasks(session, QuestTaskType.Reach, map);
