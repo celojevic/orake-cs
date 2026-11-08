@@ -38,6 +38,29 @@ public enum GuiWindowId
     ChangeName,
     MarketList,
     MarketTrade,
+
+    // ---- Not VB6 GUI windows: appended after the VB6 ids so those keep their numbers (and their mouse order). ----
+
+    /// <summary>The recipe choice drawn in the chat box's place (VB6 <c>ShowRecipeSelector</c>/<c>DrawRecipeSelector</c>); same area as <see cref="Chat"/>.</summary>
+    RecipeSelector,
+
+    // The VB6 client's separate forms, shown as in-game windows. They take their clicks and keys in Update (before
+    // the window-number loop) and are drawn after everything else (Hud.FormDrawOrder).
+
+    /// <summary>VB6 <c>frmAdminPanel</c>.</summary>
+    AdminPanel,
+
+    /// <summary>VB6 <c>frmMapReport</c>.</summary>
+    MapReport,
+
+    /// <summary>VB6 <c>frmDM</c> (deathmatch / capture the flag team choice).</summary>
+    DeathMatch,
+
+    /// <summary>VB6 <c>frmGuildAdmin</c>.</summary>
+    GuildAdmin,
+
+    /// <summary>VB6 <c>frmVideo</c>.</summary>
+    Video,
 }
 
 /// <summary>A window's area and visibility (VB6 <c>GUIWindowRec</c>).</summary>
@@ -86,8 +109,8 @@ public sealed class GuiButton
 /// </summary>
 public sealed class GuiLayout
 {
-    /// <summary>VB6 <c>GUI_Count</c>: one more than the last window.</summary>
-    public const int WindowCount = (int)GuiWindowId.MarketTrade + 1;
+    /// <summary>VB6 <c>GUI_Count</c>: one more than the last window (ids are contiguous from 1, so this follows additions).</summary>
+    public static readonly int WindowCount = Enum.GetValues<GuiWindowId>().Length + 1;
 
     /// <summary>VB6 <c>MAX_BUTTONS</c>.</summary>
     public const int MaxButtons = 74;
@@ -184,8 +207,23 @@ public sealed class GuiLayout
 
         Set(GuiWindowId.MarketTrade, marketTradeX, Centre(sh, 266), 486, 266, false);
         Set(GuiWindowId.Captcha, 0, 0, 330, 180, false);
+        InitialiseForms(sw, sh);
 
         InitialiseButtons();
+    }
+
+    /// <summary>
+    /// The windows that are not in VB6 <c>InitialiseGUI</c>: the recipe selector (the chat box's place) and the VB6
+    /// forms, centred at their form sizes (VB6 <c>StartUpPosition = CenterOwner</c>).
+    /// </summary>
+    private void InitialiseForms(int sw, int sh)
+    {
+        Set(GuiWindowId.RecipeSelector, 0, sh - 147, 457, 147, false);
+        Set(GuiWindowId.AdminPanel, Centre(sw, 380), Centre(sh, 412), 380, 412, false);
+        Set(GuiWindowId.MapReport, Centre(sw, 312), Centre(sh, 396), 312, 396, false);
+        Set(GuiWindowId.DeathMatch, Centre(sw, 296), Centre(sh, 200), 296, 200, false);
+        Set(GuiWindowId.GuildAdmin, Centre(sw, 282), Centre(sh, 362), 282, 362, false);
+        Set(GuiWindowId.Video, Centre(sw, 320), Centre(sh, 120), 320, 120, false);
     }
 
     private void InitialiseButtons()
