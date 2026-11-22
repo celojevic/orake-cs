@@ -224,6 +224,19 @@ All persistence goes through interfaces in `Orake.Common/Storage`:
 `Orake.Storage.LegacyFiles` implements all of them on the VB6 data folder. The provider setting
 (`GameServer:StorageProvider`, `MainServer:Storage:Provider`) chooses the backend.
 
+Account files come in two layouts, and the store tells them apart by size (a layout only fits a file when it
+accounts for every byte):
+
+- **2.1.0**: 400 quests, 15 equipment slots, 70 spells, 500 event switches and variables. This is what the port
+  writes.
+- **Before 2.1.0** (e.g. the January 2020 backup): 300 quests, 12 equipment slots, 35 spells, 1000 switches and
+  variables. These are converted on load, as the VB6 Account Converter did, and saved in the 2.1.0 layout. A
+  file that uses switches or variables above 500 is refused, not truncated.
+
+An account file in neither layout is never loaded: the player gets "Your account could not be loaded" and the
+error is logged, because loading zeros and saving would overwrite the real data. Items, NPCs and spells from
+before 2.1.0 load as they are: 2.1.0 only added `Element` at the end of those records, which reads as 0.
+
 To add a backend such as PlayFab:
 
 1. Create a project (e.g. `src/Orake.Storage.PlayFab`) that references `Orake.Common` and the PlayFab SDK.

@@ -249,8 +249,24 @@ public sealed class AccountFeature : IGameFeature
                 return;
             }
 
-            var result = await _auth.AuthenticateAsync(new Credentials(name, password, mac, hardwareId, session.Connection.RemoteIp));
-            var account = result.Succeeded ? await _accounts.LoadAsync(name) : null;
+            AuthResult result;
+            Account? account;
+            try
+            {
+                result = await _auth.AuthenticateAsync(new Credentials(name, password, mac, hardwareId, session.Connection.RemoteIp));
+                account = result.Succeeded ? await _accounts.LoadAsync(name) : null;
+            }
+            catch (InvalidDataException ex)
+            {
+                // Never let a player in on an account that didn't load right: the next save would overwrite it.
+                _logger.LogError(ex, "Could not load the account of {Login}", name);
+                if (_sessions.IsCurrent(session))
+                {
+                    Alert(session, "Your account could not be loaded. Please contact the staff.");
+                }
+
+                return;
+            }
             if (!_sessions.IsCurrent(session))
             {
                 return;

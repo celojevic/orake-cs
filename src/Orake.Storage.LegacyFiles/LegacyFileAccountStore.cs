@@ -29,7 +29,14 @@ public sealed class LegacyFileAccountStore : IAccountStore
             return null;
         }
 
-        return Vb6Binary.Read<Account>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken));
+        var data = await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken);
+        return AccountFileFormat.Detect(data) switch
+        {
+            AccountFileFormat.Kind.Current => Vb6Binary.Read<Account>(data),
+            AccountFileFormat.Kind.Pre210 => Vb6Binary.Read<Account>(AccountFileFormat.ConvertPre210(data)), // saved in the current layout next time
+            // Reading it anyway would load zeros and the next save would overwrite the real data.
+            _ => throw new InvalidDataException($"The account file of {login} ({data.Length} bytes) is in a layout this server doesn't know."),
+        };
     }
 
     public async Task SaveAsync(Account account, CancellationToken cancellationToken = default)
