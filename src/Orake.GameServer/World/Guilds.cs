@@ -37,7 +37,7 @@ public sealed class GuildService
     private readonly PlayerPersistence _persistence;
     private readonly IGuildStore _store;
     private readonly MainServerLink _mainServer;
-    private readonly ILogger<GuildService> _logger;
+    private readonly PendingSaves _saves;
     private readonly Guild?[] _slots;
 
     /// <summary>File ids of disbanded guilds, so a load still in flight or a new guild doesn't bring them back.</summary>
@@ -49,14 +49,14 @@ public sealed class GuildService
         PlayerPersistence persistence,
         IGuildStore store,
         MainServerLink mainServer,
-        ILogger<GuildService> logger)
+        PendingSaves saves)
     {
         _sessions = sessions;
         _packets = packets;
         _persistence = persistence;
         _store = store;
         _mainServer = mainServer;
-        _logger = logger;
+        _saves = saves;
         _slots = new Guild?[sessions.Capacity + 1];
     }
 
@@ -136,7 +136,7 @@ public sealed class GuildService
             return;
         }
 
-        Observe(_store.SaveAsync(guild), guild.FileId);
+        _saves.Start(() => _store.SaveAsync(guild), $"guild {guild.FileId}");
         _mainServer.SendGuild(slot, guild);
     }
 
@@ -176,7 +176,7 @@ public sealed class GuildService
 
         _slots[slot] = null;
         _disbandedIds.Add(guild.FileId);
-        Observe(_store.DeleteAsync(guild.FileId), guild.FileId);
+        _saves.Start(() => _store.DeleteAsync(guild.FileId), $"the deletion of guild {guild.FileId}");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -460,17 +460,5 @@ public sealed class GuildService
         p.WriteString(VbString.Trim(inviter.Character!.Name));
         p.WriteString(VbString.Trim(guild.Name));
         ClientSessions.SendTo(to, p);
-    }
-
-    private async void Observe(Task save, int fileId)
-    {
-        try
-        {
-            await save;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to store guild {FileId}", fileId);
-        }
     }
 }

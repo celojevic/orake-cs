@@ -30,7 +30,7 @@ public sealed class ContentEditorFeature : IGameFeature
     private readonly IGameContentStores _stores;
     private readonly INewsStore _news;
     private readonly ILogger _adminLog;
-    private readonly ILogger<ContentEditorFeature> _logger;
+    private readonly PendingSaves _saves;
 
     public ContentEditorFeature(
         ClientSessions sessions,
@@ -40,7 +40,7 @@ public sealed class ContentEditorFeature : IGameFeature
         IGameContentStores stores,
         INewsStore news,
         ILoggerFactory loggers,
-        ILogger<ContentEditorFeature> logger)
+        PendingSaves saves)
     {
         _sessions = sessions;
         _content = content;
@@ -49,7 +49,7 @@ public sealed class ContentEditorFeature : IGameFeature
         _stores = stores;
         _news = news;
         _adminLog = loggers.CreateLogger("Orake.AdminLog");
-        _logger = logger;
+        _saves = saves;
     }
 
     public void Register(ClientPacketRouter router)
@@ -146,7 +146,7 @@ public sealed class ContentEditorFeature : IGameFeature
         SetRevision(kind, revision);
         records[index] = record;
         _sessions.SendToAll(GamePackets.RecordPacket(update, index, record));
-        _ = PersistAsync(() => store.SaveAsync(index, record), $"{typeof(T).Name} {index}");
+        _saves.Start(() => store.SaveAsync(index, record), $"{typeof(T).Name} {index}");
         AdminLog($"{session.Name} {string.Format(System.Globalization.CultureInfo.InvariantCulture, log, index)}");
     }
 
@@ -190,7 +190,7 @@ public sealed class ContentEditorFeature : IGameFeature
             _packets.Recipe(player, index);
         }
 
-        _ = PersistAsync(() => _stores.Recipes.SaveAsync(index, recipe), $"recipe {index}");
+        _saves.Start(() => _stores.Recipes.SaveAsync(index, recipe), $"recipe {index}");
         AdminLog($"{session.Name} saved Recipe #{index}.");
     }
 
@@ -205,7 +205,7 @@ public sealed class ContentEditorFeature : IGameFeature
             return;
         }
 
-        _ = PersistAsync(() => _news.SaveAsync(VbString.Trim(text)), "the news");
+        _saves.Start(() => _news.SaveAsync(VbString.Trim(text)), "the news");
     }
 
     /// <summary>
@@ -262,19 +262,7 @@ public sealed class ContentEditorFeature : IGameFeature
     {
         _world.DataRevisions[(int)kind] = revision <= 0 ? (short)1 : revision;
         var snapshot = _world.DataRevisions.ToArray();
-        _ = PersistAsync(() => _stores.SaveDataRevisionsAsync(snapshot), "the data revisions");
-    }
-
-    private async Task PersistAsync(Func<Task> save, string what)
-    {
-        try
-        {
-            await save();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save {What}", what);
-        }
+        _saves.Start(() => _stores.SaveDataRevisionsAsync(snapshot), "the data revisions");
     }
 
     private void AdminLog(string message) => _adminLog.LogInformation("{Message}", message);

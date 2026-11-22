@@ -15,13 +15,15 @@ public sealed class HighscoreService
     private readonly GamePackets _packets;
     private readonly IHighscoreStore _store;
     private readonly ILogger<HighscoreService> _logger;
+    private readonly PendingSaves _saves;
 
-    public HighscoreService(ClientSessions sessions, GamePackets packets, IHighscoreStore store, Progression progression, WorldFeature world, ILogger<HighscoreService> logger)
+    public HighscoreService(ClientSessions sessions, GamePackets packets, IHighscoreStore store, Progression progression, WorldFeature world, PendingSaves saves, ILogger<HighscoreService> logger)
     {
         _sessions = sessions;
         _packets = packets;
         _store = store;
         _logger = logger;
+        _saves = saves;
         progression.StatLevelledUp += Save;
         world.PlayerLeaving += Save;
     }
@@ -59,19 +61,8 @@ public sealed class HighscoreService
         }
 
         values["Total Stats"] = total;
-        _ = SaveAsync(new HighscoreEntry(session.Name, values));
-    }
-
-    private async Task SaveAsync(HighscoreEntry entry)
-    {
-        try
-        {
-            await _store.SaveAsync(entry);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save the highscores of {Name}", entry.CharacterName);
-        }
+        var entry = new HighscoreEntry(session.Name, values);
+        _saves.Start(() => _store.SaveAsync(entry), $"the highscores of {session.Name}");
     }
 
     /// <summary>

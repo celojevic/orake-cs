@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Orake.Common.Game;
 using Orake.Common.Networking;
 using Orake.Common.Protocol;
@@ -21,7 +20,7 @@ public sealed class EventFeature : IGameFeature
     private readonly GamePackets _packets;
     private readonly EventService _events;
     private readonly IEventNameStore _names;
-    private readonly ILogger<EventFeature> _logger;
+    private readonly PendingSaves _saves;
 
     public EventFeature(
         ClientSessions sessions,
@@ -31,14 +30,14 @@ public sealed class EventFeature : IGameFeature
         IEventNameStore names,
         WorldFeature world,
         CombatFeature combat,
-        ILogger<EventFeature> logger)
+        PendingSaves saves)
     {
         _sessions = sessions;
         _content = content;
         _packets = packets;
         _events = events;
         _names = names;
-        _logger = logger;
+        _saves = saves;
 
         world.TileHandlers[TileType.Event] = (session, tile, _) => _events.StepOnEventTile(session, tile);
         world.PlayerMoving += session =>
@@ -117,7 +116,13 @@ public sealed class EventFeature : IGameFeature
 
         CopyNames(switches, _content.SwitchNames);
         CopyNames(variables, _content.VariableNames);
-        _ = SaveNamesAsync(_content.SwitchNames.ToArray(), _content.VariableNames.ToArray());
+        var switchNames = _content.SwitchNames.ToArray();
+        var variableNames = _content.VariableNames.ToArray();
+        _saves.Start(async () =>
+        {
+            await _names.SaveSwitchNamesAsync(switchNames);
+            await _names.SaveVariableNamesAsync(variableNames);
+        }, "the event switch and variable names");
         _sessions.SendToAll(_events.SwitchesAndVariablesPacket());
     }
 
@@ -126,19 +131,6 @@ public sealed class EventFeature : IGameFeature
         for (var i = 1; i < from.Length && i < to.Length; i++)
         {
             to[i] = from[i];
-        }
-    }
-
-    private async Task SaveNamesAsync(string[] switches, string[] variables)
-    {
-        try
-        {
-            await _names.SaveSwitchNamesAsync(switches);
-            await _names.SaveVariableNamesAsync(variables);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save the event switch and variable names");
         }
     }
 }

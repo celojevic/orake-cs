@@ -26,6 +26,7 @@ public sealed class MiscFeature : IGameFeature
     private readonly IPlayerReportStore _reports;
     private readonly HighscoreService _highscores;
     private readonly ILogger<MiscFeature> _logger;
+    private readonly PendingSaves _saves;
 
     public MiscFeature(
         ClientSessions sessions,
@@ -37,7 +38,7 @@ public sealed class MiscFeature : IGameFeature
         HighscoreService highscores,
         AutoSaveService autoSave,
         WorldFeature world,
-        ILogger<MiscFeature> logger)
+        PendingSaves saves, ILogger<MiscFeature> logger)
     {
         _ = autoSave;
         _sessions = sessions;
@@ -48,6 +49,7 @@ public sealed class MiscFeature : IGameFeature
         _reports = reports;
         _highscores = highscores;
         _logger = logger;
+        _saves = saves;
 
         // VB6 TILE_TYPE_SLIDE: pushes the player towards Data1 (0-3), or onwards in the walking direction.
         world.TileHandlers[TileType.Slide] = (session, tile, dir) =>
@@ -192,19 +194,7 @@ public sealed class MiscFeature : IGameFeature
         }
 
         _packets.PlayerMsg(session, "Thank you for sending this report.", ChatColor.BrightCyan);
-        _ = SaveReportAsync(session.Name, isSuggestion, subject, report);
-    }
-
-    private async Task SaveReportAsync(string name, bool isSuggestion, string subject, string report)
-    {
-        try
-        {
-            await _reports.AddAsync(name, isSuggestion, subject, report, DateTime.Now);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save the report of {Name}", name);
-        }
+        _saves.Start(() => _reports.AddAsync(session.Name, isSuggestion, subject, report, DateTime.Now), $"the report of {session.Name}");
     }
 
     private void HandleGetMapName(ClientSession session, PacketReader reader)

@@ -23,6 +23,7 @@ public sealed class CustomScriptFeature : IGameFeature
     private readonly MainServerLink _mainServer;
     private readonly ISavedPositionStore _positions;
     private readonly ILogger<CustomScriptFeature> _logger;
+    private readonly PendingSaves _saves;
 
     public CustomScriptFeature(
         ClientSessions sessions,
@@ -32,7 +33,7 @@ public sealed class CustomScriptFeature : IGameFeature
         MainServerLink mainServer,
         ISavedPositionStore positions,
         EventService events,
-        ILogger<CustomScriptFeature> logger)
+        PendingSaves saves, ILogger<CustomScriptFeature> logger)
     {
         _sessions = sessions;
         _world = world;
@@ -41,6 +42,7 @@ public sealed class CustomScriptFeature : IGameFeature
         _mainServer = mainServer;
         _positions = positions;
         _logger = logger;
+        _saves = saves;
         events.CustomScript = Run;
     }
 
@@ -78,7 +80,7 @@ public sealed class CustomScriptFeature : IGameFeature
                 break;
 
             case 3: // remember where the player was before a random event
-                _ = SavePositionAsync(session, c.Map, c.X, c.Y);
+                _saves.Start(() => _positions.SaveAsync(session.Name, c.Map, c.X, c.Y), $"{session.Name}'s position");
                 break;
 
             case 4: // send them back afterwards
@@ -88,18 +90,6 @@ public sealed class CustomScriptFeature : IGameFeature
             default:
                 _packets.BattleMsg(session, $"You just activated custom script {script}. This script is not yet programmed.", ChatColor.BrightRed);
                 break;
-        }
-    }
-
-    private async Task SavePositionAsync(ClientSession session, int map, int x, int y)
-    {
-        try
-        {
-            await _positions.SaveAsync(session.Name, map, x, y);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save {Name}'s position", session.Name);
         }
     }
 

@@ -233,7 +233,9 @@ To add a backend such as PlayFab:
    its settings (title id, secret key) from configuration. Don't commit the secret.
 
 Stores must snapshot data synchronously in their `Save*` methods (before the first `await`), because the game
-keeps changing the live objects. The game loop never waits for a save to finish.
+keeps changing the live objects. The game loop never waits for a save to finish: saves go through
+`PendingSaves`, which runs the rest of each save on the thread pool, and shutdown waits for the saves still
+writing (players, banks, guilds, the market, content edits, highscores, reports and event names).
 
 ## Login providers
 

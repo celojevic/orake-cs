@@ -30,6 +30,7 @@ public sealed class MarketService : IGameTicker
     private readonly Inventory _inventory;
     private readonly PlayerPersistence _persistence;
     private readonly IMarketStore _store;
+    private readonly PendingSaves _saves;
     private readonly ILogger _log;
     private long _nextUpdate;
 
@@ -40,6 +41,7 @@ public sealed class MarketService : IGameTicker
         Inventory inventory,
         PlayerPersistence persistence,
         IMarketStore store,
+        PendingSaves saves,
         ILoggerFactory loggers)
     {
         _world = world;
@@ -48,6 +50,7 @@ public sealed class MarketService : IGameTicker
         _inventory = inventory;
         _persistence = persistence;
         _store = store;
+        _saves = saves;
         _log = loggers.CreateLogger("Orake.Market");
     }
 
@@ -366,7 +369,7 @@ public sealed class MarketService : IGameTicker
     /// <summary>VB6 <c>SendOpenMarket</c>.</summary>
     public static void OpenMarket(ClientSession session) => ClientSessions.SendTo(session, ClientSessions.Packet(ServerPacket.OpenMarket, 4));
 
-    public void Save() => Observe(_store.SaveAsync(_world.Market));
+    public void Save() => _saves.Start(() => _store.SaveAsync(_world.Market), "the market");
 
     private int FindOpenSlot()
     {
@@ -428,17 +431,5 @@ public sealed class MarketService : IGameTicker
     {
         Save();
         _persistence.SaveAccount(session);
-    }
-
-    private async void Observe(Task save)
-    {
-        try
-        {
-            await save;
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "Failed to save the market");
-        }
     }
 }

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Orake.Common.Storage;
 using Orake.GameServer.Networking;
 
@@ -13,14 +12,13 @@ public sealed class PlayerPersistence
 {
     private readonly IAccountStore _accounts;
     private readonly MainServerLink _mainServer;
-    private readonly ILogger<PlayerPersistence> _logger;
-    private int _pendingSaves;
+    private readonly PendingSaves _saves;
 
-    public PlayerPersistence(IAccountStore accounts, MainServerLink mainServer, ILogger<PlayerPersistence> logger)
+    public PlayerPersistence(IAccountStore accounts, MainServerLink mainServer, PendingSaves saves)
     {
         _accounts = accounts;
         _mainServer = mainServer;
-        _logger = logger;
+        _saves = saves;
     }
 
     public void SaveAccount(ClientSession session)
@@ -30,7 +28,7 @@ public sealed class PlayerPersistence
             return;
         }
 
-        Observe(() => _accounts.SaveAsync(account), account.LoginName);
+        _saves.Start(() => _accounts.SaveAsync(account), $"account {account.LoginName}");
         _mainServer.SendPlayerData(account);
     }
 
@@ -41,66 +39,10 @@ public sealed class PlayerPersistence
             return;
         }
 
-        Observe(() => _accounts.SaveBanksAsync(account.LoginName, session.Banks), account.LoginName);
+        _saves.Start(() => _accounts.SaveBanksAsync(account.LoginName, session.Banks), $"the banks of {account.LoginName}");
         foreach (var tab in new[] { 1, 3, 2, 4 })
         {
             _mainServer.SendBankTab(account.LoginName, tab, session.Banks.Tabs[tab]);
         }
     }
-
-    /// <summary>Waits for the saves already started (on shutdown, so the last saves aren't cut off).</summary>
-    public async Task WhenIdleAsync(CancellationToken cancellationToken)
-    {
-        while (Volatile.Read(ref _pendingSaves) > 0)
-        {
-            await Task.Delay(10, cancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// Starts a save without the game loop's synchronization context. The store still takes its snapshot right away on
-    /// this thread, but its file writes continue on the thread pool, so a save started just before shutdown can finish
-    /// after the loop has stopped (on the loop's context it would never resume).
-    /// </summary>
-    private void Observe(Func<Task> startSave, string login)
-    {
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(null);
-        try
-        {
-            Interlocked.Increment(ref _pendingSaves);
-            _ = ObserveAsync(startSave, login);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-    }
-
-    private async Task ObserveAsync(Func<Task> startSave, string login)
-    {
-        try
-        {
-            await startSave();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save account {Login}", login);
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _pendingSaves);
-        }
-    }
-}
-
-/// <summary>
-/// Registered before the other hosted services so it stops after them: by then the listener has disconnected
-/// everyone, and this waits (up to the host's shutdown timeout) for those players' saves to reach storage.
-/// </summary>
-internal sealed class PendingSavesDrain(PlayerPersistence persistence) : Microsoft.Extensions.Hosting.IHostedService
-{
-    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StopAsync(CancellationToken cancellationToken) => persistence.WhenIdleAsync(cancellationToken);
 }
