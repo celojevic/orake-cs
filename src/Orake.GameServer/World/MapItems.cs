@@ -18,9 +18,16 @@ public sealed class MapItem
     public long OwnerUntil;
     public bool CanDespawn;
     public long DespawnAt;
-    public RandomItemStats RandomStats = new();
+    private RandomItemStats? _randomStats;
 
     public bool IsEmpty => ItemNum == 0;
+
+    /// <summary>
+    /// Created on first use. Every map has 500 item slots, mostly empty, so they don't each carry a stats record.
+    /// </summary>
+    public RandomItemStats RandomStats => _randomStats ??= new RandomItemStats { Prefix = BlankName, Suffix = BlankName };
+
+    private static readonly string BlankName = VbString.ToFixed(string.Empty, GameConstants.NameLength);
 
     public void Clear()
     {
@@ -32,7 +39,7 @@ public sealed class MapItem
         OwnerUntil = 0;
         CanDespawn = false;
         DespawnAt = 0;
-        RandomStats = new RandomItemStats { Prefix = VbString.ToFixed(string.Empty, GameConstants.NameLength), Suffix = VbString.ToFixed(string.Empty, GameConstants.NameLength) };
+        _randomStats = null;
     }
 }
 

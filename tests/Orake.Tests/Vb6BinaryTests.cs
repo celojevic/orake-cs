@@ -80,9 +80,16 @@ public class Vb6BinaryTests
     {
         var map = new MapDefinition { Name = "Town".PadRight(20) };
         map.Tiles[24, 18].Data4 = "warp";
+        map.Tiles[3, 4].Layers[2].X = 5;
+        map.Tiles[3, 4].Layers[2].Y = 6;
+        map.Tiles[3, 4].Layers[2].Tileset = 7;
+        map.Tiles[3, 4].Layers[GameConstants.MapLayerCount].Tileset = 9;
         map.Npcs[30] = 12;
         var copy = Vb6Binary.Read<MapDefinition>(Vb6Binary.Write(map));
         Assert.Equal("warp", copy.Tiles[24, 18].Data4);
+        Assert.Equal((5, 6, 7), (copy.Tiles[3, 4].Layers[2].X, copy.Tiles[3, 4].Layers[2].Y, copy.Tiles[3, 4].Layers[2].Tileset));
+        Assert.Equal(9, copy.Tiles[3, 4].Layers[GameConstants.MapLayerCount].Tileset);
+        Assert.Equal(0, copy.Tiles[3, 5].Layers[2].Tileset);
         Assert.Equal(12, copy.Npcs[30]);
 
         var small = new MapDefinition();

@@ -977,7 +977,7 @@ public sealed class SpellService : IGameTicker
             var npcs = _npcs.On(map);
             for (var slot = 1; slot <= GameConstants.MaxMapNpcs; slot++)
             {
-                for (var i = 1; i <= GameConstants.MaxDots && npcs[slot].IsAlive; i++)
+                for (var i = 1; i <= GameConstants.MaxDots && npcs[slot].IsAlive && npcs[slot].HasOverTimeEffects; i++)
                 {
                     TickNpcDot(map, slot, npcs[slot].Dots[i], now);
                     TickNpcHot(map, slot, npcs[slot].Hots[i], now);

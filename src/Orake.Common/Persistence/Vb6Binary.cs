@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Buffers.Binary;
 using Orake.Common.Text;
 
@@ -131,7 +131,8 @@ public static class Vb6Binary
         }
     }
 
-    public static void Records<T>(this IVb6Visitor visitor, T[] values, int from, int to) where T : IVb6Record
+    /// <summary>Visits records in place. Classes only: a struct element would be visited as a copy and never filled.</summary>
+    public static void Records<T>(this IVb6Visitor visitor, T[] values, int from, int to) where T : class, IVb6Record
     {
         for (var i = from; i <= to; i++)
         {

@@ -12,7 +12,7 @@ namespace Orake.GameServer.World;
 public sealed class GameWorld
 {
     private readonly GameContent _content;
-    private byte[][] _mapCaches = [];
+    private byte[]?[] _mapCaches = [];
 
     public GameWorld(GameContent content)
     {
@@ -51,15 +51,17 @@ public sealed class GameWorld
         }
     }
 
-    /// <summary>The serialized map sent with SMapData (VB6 <c>MapCache</c>).</summary>
-    public byte[] MapCache(int map) => _mapCaches[map];
+    /// <summary>
+    /// The serialized map sent with SMapData (VB6 <c>MapCache</c>), built the first time it's asked for so maps
+    /// nobody visits don't hold one.
+    /// </summary>
+    public byte[] MapCache(int map) => _mapCaches[map] ??= BuildMapCache(map, _content.Maps[map]);
 
     /// <summary>Recomputes caches after a map changes (VB6 <c>MapCache_Create</c> + <c>CacheResources</c>).</summary>
     public void RebuildMap(int map)
     {
-        var definition = _content.Maps[map];
-        _mapCaches[map] = BuildMapCache(map, definition);
-        Resources[map] = BuildResources(definition);
+        _mapCaches[map] = null;
+        Resources[map] = BuildResources(_content.Maps[map]);
     }
 
     private static byte[] BuildMapCache(int mapNum, MapDefinition map)

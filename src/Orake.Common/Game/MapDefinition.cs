@@ -1,4 +1,4 @@
-﻿using static Orake.Common.Game.GameConstants;
+using static Orake.Common.Game.GameConstants;
 using Orake.Common.Persistence;
 
 namespace Orake.Common.Game;
@@ -114,7 +114,8 @@ public sealed class MapDefinition : IVb6Record
 /// <summary>VB6 <c>TileRec</c>.</summary>
 public sealed class MapTile : IVb6Record
 {
-    public readonly TileLayer[] Layers = OneBased<TileLayer>(MapLayerCount);
+    /// <summary>1-based. Structs, so a map's 475 tiles don't each carry a separate object per layer.</summary>
+    public readonly TileLayer[] Layers = new TileLayer[MapLayerCount + 1];
     public readonly byte[] Autotile = new byte[MapLayerCount + 1];
     public byte Type;
     public int Data1;
@@ -125,7 +126,13 @@ public sealed class MapTile : IVb6Record
 
     public void Visit(IVb6Visitor v)
     {
-        v.Records(Layers, 1, MapLayerCount);
+        for (var layer = 1; layer <= MapLayerCount; layer++)
+        {
+            v.Int32(ref Layers[layer].X);
+            v.Int32(ref Layers[layer].Y);
+            v.Int32(ref Layers[layer].Tileset);
+        }
+
         v.Bytes(Autotile, 1, MapLayerCount);
         v.Byte(ref Type);
         v.Int32(ref Data1);
@@ -136,17 +143,13 @@ public sealed class MapTile : IVb6Record
     }
 }
 
-/// <summary>VB6 <c>TileDataRec</c>: a tileset image cell.</summary>
-public sealed class TileLayer : IVb6Record
+/// <summary>
+/// VB6 <c>TileDataRec</c>: a tileset image cell. A struct: change it through the array element
+/// (<c>tile.Layers[i].X = ...</c>); a copy in a local variable doesn't write back.
+/// </summary>
+public struct TileLayer
 {
     public int X;
     public int Y;
     public int Tileset;
-
-    public void Visit(IVb6Visitor v)
-    {
-        v.Int32(ref X);
-        v.Int32(ref Y);
-        v.Int32(ref Tileset);
-    }
 }

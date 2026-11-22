@@ -33,8 +33,26 @@ public sealed class MapNpc
 
     /// <summary>Heal spells cast since spawning (limited by the NPC's sorcery).</summary>
     public int Heals;
-    public readonly OverTimeEffect[] Dots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
-    public readonly OverTimeEffect[] Hots = GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+    private OverTimeEffect[]? _dots;
+    private OverTimeEffect[]? _hots;
+
+    /// <summary>
+    /// Damage over time (1-based), created when the first effect lands: every map has 30 NPC slots, and 60 effect
+    /// records each would cost about 50 MB across 500 maps.
+    /// </summary>
+    public OverTimeEffect[] Dots => _dots ??= GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+
+    /// <summary>Healing over time (1-based), created when the first effect lands.</summary>
+    public OverTimeEffect[] Hots => _hots ??= GameConstants.OneBased<OverTimeEffect>(GameConstants.MaxDots);
+
+    /// <summary>False while no effect has landed since the NPC was last cleared, so ticking can skip it.</summary>
+    public bool HasOverTimeEffects => _dots is not null || _hots is not null;
+
+    public void ClearOverTimeEffects()
+    {
+        _dots = null;
+        _hots = null;
+    }
 
     public bool IsAlive => Num > 0;
 }
@@ -516,8 +534,7 @@ public sealed class NpcService
         npc.TargetType = TargetType.None;
         npc.Vitals[(int)Vital.Hp] = 0;
         npc.SpawnWait = startRespawnTimer ? GameLoop.Now : 0;
-        OverTimeEffect.ClearAll(npc.Dots);
-        OverTimeEffect.ClearAll(npc.Hots);
+        npc.ClearOverTimeEffects();
 
         var dead = ClientSessions.Packet(ServerPacket.NpcDead, 8);
         dead.WriteInt32(slot);
