@@ -536,3 +536,7 @@ client:
   created when needed, instead of 3,000 empty files being written at startup.
 - A connection that arrives while all slots are full is accepted and closed with a log entry, instead of
   being left pending.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The game's art, music and sound are not included and are not covered by it.

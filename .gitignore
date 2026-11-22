@@ -482,3 +482,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Original game client files (local reference only)
+/Orake Classic/
+
+# Local server data (real accounts with plain-text passwords; never commit)
+/data-local/
