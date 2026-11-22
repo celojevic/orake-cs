@@ -41,16 +41,36 @@ public sealed class Renderer
     public void End() => _batch.End();
 
     /// <summary>
-    /// VB6 <c>RenderTexture</c>. Like VB6, a source rectangle outside the texture draws nothing. <paramref name="color"/>
-    /// defaults to white (VB6 -1); <paramref name="degrees"/> rotates around the destination's centre.
+    /// VB6 <c>RenderTexture</c>. <paramref name="color"/> defaults to white (VB6 -1); <paramref name="degrees"/>
+    /// rotates around the destination's centre.
     /// </summary>
+    /// <remarks>
+    /// VB6 loaded every image into a power-of-two texture padded with transparency (<c>GetNearestPOT</c>), so a
+    /// source rectangle running past the image still drew the image, with the rest transparent: the item and
+    /// spell tooltips ask for 190 pixels of the 189-wide GUI 8, for example. Here the rectangle is clipped to the
+    /// image and the destination shrunk to match; a rectangle starting outside the image draws nothing.
+    /// </remarks>
     public void RenderTexture(Texture2D? texture, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
         float sWidth, float sHeight, Color? color = null, float degrees = 0)
     {
-        if (texture is null || sx < 0 || sy < 0 || sx + sWidth > texture.Width || sy + sHeight > texture.Height
+        if (texture is null || sx < 0 || sy < 0 || sx >= texture.Width || sy >= texture.Height
             || sWidth <= 0 || sHeight <= 0 || dWidth == 0 || dHeight == 0)
         {
             return;
+        }
+
+        if (sx + sWidth > texture.Width)
+        {
+            var visible = texture.Width - sx;
+            dWidth *= visible / sWidth;
+            sWidth = visible;
+        }
+
+        if (sy + sHeight > texture.Height)
+        {
+            var visible = texture.Height - sy;
+            dHeight *= visible / sHeight;
+            sHeight = visible;
         }
 
         var source = new Rectangle((int)sx, (int)sy, (int)sWidth, (int)sHeight);
