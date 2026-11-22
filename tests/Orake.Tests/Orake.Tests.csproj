@@ -20,6 +20,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Both servers copy an appsettings.json here and whichever lands last would configure every test host
+       (e.g. turning on the WebSocket endpoint on a fixed port). Tests set the settings they need in code. -->
+  <Target Name="RemoveServerAppSettings" AfterTargets="Build">
+    <Delete Files="$(OutDir)appsettings.json" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Orake.Common\Orake.Common.csproj" />
     <ProjectReference Include="..\..\src\Orake.MainServer\Orake.MainServer.csproj" />

@@ -169,6 +169,7 @@ public sealed class WebSocketTests : IAsyncLifetime
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["GameServer:ListenAddress"] = "127.0.0.1",
             ["GameServer:Port"] = "0",
             ["GameServer:DataDirectory"] = dataDirectory,
             ["GameServer:WebSocket:Enabled"] = webSocket ? "true" : "false",

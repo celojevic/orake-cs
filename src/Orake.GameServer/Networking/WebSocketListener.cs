@@ -24,6 +24,7 @@ namespace Orake.GameServer.Networking;
 public sealed class WebSocketListener : BackgroundService
 {
     private readonly WebSocketEndpointOptions _options;
+    private readonly string _listenAddress;
     private readonly GameLoop _loop;
     private readonly ClientListener _clients;
     private readonly ILogger<WebSocketListener> _logger;
@@ -36,6 +37,7 @@ public sealed class WebSocketListener : BackgroundService
         ILogger<WebSocketListener> logger)
     {
         _options = options.Value.WebSocket;
+        _listenAddress = options.Value.ListenAddress;
         _loop = loop;
         _clients = clients;
         _logger = logger;
@@ -56,7 +58,7 @@ public sealed class WebSocketListener : BackgroundService
 
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Any, _options.Port));
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Parse(_listenAddress), _options.Port));
         await using var app = builder.Build();
         app.UseWebSockets(new Microsoft.AspNetCore.Builder.WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         app.Map(_options.Path, context => HandleAsync(context, stoppingToken));
@@ -74,7 +76,7 @@ public sealed class WebSocketListener : BackgroundService
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         var port = new Uri(address).Port;
         _listening.TrySetResult(port);
-        _logger.LogInformation("Listening for browser clients on ws://*:{Port}{Path}", port, _options.Path);
+        _logger.LogInformation("Listening for browser clients on ws://{Address}:{Port}{Path}", _listenAddress, port, _options.Path);
 
         try
         {
