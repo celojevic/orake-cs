@@ -85,7 +85,8 @@ public sealed class ClientListener : BackgroundService
                     continue;
                 }
 
-                _loop.Post(() => OnConnectedAsync(socket, stoppingToken));
+                var transport = new SocketTransport(socket);
+                _loop.Post(() => OnConnectedAsync(transport, stoppingToken));
             }
         }
         catch (OperationCanceledException)
@@ -141,18 +142,25 @@ public sealed class ClientListener : BackgroundService
         }
     }
 
-    private async Task OnConnectedAsync(Socket socket, CancellationToken stoppingToken)
+    /// <summary>
+    /// Takes a client connection from another listener (the WebSocket endpoint) through the same connect rules
+    /// as TCP clients, on the game loop.
+    /// </summary>
+    public void Accept(IPacketTransport transport, CancellationToken stoppingToken) =>
+        _loop.Post(() => OnConnectedAsync(transport, stoppingToken));
+
+    private async Task OnConnectedAsync(IPacketTransport transport, CancellationToken stoppingToken)
     {
-        if (IsIpBlocked is { } isBlocked && await isBlocked((socket.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? string.Empty, stoppingToken))
+        if (IsIpBlocked is { } isBlocked && await isBlocked(transport.RemoteIp, stoppingToken))
         {
-            socket.Dispose();
+            transport.Dispose();
             return;
         }
 
         var slot = _sessions.FindFreeSlot();
         if (slot < 0)
         {
-            using var rejected = new PacketConnection(0, socket, MaxClientPacketLength);
+            using var rejected = new PacketConnection(0, transport, () => MaxClientPacketLength);
             var full = ClientSessions.Packet(ServerPacket.AlertMsg);
             full.WriteString(ServerFullMessage);
             rejected.Send(full);
@@ -162,7 +170,7 @@ public sealed class ClientListener : BackgroundService
 
         // VB6 let in-game staff of mapper level and above send bigger packets (map saves, editors).
         ClientSession? session = null;
-        session = new ClientSession(new PacketConnection(slot, socket, () =>
+        session = new ClientSession(new PacketConnection(slot, transport, () =>
             session is { IsPlaying: true, Access: >= (byte)Orake.Common.Game.AccessLevel.Mapper } ? FrameDecoder.DefaultMaxFrameLength : MaxClientPacketLength));
         _sessions.Add(session);
         _logger.LogInformation("Client {Slot} connected from {Address}", slot, session.Connection.RemoteAddress);

@@ -288,7 +288,11 @@ public sealed class AccountFeature : IGameFeature
             _logger.LogInformation("{Login} logged in from {Ip}", account.LoginName, session.Connection.RemoteIp);
             _packets.Classes(session, newCharacterOnly: false);
             _packets.CharacterList(session);
-            _packets.MenuWornEquipment(session);
+            if (_requiredVersion.CompareTo((2, 1, 0)) >= 0)
+            {
+                // Added in 2.1.0. Older clients call DestroyGame on any packet id they don't know.
+                _packets.MenuWornEquipment(session);
+            }
         }
         finally
         {

@@ -27,6 +27,9 @@ public sealed class GameServerOptions
 
     public MainServerLinkOptions MainServer { get; set; } = new();
 
+    /// <summary>The WebSocket endpoint for browser clients (off unless enabled in appsettings.json).</summary>
+    public WebSocketEndpointOptions WebSocket { get; set; } = new();
+
     public bool PvP { get; set; }
 
     /// <summary>While on, only <see cref="MaintenanceAllowedIps"/> may connect.</summary>
@@ -43,7 +46,10 @@ public sealed class GameServerOptions
     /// <summary>Who checks passwords: <c>LegacyFiles</c> (password in the account file, as in VB6).</summary>
     public string AuthProvider { get; set; } = "LegacyFiles";
 
-    /// <summary>Clients must report exactly this version (VB6 compared against its own App.Major/Minor/Revision).</summary>
+    /// <summary>
+    /// Clients must report exactly this version (VB6 compared against its own App.Major/Minor/Revision).
+    /// Below 2.1.0 the server leaves out packets that older clients don't know (MenuWornEquipment).
+    /// </summary>
     public string RequiredClientVersion { get; set; } = "2.1.0";
 
     public string GetDataDirectoryPath() => Path.GetFullPath(DataDirectory, AppContext.BaseDirectory);
@@ -59,4 +65,15 @@ public sealed class MainServerLinkOptions
     public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(5);
 
     public TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+public sealed class WebSocketEndpointOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>HTTP port for the WebSocket endpoint; 0 picks a free one.</summary>
+    public int Port { get; set; } = 8467;
+
+    /// <summary>URL path clients connect to, e.g. <c>ws://host:8467/game</c>.</summary>
+    public string Path { get; set; } = "/game";
 }

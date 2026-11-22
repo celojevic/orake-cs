@@ -94,6 +94,8 @@ public static class GameServerSetup
         services.AddHostedService<FeatureRegistrar>();
 
         services.AddHostedService(sp => sp.GetRequiredService<ClientListener>());
+        services.AddSingleton<WebSocketListener>();
+        services.AddHostedService(sp => sp.GetRequiredService<WebSocketListener>());
         services.AddHostedService(sp => sp.GetRequiredService<MainServerLink>());
         return services;
     }

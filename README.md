@@ -57,7 +57,8 @@ The `status` console command shows how many client packets have handlers so far.
 
 ```
 src/Orake.Common              shared code
-  Networking/                 PacketReader/Writer (legacy byte layout), FrameDecoder, PacketConnection
+  Networking/                 PacketReader/Writer (legacy byte layout), FrameDecoder, PacketConnection over a
+                              TCP or WebSocket transport
   Protocol/                   packet ids (main server and game client) and the relayed account/bank/guild layouts
   Game/                       data models: Account, Character, Bank, Guild, content definitions, constants
   Persistence/                VB6 binary record format (Put/Get) and .ini files
@@ -87,6 +88,18 @@ Settings live in each program's `appsettings.json` (`MainServer` / `GameServer` 
 be overridden from the command line (`--GameServer:Port=8091`) or with environment variables
 (`GameServer__Port=8091`). To use an existing VB6 data folder, point `DataDirectory` at it. The game server's
 settings replace the VB6 `network.ini` and the static parts of `options.ini`.
+
+The game server takes clients two ways:
+
+- **TCP** on `GameServer:Port` (8090), for the VB6 client.
+- **WebSocket** on `ws://host:8467/game` (`GameServer:WebSocket`), for browser clients, which can't open raw TCP
+  sockets. It carries the same bytes as TCP: binary messages hold the length-prefixed packets, and a packet may
+  be split across messages or share one with other packets. Text messages disconnect the client. These
+  clients go through the same connect rules, packet limits and handlers as TCP clients.
+
+The WebSocket endpoint is plain `ws://`. A page served over HTTPS must connect with `wss://`, so in production
+put a reverse proxy (Caddy, nginx) in front of it for TLS. Behind a proxy, every client appears to come from the
+proxy's address, so IP bans and the connection log see the proxy, not the player.
 
 Type `help` in either console for admin commands.
 
@@ -636,3 +649,7 @@ client:
   created when needed, instead of 3,000 empty files being written at startup.
 - A connection that arrives while all slots are full is accepted and closed with a log entry, instead of
   being left pending.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The game's art, music and sound are not included and are not covered by it.
