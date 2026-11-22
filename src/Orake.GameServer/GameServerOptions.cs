@@ -21,6 +21,9 @@ public sealed class GameServerOptions
 
     public MainServerLinkOptions MainServer { get; set; } = new();
 
+    /// <summary>The WebSocket endpoint for browser clients (off unless enabled in appsettings.json).</summary>
+    public WebSocketEndpointOptions WebSocket { get; set; } = new();
+
     public bool PvP { get; set; }
 
     /// <summary>While on, only <see cref="MaintenanceAllowedIps"/> may connect.</summary>
@@ -56,4 +59,15 @@ public sealed class MainServerLinkOptions
     public TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(5);
 
     public TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(30);
+}
+
+public sealed class WebSocketEndpointOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>HTTP port for the WebSocket endpoint; 0 picks a free one.</summary>
+    public int Port { get; set; } = 8467;
+
+    /// <summary>URL path clients connect to, e.g. <c>ws://host:8467/game</c>.</summary>
+    public string Path { get; set; } = "/game";
 }

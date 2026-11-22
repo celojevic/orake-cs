@@ -137,7 +137,7 @@ public sealed class GameplayTests : IAsyncLifetime
         Assert.Equal(new string(' ', 12), characters.ReadString()); // no characters yet
     }
 
-    internal static async Task<int> CreateAndEnterAsync(TestClient client, string login, string characterName)
+    internal static async Task<int> CreateAndEnterAsync(IGameTestClient client, string login, string characterName)
     {
         await client.SendAsync(NewAccount(login, "secret"));
         await client.ReceiveUntilAsync(ServerPacket.ClassesData);
@@ -221,8 +221,16 @@ public sealed class GameplayTests : IAsyncLifetime
         }
     }
 
+    /// <summary>What the shared test flows need from a fake client, over TCP or WebSocket.</summary>
+    internal interface IGameTestClient
+    {
+        Task SendAsync(PacketWriter packet);
+
+        Task<Received> ReceiveUntilAsync(ServerPacket id, Func<PacketReader, bool>? filter = null, TimeSpan? within = null);
+    }
+
     /// <summary>A minimal stand-in for the VB6 game client.</summary>
-    internal sealed class TestClient : IDisposable
+    internal sealed class TestClient : IGameTestClient, IDisposable
     {
         private readonly TcpClient _client;
         private readonly NetworkStream _stream;

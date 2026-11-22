@@ -1,40 +1,44 @@
 using System.Net.Sockets;
+using System.Net.WebSockets;
 
 namespace Orake.Common.Networking;
 
 /// <summary>
-/// A TCP connection carrying length-prefixed packets. Receiving runs on its own task and hands each packet to
-/// a callback; sending is synchronous and meant to be called from a single owner (the server's event loop).
+/// A connection carrying length-prefixed packets over a TCP socket or a WebSocket. Receiving runs on its own task
+/// and hands each packet to a callback; sending is synchronous and meant to be called from a single owner (the
+/// server's event loop).
 /// </summary>
 public sealed class PacketConnection : IDisposable
 {
-    private readonly Socket _socket;
+    private readonly IPacketTransport _transport;
     private readonly FrameDecoder _decoder;
     private int _closed;
 
     public PacketConnection(int slot, Socket socket, int maxFrameLength = FrameDecoder.DefaultMaxFrameLength)
-        : this(slot, socket, () => maxFrameLength)
+        : this(slot, new SocketTransport(socket), () => maxFrameLength)
     {
     }
 
     /// <summary>A connection whose packet size limit is read for every packet.</summary>
     public PacketConnection(int slot, Socket socket, Func<int> maxFrameLength)
+        : this(slot, new SocketTransport(socket), maxFrameLength)
+    {
+    }
+
+    /// <summary>A connection over any transport, whose packet size limit is read for every packet.</summary>
+    public PacketConnection(int slot, IPacketTransport transport, Func<int> maxFrameLength)
     {
         Slot = slot;
-        _socket = socket;
-        _socket.NoDelay = true;
-        _socket.SendTimeout = 5000;
+        _transport = transport;
         _decoder = new FrameDecoder(maxFrameLength);
-        RemoteAddress = socket.RemoteEndPoint?.ToString() ?? "unknown";
-        RemoteIp = (socket.RemoteEndPoint as System.Net.IPEndPoint)?.Address.ToString() ?? "unknown";
     }
 
     public int Slot { get; }
 
     /// <summary>IP and port.</summary>
-    public string RemoteAddress { get; }
+    public string RemoteAddress => _transport.RemoteAddress;
 
-    public string RemoteIp { get; }
+    public string RemoteIp => _transport.RemoteIp;
 
     public bool IsOpen => Volatile.Read(ref _closed) == 0;
 
@@ -49,7 +53,7 @@ public sealed class PacketConnection : IDisposable
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                var read = await _socket.ReceiveAsync(buffer, SocketFlags.None, cancellationToken);
+                var read = await _transport.ReceiveAsync(buffer, cancellationToken);
                 if (read == 0)
                 {
                     return;
@@ -66,13 +70,13 @@ public sealed class PacketConnection : IDisposable
         {
             CloseReason = ex.Message;
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or OperationCanceledException)
+        catch (Exception ex) when (ex is SocketException or WebSocketException or ObjectDisposedException or OperationCanceledException)
         {
             // Connection ended or was closed locally. The caller handles cleanup.
         }
     }
 
-    /// <summary>Sends an already framed packet. Returns false (and closes) if the socket fails.</summary>
+    /// <summary>Sends an already framed packet. Returns false (and closes) if the transport fails.</summary>
     public bool Send(byte[] framedPacket)
     {
         if (!IsOpen)
@@ -80,16 +84,13 @@ public sealed class PacketConnection : IDisposable
             return false;
         }
 
-        try
+        if (_transport.Send(framedPacket))
         {
-            _socket.Send(framedPacket);
             return true;
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
-        {
-            Dispose();
-            return false;
-        }
+
+        Dispose();
+        return false;
     }
 
     public bool Send(PacketWriter packet) => Send(FrameDecoder.Frame(packet.WrittenSpan));
@@ -101,14 +102,6 @@ public sealed class PacketConnection : IDisposable
             return;
         }
 
-        try
-        {
-            _socket.Shutdown(SocketShutdown.Both);
-        }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
-        {
-        }
-
-        _socket.Dispose();
+        _transport.Dispose();
     }
 }
