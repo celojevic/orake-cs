@@ -98,14 +98,21 @@ public sealed class WebSocketTransport : IPacketTransport
         }
     }
 
+    /// <summary>
+    /// Sends the close frame and lets the connection end normally. Aborting after a successful close would reset
+    /// the TCP connection, and a reset can discard the close frame before the peer reads it; so abort only when
+    /// closing failed.
+    /// </summary>
     private async Task CloseSocketAsync()
     {
+        var closed = _socket.State is WebSocketState.Closed or WebSocketState.CloseSent;
         try
         {
             if (_socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
                 await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token);
+                closed = true;
             }
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
@@ -113,7 +120,11 @@ public sealed class WebSocketTransport : IPacketTransport
         }
         finally
         {
-            _socket.Abort();
+            if (!closed)
+            {
+                _socket.Abort();
+            }
+
             _socket.Dispose();
         }
     }
