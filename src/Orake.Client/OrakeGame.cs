@@ -30,6 +30,7 @@ public sealed class OrakeGame : Game
     private GameScreen _game = null!;
     private IScreen _screen = null!;
     private double _enteredGameAt = -1;
+    private double _characterScreenAt = -1;
     private double _clock;
 
     public OrakeGame(ClientOptions options)
@@ -118,6 +119,7 @@ public sealed class OrakeGame : Game
         };
         events.CharacterScreen += () =>
         {
+            _characterScreenAt = _clock;
             if (_options.Character is { } slot && _options.Login is not null)
             {
                 _client.Login.SendRequestUseChar(slot);
@@ -133,7 +135,15 @@ public sealed class OrakeGame : Game
         _context.Tick = (long)_clock;
         _client.ProcessIncoming();
         _client.Update();
-        _input.Update(IsActive);
+        if (_options.Hover is { } hover)
+        {
+            var released = Microsoft.Xna.Framework.Input.ButtonState.Released;
+            _input.Update(default, new Microsoft.Xna.Framework.Input.MouseState(hover.X, hover.Y, 0, released, released, released, released, released));
+        }
+        else
+        {
+            _input.Update(IsActive);
+        }
         _messages.Update(_input);
         _screen.Update(gameTime);
 
@@ -178,8 +188,9 @@ public sealed class OrakeGame : Game
             return;
         }
 
-        // With an automatic login the timer starts when the world appears; otherwise from start-up.
-        var startedAt = _options.Login is not null ? _enteredGameAt : 0;
+        // With an automatic login the timer starts when the world appears (or the character screen, without
+        // --character); otherwise from start-up.
+        var startedAt = _options.Login is null ? 0 : _options.Character is null ? _characterScreenAt : _enteredGameAt;
         if (startedAt < 0 || _clock - startedAt < _options.ScreenshotAfter * 1000)
         {
             if (_clock > 60_000)

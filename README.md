@@ -203,7 +203,9 @@ and can be tested anywhere. For testing:
 - `dotnet run --project tools/Orake.DevServer` starts a game server on a temporary sample world and prints its port;
   the account `dev`/`dev` has a character ready.
 - `--login dev --password dev --character 1` logs in and enters the world; `--screenshot out.png --screenshot-after 2`
-  saves the screen and exits; `--open-window inventory,character:2` opens windows on entering.
+  saves the screen and exits (without `--character`, it waits on the character screen instead);
+  `--open-window inventory,character:2` opens windows on entering; `--hover 570,392` keeps the mouse at a window
+  position, to capture tooltips and other hover-only drawing.
 
 The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
 it happens.

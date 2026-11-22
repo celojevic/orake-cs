@@ -46,6 +46,12 @@ public sealed class ClientOptions
     /// </summary>
     public string? OpenWindows { get; set; }
 
+    /// <summary>
+    /// Keep the mouse at this window position instead of the real one (<c>--hover 400,300</c>), so screenshots can
+    /// show hover-only things such as tooltips.
+    /// </summary>
+    public Microsoft.Xna.Framework.Point? Hover { get; set; }
+
     public static ClientOptions Parse(string[] args)
     {
         var options = new ClientOptions();
@@ -65,6 +71,10 @@ public sealed class ClientOptions
                 case "--width": options.Width = int.Parse(Next()); options.SizeGiven = true; break;
                 case "--height": options.Height = int.Parse(Next()); options.SizeGiven = true; break;
                 case "--open-window": options.OpenWindows = Next(); break;
+                case "--hover":
+                    var xy = Next().Split(',');
+                    options.Hover = new Microsoft.Xna.Framework.Point(int.Parse(xy[0]), int.Parse(xy[1]));
+                    break;
                 default: throw new ArgumentException($"Unknown option {args[i]}.");
             }
         }
