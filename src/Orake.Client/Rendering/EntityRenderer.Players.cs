@@ -7,7 +7,7 @@ namespace Orake.Client.Rendering;
 public sealed partial class EntityRenderer
 {
     /// <summary>VB6 <c>PaperdollOrder</c> (set in <c>Main</c>): the order worn items are drawn over the body, 1-based.</summary>
-    private static readonly EquipmentSlot[] PaperdollOrder =
+    internal static readonly EquipmentSlot[] PaperdollOrder =
     [
         default,
         EquipmentSlot.Ring, EquipmentSlot.CostumeRing, EquipmentSlot.Boots, EquipmentSlot.Legs, EquipmentSlot.CostumeLegs,

@@ -125,7 +125,7 @@ public sealed class MenuScreen : IScreen
         {
             for (var slot = 1; slot <= GameConstants.MaxPlayerCharacters; slot++)
             {
-                if (input.MouseIn(SlotBounds(slot)))
+                if (input.MouseIn(SlotHitBounds(slot)))
                 {
                     _context.Client.Login.SelectedCharacter = slot;
                     _deleteArmed = false;
@@ -165,11 +165,9 @@ public sealed class MenuScreen : IScreen
 
         var panel = new Rectangle(Origin.X, Origin.Y, 438, 213);
         r.Fill(panel, Color.Black);
-        if (_panel is Panel.Login or Panel.Register)
-        {
-            _loginTab.Draw(r, _context.Input);
-            _registerTab.Draw(r, _context.Input);
-        }
+        // VB6 Render_Menu drew the Login and Sign Up tabs on every menu panel (the frame image has their plates).
+        _loginTab.Draw(r, _context.Input);
+        _registerTab.Draw(r, _context.Input);
         switch (_panel)
         {
             case Panel.Login:
@@ -215,16 +213,40 @@ public sealed class MenuScreen : IScreen
     private void DrawCharacters()
     {
         var r = _context.Renderer;
+        var state = _context.State;
         var selected = _context.Client.Login.SelectedCharacter;
         for (var slot = 1; slot <= GameConstants.MaxPlayerCharacters; slot++)
         {
-            var bounds = SlotBounds(slot);
-            r.Fill(bounds, slot == selected ? new Color(255, 245, 200) : new Color(200, 185, 155));
-            r.Outline(bounds, new Color(70, 50, 30));
-            var c = _context.State.Characters[slot];
-            if (c.IsUsed)
+            // VB6 DrawCharacters: for each character, its face, then its standing sprite and worn items (from
+            // SMenuWornEquipment) over it; dimmed unless selected. Empty slots stay black.
+            var c = state.Characters[slot];
+            if (!c.IsUsed)
             {
-                DrawSprite(c.Sprite, bounds.Center.X - 16, bounds.Y + 20);
+                continue;
+            }
+
+            Color? tint = slot == selected ? null : new Color(200, 200, 200, 230);
+            var x = FacesArea.X + (120 * (slot - 1));
+            if (r.Textures.Get(TextureSet.Face, c.Sprite) is { } face)
+            {
+                r.RenderTexture(face, x + 4, FacesArea.Y + 4, 0, 0, face.Width, face.Height, face.Width, face.Height, tint);
+            }
+
+            if (r.Textures.Get(TextureSet.Character, c.Sprite) is not { } body)
+            {
+                continue;
+            }
+
+            var w = body.Width / 8;
+            var h = body.Height / 4;
+            r.RenderTexture(body, x + 20, FacesArea.Y, 0, 0, w, h, w, h, tint);
+            foreach (var equipment in Rendering.EntityRenderer.PaperdollOrder.Skip(1))
+            {
+                var paperdoll = state.Items.Item(state.MenuEquipment[slot, (int)equipment])?.Paperdoll ?? 0;
+                if (paperdoll > 0 && r.Textures.Get(TextureSet.Paperdoll, paperdoll) is { } worn)
+                {
+                    r.RenderTexture(worn, x + 20, FacesArea.Y, 0, 0, w, h, w, h, tint);
+                }
             }
         }
 
@@ -443,7 +465,12 @@ public sealed class MenuScreen : IScreen
         _ => [],
     };
 
-    private static Rectangle SlotBounds(int slot) => new(Origin.X + 48 + ((slot - 1) * 115), Origin.Y + 40, 105, 105);
+    /// <summary>VB6 <c>picFaces</c>: where the character faces are drawn (343x103 at 48,40 in the panel).</summary>
+    private static readonly Rectangle FacesArea = new(Origin.X + 48, Origin.Y + 40, 343, 103);
+
+    /// <summary>VB6 <c>IsCharacter</c>: a click picks the slot by thirds of the faces area.</summary>
+    private static Rectangle SlotHitBounds(int slot) =>
+        new(FacesArea.X + (FacesArea.Width * (slot - 1) / 3), FacesArea.Y, FacesArea.Width / 3, FacesArea.Height);
 
     private void Label(string text, int x, int y) => _context.Renderer.RenderText(text, Origin.X + x, Origin.Y + y, VbColors.White);
 
