@@ -37,7 +37,10 @@ public sealed class GameServerOptions
     /// <summary>Who checks passwords: <c>LegacyFiles</c> (password in the account file, as in VB6).</summary>
     public string AuthProvider { get; set; } = "LegacyFiles";
 
-    /// <summary>Clients must report exactly this version (VB6 compared against its own App.Major/Minor/Revision).</summary>
+    /// <summary>
+    /// Clients must report exactly this version (VB6 compared against its own App.Major/Minor/Revision).
+    /// Below 2.1.0 the server leaves out packets that older clients don't know (MenuWornEquipment).
+    /// </summary>
     public string RequiredClientVersion { get; set; } = "2.1.0";
 
     public string GetDataDirectoryPath() => Path.GetFullPath(DataDirectory, AppContext.BaseDirectory);
