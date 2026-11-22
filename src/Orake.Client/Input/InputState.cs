@@ -43,12 +43,16 @@ public sealed class InputState
         _repeatPending.Add(key);
     }
 
-    public void Update(bool windowActive)
+    public void Update(bool windowActive) =>
+        Update(windowActive ? Keyboard.GetState() : default, windowActive ? Microsoft.Xna.Framework.Input.Mouse.GetState() : _mouse);
+
+    /// <summary>Advances a frame with the given device states (the window passes the real ones; tests their own).</summary>
+    public void Update(KeyboardState keys, MouseState mouse)
     {
         _previousKeys = _keys;
         _previousMouse = _mouse;
-        _keys = windowActive ? Keyboard.GetState() : default;
-        _mouse = windowActive ? Microsoft.Xna.Framework.Input.Mouse.GetState() : _previousMouse;
+        _keys = keys;
+        _mouse = mouse;
         Mouse = ToLogical(_mouse.Position);
         ScrollDelta = _mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
         TypedText = _typedPending.ToArray();

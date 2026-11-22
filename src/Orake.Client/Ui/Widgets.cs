@@ -29,9 +29,11 @@ public sealed class TextBox
 
     public void Update(InputState input, double elapsedMs)
     {
-        if (input.LeftClicked && !input.MouseHandled)
+        // Every box looks at every click, so clicking another box (even one updated earlier, which marks the
+        // click handled) takes the focus away from this one. Otherwise two boxes stay focused and both get the typing.
+        if (input.LeftClicked)
         {
-            Focused = input.MouseIn(Bounds);
+            Focused = !input.MouseHandled && input.MouseIn(Bounds);
             if (Focused)
             {
                 input.MouseHandled = true;
