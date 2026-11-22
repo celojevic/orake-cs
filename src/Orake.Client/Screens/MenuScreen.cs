@@ -149,9 +149,16 @@ public sealed class MenuScreen : IScreen
             r.RenderText(r.Fonts.Georgia, "Orake Classic", Origin.X + 140, Origin.Y - 70, VbColors.White);
         }
 
-        // VB6 Render_Menu: the website link and the version.
-        const string site = "https://orakeonline.com/";
-        r.RenderText(site, 10, 25, _context.Input.MouseIn(10, 25, r.TextWidth(site), 14) ? VbColors.Cyan : VbColors.Yellow);
+        // VB6 Render_Menu also drew the website link on a plaque in the frame's top-left corner. The site is gone,
+        // so the link is left out and the plaque painted over: the background, then the frame's top shading and
+        // left edge copied from stretches of the frame next to the plaque.
+        if (r.Textures.HasArt)
+        {
+            r.RenderTexture(TextureSet.Gui, 33, 9, 12, 9, 12, 134, 42, 134, 42);
+            r.RenderTexture(TextureSet.Gui, 31, 9, 12, 150, 12, 134, 6, 134, 6);
+            r.RenderTexture(TextureSet.Gui, 31, 0, 12, 0, 60, 18, 42, 18, 42);
+        }
+
         var v = _context.Client.Login.ClientVersion;
         var version = $"Current Version: {v.Major}.{v.Minor}.{v.Revision}";
         r.RenderText(version, 780 - r.TextWidth(version), 12, VbColors.White);
