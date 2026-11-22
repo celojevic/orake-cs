@@ -1,0 +1,228 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Orake.Client.Audio;
+using Orake.Client.Core;
+using Orake.Client.Graphics;
+using Orake.Client.Input;
+using Orake.Client.Screens;
+using Orake.Client.Ui;
+
+namespace Orake.Client;
+
+/// <summary>
+/// The MonoGame front end for the ported client. Each frame: handle the packets that arrived
+/// (<see cref="GameClient.ProcessIncoming"/>), update input and the current screen, then draw the screen into an
+/// 800x600 (by default) render target that is scaled to the window, like the VB6 client's fixed back buffer.
+/// </summary>
+public sealed class OrakeGame : Game
+{
+    private readonly ClientOptions _options;
+    private readonly GraphicsDeviceManager _graphics;
+    private readonly InputState _input = new();
+    private readonly MessageBox _messages = new();
+    private readonly StreamWriter? _logFile;
+    private GameClient _client = null!;
+    private ClientContext _context = null!;
+    private RenderTarget2D _target = null!;
+    private TextureCatalog _textures = null!;
+    private SoundPlayer _sound = null!;
+    private MenuScreen _menu = null!;
+    private GameScreen _game = null!;
+    private IScreen _screen = null!;
+    private double _enteredGameAt = -1;
+    private double _clock;
+
+    public OrakeGame(ClientOptions options)
+    {
+        _options = options;
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = options.Width,
+            PreferredBackBufferHeight = options.Height,
+            SynchronizeWithVerticalRetrace = true,
+        };
+        IsMouseVisible = false;
+        Window.AllowUserResizing = true;
+        Window.Title = "Orake Classic";
+        try
+        {
+            _logFile = new StreamWriter(Path.Combine(AppContext.BaseDirectory, "client.log"), append: false) { AutoFlush = true };
+        }
+        catch (IOException)
+        {
+            _logFile = null;
+        }
+    }
+
+    /// <summary>Set when the client exits by itself because of a problem (e.g. a scripted login failed).</summary>
+    public string? FailureReason { get; private set; }
+
+    private void Log(string line)
+    {
+        var stamped = $"{DateTime.Now:HH:mm:ss} {line}";
+        Console.WriteLine(stamped);
+        _logFile?.WriteLine(stamped);
+    }
+
+    protected override void LoadContent()
+    {
+        _target = new RenderTarget2D(GraphicsDevice, _options.Width, _options.Height);
+        _textures = new TextureCatalog(GraphicsDevice, _options.DataDirectory, Log);
+        var renderer = new Renderer(GraphicsDevice, _textures, new GameFonts(_textures))
+        {
+            ScreenWidth = _options.Width,
+            ScreenHeight = _options.Height,
+        };
+        _sound = new SoundPlayer(_options.DataDirectory, Log);
+        _client = new GameClient(cache: new FileClientCache(_options.DataDirectory, Log), log: Log);
+        _context = new ClientContext(_options, _client, renderer, _input, _sound) { Log = Log };
+        _context.Camera.Resize(_options.Width, _options.Height);
+        _input.ToLogical = ToLogical;
+        Window.TextInput += (_, e) => _input.OnTextInput(e.Character, e.Key);
+
+        _menu = new MenuScreen(_context, _messages);
+        _game = new GameScreen(_context);
+        _screen = _menu;
+
+        var events = _client.Events;
+        events.Alert += message =>
+        {
+            Log($"Server: {message}");
+            _messages.Show(message);
+            _screen = _menu;
+            if (_options.Screenshot is not null)
+            {
+                FailureReason = message;
+            }
+        };
+        events.EnteredGame += () =>
+        {
+            _screen = _game;
+            _enteredGameAt = _clock;
+            foreach (var name in (_options.OpenWindows ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!_game.Hud.OpenWindowByName(name))
+                {
+                    Log($"--open-window: unknown window '{name}'.");
+                }
+            }
+        };
+        events.Disconnected += () =>
+        {
+            if (_screen == _game)
+            {
+                _messages.Show("You have lost connection to the server!");
+            }
+
+            _screen = _menu;
+        };
+        events.CharacterScreen += () =>
+        {
+            if (_options.Character is { } slot && _options.Login is not null)
+            {
+                _client.Login.SendRequestUseChar(slot);
+            }
+        };
+
+        _menu.AutoLogin();
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        _clock += gameTime.ElapsedGameTime.TotalMilliseconds;
+        _context.Tick = (long)_clock;
+        _client.ProcessIncoming();
+        _client.Update();
+        _input.Update(IsActive);
+        _messages.Update(_input);
+        _screen.Update(gameTime);
+
+        if (_options.Screenshot is not null && FailureReason is not null)
+        {
+            Exit();
+        }
+
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        GraphicsDevice.SetRenderTarget(_target);
+        _screen.Draw(gameTime);
+        if (_screen == _game && _messages.Visible)
+        {
+            _context.Renderer.Begin();
+            _messages.Draw(_context.Renderer);
+            _context.Renderer.End();
+        }
+
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(Color.Black);
+        var batch = _context.Renderer.Batch;
+        batch.Begin(samplerState: SamplerState.PointClamp);
+        batch.Draw(_target, Letterbox(), Color.White);
+        batch.End();
+
+        TakeScreenshotIfDue();
+        base.Draw(gameTime);
+    }
+
+    private void TakeScreenshotIfDue()
+    {
+        if (_options.Screenshot is null)
+        {
+            return;
+        }
+
+        // With an automatic login the timer starts when the world appears; otherwise from start-up.
+        var startedAt = _options.Login is not null ? _enteredGameAt : 0;
+        if (startedAt < 0 || _clock - startedAt < _options.ScreenshotAfter * 1000)
+        {
+            if (_clock > 60_000)
+            {
+                FailureReason = "Timed out waiting to enter the game.";
+                Exit();
+            }
+
+            return;
+        }
+
+        using (var file = File.Create(_options.Screenshot))
+        {
+            _target.SaveAsPng(file, _target.Width, _target.Height);
+        }
+
+        Log($"Saved screenshot to {_options.Screenshot}");
+        Exit();
+    }
+
+    /// <summary>The largest rectangle with the logical aspect ratio that fits the window.</summary>
+    private Rectangle Letterbox()
+    {
+        var bounds = GraphicsDevice.PresentationParameters.Bounds;
+        var scale = Math.Min(bounds.Width / (float)_options.Width, bounds.Height / (float)_options.Height);
+        var width = (int)(_options.Width * scale);
+        var height = (int)(_options.Height * scale);
+        return new Rectangle((bounds.Width - width) / 2, (bounds.Height - height) / 2, width, height);
+    }
+
+    private Point ToLogical(Point window)
+    {
+        var box = Letterbox();
+        if (box.Width == 0 || box.Height == 0)
+        {
+            return window;
+        }
+
+        return new Point((window.X - box.X) * _options.Width / box.Width, (window.Y - box.Y) * _options.Height / box.Height);
+    }
+
+    protected override void UnloadContent()
+    {
+        _client?.Dispose();
+        _sound?.Dispose();
+        _textures?.Dispose();
+        _logFile?.Dispose();
+        base.UnloadContent();
+    }
+}

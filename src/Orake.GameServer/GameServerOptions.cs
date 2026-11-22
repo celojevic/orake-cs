@@ -11,6 +11,12 @@ public sealed class GameServerOptions
     /// <summary>This server's number in the network (VB6 <c>Options.ServerNum</c>).</summary>
     public byte ServerNumber { get; set; } = 1;
 
+    /// <summary>
+    /// The address to listen on: "0.0.0.0" (every network interface, the default, needed for players on other machines)
+    /// or e.g. "127.0.0.1" for this machine only (tests and local development; Windows doesn't ask for a firewall rule).
+    /// </summary>
+    public string ListenAddress { get; set; } = "0.0.0.0";
+
     /// <summary>TCP port game clients connect to (VB6 <c>ServerPort</c>).</summary>
     public int Port { get; set; } = 8090;
 

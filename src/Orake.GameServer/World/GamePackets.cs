@@ -562,19 +562,23 @@ public sealed class GamePackets
         To(session, p);
     }
 
+    /// <summary>
+    /// The clock for one player on login (VB6 <c>SendClientTimeTo</c>). VB6 wrote second before minute here, but the
+    /// client reads hours, minutes, seconds (as <see cref="ClientTimeToAll"/> sends them), so a new player's clock
+    /// started with minutes and seconds swapped; the order is fixed. The deathmatch time is still left out.
+    /// </summary>
     public void ClientTime(ClientSession session)
     {
         var p = Packet(ServerPacket.ClientTime, 8);
         p.WriteByte(_world.Hour);
-        p.WriteByte(_world.Second);
         p.WriteByte(_world.Minute);
+        p.WriteByte(_world.Second);
         p.WriteByte(_world.SecondsPerSecond);
         To(session, p);
     }
 
     /// <summary>
-    /// The clock for everyone (VB6 <c>SendClientTime</c>). Unlike the per-player packet above, VB6 wrote minute before
-    /// second here and added the deathmatch seconds left.
+    /// The clock for everyone (VB6 <c>SendClientTime</c>), with the deathmatch seconds left.
     /// </summary>
     public void ClientTimeToAll(int matchSecondsLeft = 0)
     {

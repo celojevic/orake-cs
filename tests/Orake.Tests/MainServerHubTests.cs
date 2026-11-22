@@ -17,7 +17,7 @@ public sealed class MainServerHubTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var options = new MainServerOptions { Port = 0, MaxGameServers = 2, MaxPlayers = 8 };
+        var options = new MainServerOptions { Port = 0, ListenAddress = "127.0.0.1", MaxGameServers = 2, MaxPlayers = 8 };
         _hub = new MainServerHub(Options.Create(options), _codes, NullLogger<MainServerHub>.Instance);
         await _hub.StartAsync(CancellationToken.None);
         _port = await _hub.ListeningPort.WaitAsync(TimeSpan.FromSeconds(5));

@@ -26,7 +26,7 @@ public sealed class GameServerIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _hub = new MainServerHub(
-            Options.Create(new MainServerOptions { Port = 0, MaxGameServers = 4 }),
+            Options.Create(new MainServerOptions { Port = 0, ListenAddress = "127.0.0.1", MaxGameServers = 4 }),
             new InMemoryRedeemCodeStore(10),
             NullLogger<MainServerHub>.Instance);
         await _hub.StartAsync(CancellationToken.None);
@@ -37,6 +37,7 @@ public sealed class GameServerIntegrationTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GameServer:Port"] = "0",
+            ["GameServer:ListenAddress"] = "127.0.0.1",
             ["GameServer:ServerNumber"] = "1",
             ["GameServer:DataDirectory"] = _dataDirectory,
             ["GameServer:MainServer:Host"] = "127.0.0.1",

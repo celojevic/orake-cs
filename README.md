@@ -9,7 +9,9 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 |---|---|---|
 | Main Server | `src/Orake.MainServer` | Ported |
 | Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
-| Client & DevSuite | – | Later (needs a new renderer, e.g. MonoGame) |
+| Client (networking and game state) | `src/Orake.Client.Core` | Ported (see "Client core") |
+| Client (rendering, input, windows) | `src/Orake.Client` (MonoGame) | Ported, untested with the real art (see "MonoGame client") |
+| DevSuite (editors) | – | Later |
 | Other tools | – | As needed |
 
 ### Game server phases
@@ -64,6 +66,9 @@ src/Orake.Common              shared code
 src/Orake.Storage.LegacyFiles storage backend: the VB6 data folder, byte-compatible
 src/Orake.MainServer          main server
 src/Orake.GameServer          game server
+src/Orake.Client.Core         the game client without a renderer: connection, packet handlers, senders, state
+src/Orake.Client              the game client's MonoGame front end
+tools/Orake.DevServer         a game server with a small sample world and a ready account, for running the client
 tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
 
@@ -84,6 +89,10 @@ be overridden from the command line (`--GameServer:Port=8091`) or with environme
 settings replace the VB6 `network.ini` and the static parts of `options.ini`.
 
 Type `help` in either console for admin commands.
+
+Both servers listen on every network interface by default. Set `ListenAddress` (`GameServer:ListenAddress`,
+`MainServer:ListenAddress`) to `127.0.0.1` to accept connections from this machine only; the tests and the dev server
+do, so Windows doesn't ask for a firewall rule when they run.
 
 The game server is headless; its console replaces the VB6 server form. Players are named by character name or by
 connection slot (`#3`). Commands run on the game loop, so they are safe while players are online.
@@ -112,6 +121,79 @@ connection slot (`#3`). Commands run on the game loop, so they are safe while pl
 | `time`, `cps` | Game Time and CPS labels |
 | `deathmatch [force]` | (new) launch a deathmatch; VB6 had no way to start one |
 | `quit` | close the window (stops at once; players are saved) |
+
+## Client core
+
+`src/Orake.Client.Core` is the VB6 game client without its renderer, input handling or windows: the connection
+(`GameClient`), a handler for every packet the VB6 client handled (all 129 in `modHandleData`), the senders from
+`modClientTCP` and the other modules that built packets, and the state the client kept in globals (`ClientState`).
+It is the base for a new front end (MonoGame or another renderer), and for bots and load tests.
+
+- Packets are queued as they arrive and handled only in `GameClient.ProcessIncoming()`, on the caller's thread, the
+  way VB6 handled socket data on its UI thread. A front end calls it once per frame and then draws from `State`.
+- Everything VB6 did to the UI (message boxes, opening windows, sounds, chat lines) is a C# event, either on
+  `GameClient.Events` (login, map loading) or on the feature that owns it (`client.Chat`, `client.Trade`,
+  `client.Quests`, ...).
+- Features: `Login`, `World` (maps, players, movement), `Chat`, `Social` (friends, blocks, guilds), `Admin`,
+  `Session` (ping, clock, sounds, effects, captcha, news), `Items`, `ShopBank`, `Trade`, `Market`, `Crafting`,
+  `Npcs`, `Combat`, `Spells`, `Pets`, `Resources`, `Animations`, `EventSystem`, `Quests`, `Party`, `Minigames`.
+- `IClientCache` is what VB6 kept on disk: maps (checked by revision), data revisions and, through the optional
+  `IClientContentCache`, the content records. A cache without content support makes the client ask for all content
+  again at login. The default `InMemoryClientCache` keeps everything for the life of the process.
+- The DevSuite's editor packets (item, NPC, map, event editors ...) are not part of the game client and aren't
+  handled yet.
+
+The client's packet layouts were written from the VB6 *client* source, independently of the server port, and the
+`Client*Tests` run it against the real game server, so they also check the server's layouts. That found these
+mismatches:
+
+- ClientTime: the VB6 server wrote hour, second, minute and the VB6 client read hour, minute, second, so a new
+  player's clock had minutes and seconds swapped. The server now writes the order the client reads.
+- Leaving a deathmatch team: the VB6 client sends the team without the game mode. VB6's server read the missing
+  value as 0; the port dropped the packet as truncated, so leaving never worked. The game mode is now optional.
+- FriendsList: the servers send only the friends that are set, while the VB6 client read 50 entries. The client
+  stops at the end of the packet.
+- MarketData: the VB6 client's `MAX_MARKET_DATA` was 7000 and the server's 1000, so the client read past the end
+  of the packet. The client reads 1000.
+- NPC definitions: the VB6 client's `NpcRec` lacked `Animated` and had 18 stat requirements instead of 15 (same total
+  size), so it misread `Stage2Npc2` and the requirements. The client uses the server's layout.
+
+## MonoGame client
+
+`src/Orake.Client` is the playable client: MonoGame (DesktopGL) on top of `Orake.Client.Core`. It reads the VB6 client's
+`Data Files` folder unchanged: the numbered PNGs under `graphics` (including the byte-swapped "encrypted" ones), the
+bitmap fonts in `graphics\fonts`, `sound` and `music`, and it keeps maps, content and data revisions in the same files
+as VB6 (`maps\mapN.map`, `data_revision.ini`, `cache\`). Options (`config.ini`) and key bindings (`keybinds.ini`) are
+read from and written next to the executable.
+
+```
+dotnet run --project src/Orake.Client -- --data "<game folder>\Data Files" --host 127.0.0.1 --port 8090
+```
+
+The drawing code is ported routine for routine from `modDirectDraw7` (`Render_Graphics`, `DrawGUI` and the window
+routines) onto a `SpriteBatch` with the same `RenderTexture`/`RenderText` primitives, into a fixed 800x600 (or the
+resolution chosen in the options) image that is scaled to the window.
+
+| Area | Where |
+|---|---|
+| Textures, fonts, colours, drawing primitives | `Graphics/` |
+| Camera, map layers and autotiles, weather, fog, tint, night, minimap, map sounds | `Rendering/MapRenderer*`, `Autotiles`, `WeatherSystem`, `MapSounds` |
+| Players, NPCs, pets, items, resources, projectiles, animations, names, bars, bubbles, movement | `Rendering/EntityRenderer*`, `EntityRules` |
+| Fades, flashes, thunder, death screen | `Rendering/ScreenEffects` |
+| Login, registration, character screens | `Screens/MenuScreen` |
+| GUI layout and buttons (`InitialiseGUI`), chat and commands, key bindings, movement and attack input | `Ui/GuiLayout`, `Ui/Hud*`, `Ui/Chat*`, `Input/`, `Ui/WorldInput` |
+| Every in-game window and the VB6 forms (admin panel, guild admin, DM, captcha, key bindings, bug report) | `Ui/Windows/` |
+
+Without the game's art (it isn't in this repository) every texture is a generated placeholder grid, so the client runs
+and can be tested anywhere. For testing:
+
+- `dotnet run --project tools/Orake.DevServer` starts a game server on a temporary sample world and prints its port;
+  the account `dev`/`dev` has a character ready.
+- `--login dev --password dev --character 1` logs in and enters the world; `--screenshot out.png --screenshot-after 2`
+  saves the screen and exits; `--open-window inventory,character:2` opens windows on entering.
+
+The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
+it happens.
 
 ## Storage backends
 
@@ -509,6 +591,24 @@ Kept on purpose, because they decide game balance (flag them if they should chan
 - Area debuffs do nothing outside "single" and safe maps (VB6 had no branch for them).
 - Aggressive NPCs attack half as often as their 1-second timer allows (VB6 flips a coin each tick between
   casting a spell and attacking, even for NPCs without spells).
+
+### Client
+
+- Moving: the move packet carries the tile being left, then the player steps (as VB6 did). VB6's "stepped on a warp"
+  check after a move tested for zero offsets right after setting them, so it never fired; it isn't ported, since the
+  server's CheckForMap does the job.
+- InGame reset the logout timer of player 1 (the handler's unused `Index` argument) instead of our own.
+- Bad packets (out-of-range slots and indexes, truncated data) are ignored instead of crashing or applying half.
+- Chat bubbles: ClearChatBubble clears NPC bubbles only (VB6 could clear a player's bubble with the same number).
+  Flash checks player targets against the player limit (VB6 used the map NPC limit). Sounds on map row 0 play.
+- Captcha: a third wrong answer logs out, as running out of time does (VB6 stopped the game loop but kept the socket
+  open).
+- SwitchesAndVariables no longer pops up an empty "Guild Invitation" (a copy-paste leftover). The Threshold value is
+  stored (its assignment was commented out). A QuestMessage without an offer clears the previous offer.
+- CloseTrade clears the offers and their worth. Blood can appear on tile (0,0). Projectiles with an invalid attacker
+  or target are dropped before taking a slot. NpcDead only cancels auto-attack when the target is an NPC.
+- Left to the front end: collision checks before moving, slash commands, attack speed and other render-loop
+  timers, sprite sizes for click targeting, sound file lookup, and how chat and messages are shown.
 
 ## Needs checking with a real client
 
