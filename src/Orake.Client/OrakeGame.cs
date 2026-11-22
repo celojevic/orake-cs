@@ -41,7 +41,7 @@ public sealed class OrakeGame : Game
             PreferredBackBufferHeight = options.Height,
             SynchronizeWithVerticalRetrace = true,
         };
-        IsMouseVisible = false;
+        IsMouseVisible = true; // starts on the menu (see Update)
         Window.AllowUserResizing = true;
         Window.Title = "Orake Classic";
         try
@@ -136,6 +136,10 @@ public sealed class OrakeGame : Game
         _input.Update(IsActive);
         _messages.Update(_input);
         _screen.Update(gameTime);
+
+        // In the world the cursor is drawn by the HUD (VB6 Render_Graphics). The menus were ordinary VB6 forms
+        // with the Windows cursor, and nothing draws one there, so show the system cursor.
+        IsMouseVisible = _screen != _game;
 
         if (_options.Screenshot is not null && FailureReason is not null)
         {
