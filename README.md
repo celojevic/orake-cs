@@ -12,6 +12,7 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | Client (networking and game state) | `src/Orake.Client.Core` | Ported (see "Client core") |
 | Client (rendering, input, windows) | `src/Orake.Client` (KNI) | Ported (see "Game client") |
 | Desktop client | `src/Orake.Client.Desktop` | Ported |
+| Browser client | `src/Orake.Client.Web` | Plays; sound untested (see "Browser client") |
 | DevSuite (editors) | – | Later |
 | Other tools | – | As needed |
 
@@ -71,6 +72,8 @@ src/Orake.GameServer          game server
 src/Orake.Client.Core         the game client without a renderer: connection, packet handlers, senders, state
 src/Orake.Client              the game client's front end (KNI, an XNA implementation): screens, drawing, windows
 src/Orake.Client.Desktop      the desktop client (Windows, Linux, macOS through SDL2)
+src/Orake.Client.Web          the browser client (Blazor WebAssembly, WebGL)
+src/Orake.Client.WebHost      serves the browser client and a local Data Files folder
 tools/Orake.DevServer         a game server with a small sample world and a ready account, for running the client
 tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
@@ -211,6 +214,28 @@ and can be tested anywhere. For testing:
   `--open-window inventory,character:2` opens windows on entering; `--hover 570,392` keeps the mouse at a window
   position, to capture tooltips and other hover-only drawing; `--ws ws://127.0.0.1:8467/game` connects to the game
   server's WebSocket endpoint instead of TCP, as the browser does.
+
+### Browser client
+
+`src/Orake.Client.Web` runs the same client in the browser (KNI's Blazor WebAssembly platform, drawing with WebGL).
+Browsers can't open TCP sockets, so it connects to the game server's WebSocket endpoint (`WebSocket:Enabled` in the
+game server's settings, port 8467 by default). The art isn't part of the app: `src/Orake.Client.WebHost` serves the
+app together with a local `Data Files` folder.
+
+```
+dotnet run --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
+```
+
+Then open `http://localhost:5747/`. Query string options match the desktop command line without the dashes, e.g.
+`?login=dev&password=dev&character=1`; `ws=ws://host:8467/game` picks the server (by default port 8467 on the host
+that served the page).
+
+- Game files are fetched when first used, one synchronous request each (the game reads them in the middle of a
+  frame), so a new area can stutter briefly the first time. `data/files.txt` lists what exists, so checking for a
+  file costs nothing.
+- Downloaded maps and content are kept in memory for the session; options and key bindings are kept in the
+  browser's local storage.
+- Textures taller than 4096 pixels (some tilesets) are cut into pages, since WebGL on many devices allows no more.
 
 The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
 it happens.
