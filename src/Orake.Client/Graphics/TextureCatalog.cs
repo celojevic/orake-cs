@@ -76,9 +76,15 @@ public sealed class TextureCatalog : IDisposable
     private readonly GraphicsDevice _device;
     private readonly string _graphicsDirectory;
     private readonly Dictionary<TextureSet, int> _counts = new();
-    private readonly Dictionary<string, Texture2D> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Texture2D[]> _loaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(int Width, int Height, int Seed), Texture2D> _placeholders = new();
     private readonly Action<string> _log;
+
+    /// <summary>
+    /// Images taller than this are cut into pages of this height. Some tilesets are 448 x 14400, past what the HiDef
+    /// profile and many browsers' WebGL allow (4096). A multiple of 32, so no tile straddles two pages.
+    /// </summary>
+    public const int PageHeight = 4096;
 
     public TextureCatalog(GraphicsDevice device, string dataDirectory, Action<string> log)
     {
@@ -131,20 +137,42 @@ public sealed class TextureCatalog : IDisposable
             return HasArt ? null : Placeholder(set);
         }
 
-        return Load(FilePath(info, number), info.Encrypted);
+        return Load(FilePath(info, number), info.Encrypted)[0];
+    }
+
+    /// <summary>
+    /// Like <see cref="Get(TextureSet, int)"/>, but for a texture cut into pages (see <see cref="PageHeight"/>) returns the
+    /// page holding source row <paramref name="sourceY"/> and makes <paramref name="sourceY"/> relative to that page.
+    /// </summary>
+    public Texture2D? Get(TextureSet set, int number, ref float sourceY)
+    {
+        if (number < 1 || number > _counts[set])
+        {
+            return Get(set, number);
+        }
+
+        var pages = Load(FilePath(Sets[set], number), Sets[set].Encrypted);
+        if (pages.Length == 1)
+        {
+            return pages[0];
+        }
+
+        var page = Math.Clamp((int)(sourceY / PageHeight), 0, pages.Length - 1);
+        sourceY -= page * PageHeight;
+        return pages[page];
     }
 
     public Texture2D Get(MiscTexture texture)
     {
         var path = Path.Combine(_graphicsDirectory, "misc", MiscFileName(texture));
-        return File.Exists(path) ? Load(path, encrypted: true) : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
+        return File.Exists(path) ? Load(path, encrypted: true)[0] : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
     }
 
     /// <summary>A texture outside the numbered sets (fonts and such), by path relative to the graphics folder.</summary>
     public Texture2D? GetFile(string relativePath, bool encrypted)
     {
         var path = Path.Combine(_graphicsDirectory, relativePath);
-        return File.Exists(path) ? Load(path, encrypted) : null;
+        return File.Exists(path) ? Load(path, encrypted)[0] : null;
     }
 
     public string GraphicsDirectory => _graphicsDirectory;
@@ -169,11 +197,11 @@ public sealed class TextureCatalog : IDisposable
         _ => "select.png",
     };
 
-    private Texture2D Load(string path, bool encrypted)
+    private Texture2D[] Load(string path, bool encrypted)
     {
-        if (_loaded.TryGetValue(path, out var texture))
+        if (_loaded.TryGetValue(path, out var pages))
         {
-            return texture;
+            return pages;
         }
 
         try
@@ -184,17 +212,49 @@ public sealed class TextureCatalog : IDisposable
                 Decrypt(bytes);
             }
 
-            using var stream = new MemoryStream(bytes);
-            texture = Texture2D.FromStream(_device, stream, DefaultColorProcessors.PremultiplyAlpha);
+            pages = Decode(_device, bytes);
         }
         catch (Exception ex)
         {
             _log($"Could not load '{path}': {ex.Message}");
-            texture = PlaceholderOfSize(32, 32);
+            pages = [PlaceholderOfSize(32, 32)];
         }
 
-        _loaded[path] = texture;
-        return texture;
+        _loaded[path] = pages;
+        return pages;
+    }
+
+    /// <summary>
+    /// Decodes an image file into a texture with premultiplied alpha (what <see cref="BlendState.AlphaBlend"/> expects).
+    /// Decoding here rather than with <c>Texture2D.FromStream</c> gives the same pixels on every platform, the browser included.
+    /// Images taller than <see cref="PageHeight"/> come back as several pages, top to bottom.
+    /// </summary>
+    public static Texture2D[] Decode(GraphicsDevice device, byte[] bytes)
+    {
+        var image = StbImageSharp.ImageResult.FromMemory(bytes, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        var pixels = image.Data;
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var alpha = pixels[i + 3];
+            if (alpha != 255)
+            {
+                pixels[i] = (byte)((pixels[i] * alpha + 127) / 255);
+                pixels[i + 1] = (byte)((pixels[i + 1] * alpha + 127) / 255);
+                pixels[i + 2] = (byte)((pixels[i + 2] * alpha + 127) / 255);
+            }
+        }
+
+        var rowBytes = image.Width * 4;
+        var pages = new Texture2D[(image.Height + PageHeight - 1) / PageHeight];
+        for (var i = 0; i < pages.Length; i++)
+        {
+            var top = i * PageHeight;
+            var height = Math.Min(PageHeight, image.Height - top);
+            pages[i] = new Texture2D(device, image.Width, height);
+            pages[i].SetData(pixels, top * rowBytes, height * rowBytes);
+        }
+
+        return pages;
     }
 
     /// <summary>VB6 <c>DecryptByte</c>: swaps bytes 0/1, 2/3 and 4/5 (its own inverse).</summary>
@@ -266,7 +326,7 @@ public sealed class TextureCatalog : IDisposable
 
     public void Dispose()
     {
-        foreach (var texture in _loaded.Values.Concat(_placeholders.Values).Append(White))
+        foreach (var texture in _loaded.Values.SelectMany(pages => pages).Concat(_placeholders.Values).Append(White))
         {
             texture.Dispose();
         }

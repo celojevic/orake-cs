@@ -10,7 +10,7 @@ using Orake.Client.Ui;
 namespace Orake.Client;
 
 /// <summary>
-/// The MonoGame front end for the ported client. Each frame: handle the packets that arrived
+/// The KNI (XNA) front end for the ported client. Each frame: handle the packets that arrived
 /// (<see cref="GameClient.ProcessIncoming"/>), update input and the current screen, then draw the screen into an
 /// 800x600 (by default) render target that is scaled to the window, like the VB6 client's fixed back buffer.
 /// </summary>
@@ -41,6 +41,7 @@ public sealed class OrakeGame : Game
             PreferredBackBufferWidth = options.Width,
             PreferredBackBufferHeight = options.Height,
             SynchronizeWithVerticalRetrace = true,
+            GraphicsProfile = GraphicsProfile.HiDef, // some tilesets are wider than Reach's 2048 pixels
         };
         IsMouseVisible = true; // starts on the menu (see Update)
         Window.AllowUserResizing = true;

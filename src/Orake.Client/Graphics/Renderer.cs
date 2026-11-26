@@ -89,7 +89,7 @@ public sealed class Renderer
 
     public void RenderTexture(TextureSet set, int number, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
         float sWidth, float sHeight, Color? color = null, float degrees = 0) =>
-        RenderTexture(Textures.Get(set, number), dx, dy, sx, sy, dWidth, dHeight, sWidth, sHeight, color, degrees);
+        RenderTexture(Textures.Get(set, number, ref sy), dx, dy, sx, sy, dWidth, dHeight, sWidth, sHeight, color, degrees);
 
     public void RenderTexture(MiscTexture texture, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
         float sWidth, float sHeight, Color? color = null, float degrees = 0) =>
