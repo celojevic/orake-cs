@@ -2,7 +2,7 @@ namespace Orake.Client;
 
 /// <summary>
 /// Start-up settings, from the command line:
-/// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 --login name --password pass --character 1
+/// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 [--ws ws://127.0.0.1:8467/game] --login name --password pass --character 1
 /// --screenshot out.png --screenshot-after 3 --width 800 --height 600 --open-window inventory,character:2</c>.
 /// </summary>
 public sealed class ClientOptions
@@ -14,6 +14,9 @@ public sealed class ClientOptions
     public string Host { get; set; } = "localhost";
 
     public int Port { get; set; } = 8090;
+
+    /// <summary>Connect to the game server's WebSocket endpoint at this URL instead of <see cref="Host"/>:<see cref="Port"/> (always set in the browser).</summary>
+    public Uri? WebSocketUrl { get; set; }
 
     /// <summary>Log in with these right away (for testing).</summary>
     public string? Login { get; set; }
@@ -63,6 +66,7 @@ public sealed class ClientOptions
                 case "--data": options.DataDirectory = Next(); break;
                 case "--host": options.Host = Next(); break;
                 case "--port": options.Port = int.Parse(Next()); break;
+                case "--ws": options.WebSocketUrl = new Uri(Next()); break;
                 case "--login": options.Login = Next(); break;
                 case "--password": options.Password = Next(); break;
                 case "--character": options.Character = int.Parse(Next()); break;

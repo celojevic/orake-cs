@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using Orake.Client.Core.Features;
 using Orake.Client.Core.State;
 using Orake.Common.Networking;
@@ -132,7 +133,33 @@ public sealed class GameClient : IDisposable
             throw;
         }
 
-        var connection = new PacketConnection(0, socket);
+        Start(new PacketConnection(0, socket));
+    }
+
+    /// <summary>
+    /// Connects to a game server's WebSocket endpoint (<c>ws://host:port/game</c>), which carries the same packets as
+    /// TCP. Browsers can't open TCP sockets, so the browser client uses this.
+    /// </summary>
+    public async Task ConnectWebSocketAsync(Uri uri, CancellationToken cancellationToken = default)
+    {
+        Disconnect();
+        var socket = new ClientWebSocket();
+        try
+        {
+            await socket.ConnectAsync(uri, cancellationToken);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+
+        var transport = new WebSocketTransport(socket, uri.Authority, uri.Host);
+        Start(new PacketConnection(0, transport, () => FrameDecoder.DefaultMaxFrameLength));
+    }
+
+    private void Start(PacketConnection connection)
+    {
         var cancellation = new CancellationTokenSource();
         _connection = connection;
         _receiveCancellation = cancellation;

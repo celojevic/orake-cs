@@ -341,14 +341,23 @@ public sealed class MenuScreen : IScreen
         _status = "Connecting...";
         try
         {
-            await _context.Client.ConnectAsync(_context.Options.Host, _context.Options.Port);
+            if (_context.Options.WebSocketUrl is { } url)
+            {
+                await _context.Client.ConnectWebSocketAsync(url);
+            }
+            else
+            {
+                await _context.Client.ConnectAsync(_context.Options.Host, _context.Options.Port);
+            }
+
             _status = string.Empty;
             return true;
         }
         catch (Exception ex)
         {
             _status = string.Empty;
-            _context.Log($"Could not connect to {_context.Options.Host}:{_context.Options.Port}: {ex.Message}");
+            var server = _context.Options.WebSocketUrl?.ToString() ?? $"{_context.Options.Host}:{_context.Options.Port}";
+            _context.Log($"Could not connect to {server}: {ex.Message}");
             _messages.Show("Sorry, the server seems to be down. Please try to reconnect in a few minutes or visit the website.");
             return false;
         }
