@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using Orake.Client.Platform;
+using Orake.Client.Ui;
+
+namespace Orake.Client.Web.Pages;
+
+/// <summary>
+/// Runs the game in the page's canvas. The page loads the list of game files first, then the browser's animation
+/// frames drive the game loop (<see cref="TickDotNet"/>, KNI's Blazor pattern).
+/// <para>
+/// Options come from the query string, named like the desktop command line without the dashes:
+/// <c>?login=name&amp;password=pass&amp;character=1&amp;ws=ws://host:8467/game</c>. Without <c>ws</c>, the client
+/// connects to port 8467 on the host that served the page.
+/// </para>
+/// </summary>
+public partial class Index
+{
+    /// <summary>Where the game files appear in the client's paths; the host serves them under <c>data/</c>.</summary>
+    private const string DataDirectory = "/data";
+
+    private ClientOptions? _options;
+    private OrakeGame? _game;
+    private string? _error;
+
+    [Inject]
+    private IJSRuntime Js { get; set; } = null!;
+
+    [Inject]
+    private HttpClient Http { get; set; } = null!;
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var manifest = await Http.GetStringAsync("data/files.txt");
+            var js = (IJSInProcessRuntime)Js;
+            ClientPlatform.Files = new WebFiles(js, new Uri(Navigation.BaseUri), DataDirectory, manifest);
+            ClientPlatform.OpenUrl = url => js.InvokeVoid("open", url, "_blank");
+
+            var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
+            options.DataDirectory = DataDirectory;
+            options.WebSocketUrl ??= DefaultWebSocketUrl(new Uri(Navigation.BaseUri));
+            if (!options.SizeGiven)
+            {
+                (options.Width, options.Height) = GameOptions.ResolutionSize(GameOptions.LoadOrCreate(GameOptions.DefaultPath).Resolution);
+            }
+
+            _options = options;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or ArgumentException or FormatException)
+        {
+            _error = $"Could not start the game: {ex.Message}";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Js.InvokeVoidAsync("initRenderJS", DotNetObjectReference.Create(this));
+        }
+    }
+
+    [JSInvokable]
+    public void TickDotNet()
+    {
+        if (_options is null)
+        {
+            return;
+        }
+
+        if (_game is null)
+        {
+            _game = new OrakeGame(_options);
+            _game.Run();
+            StateHasChanged(); // hides "Loading..."
+        }
+
+        _game.Tick();
+    }
+
+    /// <summary><c>?login=a&amp;character=1</c> as <c>--login a --character 1</c>.</summary>
+    private static string[] QueryArguments(Uri uri)
+    {
+        var args = new List<string>();
+        foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var equals = pair.IndexOf('=');
+            var key = Uri.UnescapeDataString(equals < 0 ? pair : pair[..equals]);
+            args.Add("--" + key);
+            if (equals >= 0)
+            {
+                args.Add(Uri.UnescapeDataString(pair[(equals + 1)..].Replace('+', ' ')));
+            }
+        }
+
+        return [.. args];
+    }
+
+    private static Uri DefaultWebSocketUrl(Uri page) =>
+        new($"{(page.Scheme == "https" ? "wss" : "ws")}://{page.Host}:8467/game");
+}

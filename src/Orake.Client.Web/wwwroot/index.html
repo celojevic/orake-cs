@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Orake Classic</title>
+    <link rel="icon" href="data:," />
+    <base href="/" />
+    <style>
+        html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+        #canvasHolder { position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000; }
+        #theCanvas { display: block; }
+        .status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                  color: #ccc; font: 16px Georgia, serif; pointer-events: none; }
+        #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 8px;
+                           background: #600; color: #fff; font: 14px sans-serif; }
+        #blazor-error-ui .reload { color: #fff; }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div class="status">Loading...</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Something went wrong; see the browser console.
+        <a href="" class="reload">Reload</a>
+    </div>
+
+    <script src="_framework/blazor.webassembly.js"></script>
+
+    <script src="_content/nkast.Wasm.JSInterop/js/JSObject.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Window.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Document.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Navigator.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Gamepad.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Dom/js/Media.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XHR/js/XHR.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/Canvas.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Canvas/js/CanvasGLContext.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.Audio/js/Audio.10.0.3.js"></script>
+    <script src="_content/nkast.Wasm.XR/js/XR.10.0.3.js"></script>
+    <script src="js/orake.js"></script>
+</body>
+
+</html>

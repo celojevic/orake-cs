@@ -1,0 +1,14 @@
+@page "/"
+@page "/index.html"
+
+<div id="canvasHolder">
+    <canvas id="theCanvas" style="touch-action:none;"></canvas>
+    @if (_error is not null)
+    {
+        <div class="status">@_error</div>
+    }
+    else if (_options is null)
+    {
+        <div class="status">Loading...</div>
+    }
+</div>
