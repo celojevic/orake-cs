@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Media;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Audio;
 
@@ -65,11 +66,11 @@ public sealed class SoundPlayer : IDisposable
         {
             var path = Path.Combine(_soundDirectory, file);
             effect = null;
-            if (File.Exists(path))
+            if (ClientPlatform.Files.Exists(path))
             {
                 try
                 {
-                    using var stream = File.OpenRead(path);
+                    using var stream = new MemoryStream(ClientPlatform.Files.ReadAllBytes(path));
                     effect = SoundEffect.FromStream(stream);
                 }
                 catch (Exception ex)
@@ -109,9 +110,9 @@ public sealed class SoundPlayer : IDisposable
         StopMusic();
         var path = Path.Combine(_musicDirectory, file);
         var extension = Path.GetExtension(file).ToLowerInvariant();
-        if (!File.Exists(path) || extension is not (".ogg" or ".mp3"))
+        if (!ClientPlatform.Files.Exists(path) || extension is not (".ogg" or ".mp3"))
         {
-            if (File.Exists(path))
+            if (ClientPlatform.Files.Exists(path))
             {
                 _log($"Music '{file}' is in a format this client can't play ({extension}).");
             }
@@ -121,7 +122,7 @@ public sealed class SoundPlayer : IDisposable
 
         try
         {
-            _song = Song.FromUri(file, new Uri(Path.GetFullPath(path)));
+            _song = Song.FromUri(file, ClientPlatform.Files.MediaUri(path));
             MediaPlayer.IsRepeating = true;
             MediaPlayer.Play(_song);
             _songName = file;

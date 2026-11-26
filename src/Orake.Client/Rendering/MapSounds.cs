@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework.Audio;
 using Orake.Common.Game;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Rendering;
 
@@ -115,11 +116,11 @@ public sealed class MapSounds(ClientContext context) : IDisposable
         {
             effect = null;
             var path = Path.Combine(context.Options.DataDirectory, "sound", file);
-            if (File.Exists(path))
+            if (ClientPlatform.Files.Exists(path))
             {
                 try
                 {
-                    using var stream = File.OpenRead(path);
+                    using var stream = new MemoryStream(ClientPlatform.Files.ReadAllBytes(path));
                     effect = SoundEffect.FromStream(stream);
                 }
                 catch (Exception ex)

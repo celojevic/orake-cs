@@ -3,6 +3,7 @@ using System.Text;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Graphics;
 
@@ -86,12 +87,12 @@ public sealed class BitmapFont : IGameFont
     {
         var header = Path.Combine(textures.GraphicsDirectory, "fonts", name + ".dat");
         var texture = textures.GetFile(Path.Combine("fonts", name + ".png"), encrypted: false);
-        if (texture is null || !File.Exists(header))
+        if (texture is null || !ClientPlatform.Files.Exists(header))
         {
             return null;
         }
 
-        var data = File.ReadAllBytes(header);
+        var data = ClientPlatform.Files.ReadAllBytes(header);
         if (data.Length < 17 + 256)
         {
             return null;
@@ -162,14 +163,14 @@ public sealed class FallbackFont(SpriteFontBase font) : IGameFont
             "/System/Library/Fonts/Supplemental/Georgia.ttf",
         ];
 
-        var file = candidates.FirstOrDefault(File.Exists);
+        var file = candidates.FirstOrDefault(ClientPlatform.Files.Exists);
         if (file is null)
         {
             return null;
         }
 
         var system = new FontSystem();
-        system.AddFont(File.ReadAllBytes(file));
+        system.AddFont(ClientPlatform.Files.ReadAllBytes(file));
         return new FallbackFont(system.GetFont(size));
     }
 }

@@ -4,6 +4,7 @@ using Orake.Client.Graphics;
 using Orake.Client.Input;
 using Orake.Client.Ui.Windows;
 using Orake.Common.Game;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Ui;
 
@@ -356,7 +357,7 @@ public sealed partial class Hud
 
         try
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            ClientPlatform.OpenUrl(url);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

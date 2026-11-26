@@ -2,6 +2,8 @@ using System.Globalization;
 using Orake.Client.Core.State;
 using Orake.Common.Game;
 using Orake.Common.Persistence;
+using Orake.Common.Text;
+using Orake.Client.Platform;
 
 namespace Orake.Client;
 
@@ -73,14 +75,14 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
     {
         map = null!;
         var path = MapPath(mapNumber);
-        if (!File.Exists(path))
+        if (!ClientPlatform.Files.Exists(path))
         {
             return false;
         }
 
         try
         {
-            map = Vb6Binary.Read<MapDefinition>(File.ReadAllBytes(path));
+            map = Vb6Binary.Read<MapDefinition>(ClientPlatform.Files.ReadAllBytes(path));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or IndexOutOfRangeException or EndOfStreamException)
@@ -97,14 +99,14 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
     public short[] LoadDataRevisions()
     {
         var revisions = ClientState.NewDataRevisions();
-        if (!File.Exists(RevisionPath))
+        if (!ClientPlatform.Files.Exists(RevisionPath))
         {
             return revisions;
         }
 
         try
         {
-            var ini = IniFile.Load(RevisionPath);
+            var ini = IniFile.Parse(VbString.Ansi.GetString(ClientPlatform.Files.ReadAllBytes(RevisionPath)));
             foreach (var (kind, key) in RevisionKeys)
             {
                 revisions[(int)kind] = (short)Math.Clamp(VbConvert.ValInt(ini.Get("Revision", key)), short.MinValue, short.MaxValue);
@@ -123,14 +125,14 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
     {
         try
         {
-            var ini = IniFile.Load(RevisionPath);
+            var ini = ClientPlatform.Files.Exists(RevisionPath) ? IniFile.Parse(VbString.Ansi.GetString(ClientPlatform.Files.ReadAllBytes(RevisionPath))) : new IniFile();
             foreach (var (kind, key) in RevisionKeys)
             {
                 var value = (int)kind < revisions.Length ? revisions[(int)kind] : (short)-1;
                 ini.Set("Revision", key, value.ToString(CultureInfo.InvariantCulture));
             }
 
-            ini.Save(RevisionPath);
+            ClientPlatform.Files.WriteAllBytes(RevisionPath, VbString.Ansi.GetBytes(ini.ToText()));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -148,14 +150,14 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
         }
 
         var path = ContentPath(kind, index);
-        if (!File.Exists(path))
+        if (!ClientPlatform.Files.Exists(path))
         {
             return false;
         }
 
         try
         {
-            data = info.FileToMemory(File.ReadAllBytes(path));
+            data = info.FileToMemory(ClientPlatform.Files.ReadAllBytes(path));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or IndexOutOfRangeException or EndOfStreamException)
@@ -191,8 +193,7 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, bytes);
+            ClientPlatform.Files.WriteAllBytes(path, bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

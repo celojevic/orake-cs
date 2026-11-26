@@ -1,4 +1,5 @@
 using Orake.Client.Graphics;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Ui.Windows;
 
@@ -35,7 +36,7 @@ public sealed class VideoWindow : FormWindow
     public void Play(string fileName, bool evenIfMissing)
     {
         var path = Path.Combine(Context.Options.DataDirectory, "videos", fileName.Trim());
-        if (!evenIfMissing && (fileName.Trim().Length == 0 || !File.Exists(path)))
+        if (!evenIfMissing && (fileName.Trim().Length == 0 || !ClientPlatform.Files.Exists(path)))
         {
             Context.Log($"PlayVideo: {path} not found; skipped.");
             return;

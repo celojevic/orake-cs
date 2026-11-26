@@ -1,4 +1,5 @@
 using System.Globalization;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Ui;
 
@@ -59,7 +60,7 @@ public sealed class GameOptions
     public static GameOptions LoadOrCreate(string path)
     {
         var options = new GameOptions();
-        if (!File.Exists(path))
+        if (!ClientPlatform.Files.Exists(path))
         {
             options.TrySave(path);
             return options;
@@ -68,7 +69,7 @@ public sealed class GameOptions
         Dictionary<string, string> values;
         try
         {
-            values = ReadSection(File.ReadAllLines(path), "Options");
+            values = ReadSection(ClientPlatform.ReadAllLines(path), "Options");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -103,19 +104,13 @@ public sealed class GameOptions
     /// <summary>VB6 <c>SaveOptions</c>: updates this record's keys in the <c>[Options]</c> section, keeping every other line.</summary>
     public void Save(string path)
     {
-        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : [];
+        var lines = ClientPlatform.Files.Exists(path) ? ClientPlatform.ReadAllLines(path).ToList() : [];
         foreach (var (key, value) in Values())
         {
             SetValue(lines, "Options", key, value);
         }
 
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        File.WriteAllLines(path, lines);
+        ClientPlatform.WriteAllLines(path, lines);
     }
 
     /// <summary>The keys and values VB6 <c>SaveOptions</c> wrote (it wrote numbers with <c>Str$</c>; plain numbers here).</summary>

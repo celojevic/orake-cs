@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Xna.Framework.Input;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Input;
 
@@ -154,7 +155,7 @@ public sealed class KeyBindings
     public static KeyBindings LoadOrCreate(string path)
     {
         var bindings = new KeyBindings();
-        if (File.Exists(path))
+        if (ClientPlatform.Files.Exists(path))
         {
             bindings.Load(path);
         }
@@ -215,13 +216,7 @@ public sealed class KeyBindings
             lines.Add($"Hotbar Key {i}={HotbarKey[i].ToString(CultureInfo.InvariantCulture)}");
         }
 
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        File.WriteAllLines(path, lines);
+        ClientPlatform.WriteAllLines(path, lines);
     }
 
     /// <summary>Either binding of an action is held down (VB6 <c>GetKeyState(Controls.X(1)) &lt; 0 Or GetKeyState(Controls.X(2)) &lt; 0</c>).</summary>
@@ -337,7 +332,7 @@ public sealed class KeyBindings
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var inSection = false;
-        foreach (var raw in File.ReadAllLines(path))
+        foreach (var raw in ClientPlatform.ReadAllLines(path))
         {
             var line = raw.Trim();
             if (line.StartsWith('[') && line.EndsWith(']'))

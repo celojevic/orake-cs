@@ -65,15 +65,23 @@ public sealed class IniFile
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        using var writer = new StreamWriter(path, append: false, VbString.Ansi);
+        File.WriteAllText(path, ToText(), VbString.Ansi);
+    }
+
+    /// <summary>The file's text, as <see cref="Save"/> writes it (CRLF line ends).</summary>
+    public string ToText()
+    {
+        var text = new System.Text.StringBuilder();
         foreach (var section in _sections)
         {
-            writer.Write($"[{section.Name}]\r\n");
+            text.Append('[').Append(section.Name).Append("]\r\n");
             foreach (var (key, value) in section.Entries)
             {
-                writer.Write($"{key}={value}\r\n");
+                text.Append(key).Append('=').Append(value).Append("\r\n");
             }
         }
+
+        return text.ToString();
     }
 
     /// <summary>Updates a single key in a file on disk, keeping everything else (like <c>PutVar</c>).</summary>

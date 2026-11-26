@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Orake.Client.Platform;
 
 namespace Orake.Client.Graphics;
 
@@ -95,7 +96,7 @@ public sealed class TextureCatalog : IDisposable
         {
             // VB6 counted 1.png, 2.png, ... until the first gap.
             var count = 0;
-            while (File.Exists(FilePath(info, count + 1)))
+            while (ClientPlatform.Files.Exists(FilePath(info, count + 1)))
             {
                 count++;
             }
@@ -165,14 +166,14 @@ public sealed class TextureCatalog : IDisposable
     public Texture2D Get(MiscTexture texture)
     {
         var path = Path.Combine(_graphicsDirectory, "misc", MiscFileName(texture));
-        return File.Exists(path) ? Load(path, encrypted: true)[0] : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
+        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted: true)[0] : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
     }
 
     /// <summary>A texture outside the numbered sets (fonts and such), by path relative to the graphics folder.</summary>
     public Texture2D? GetFile(string relativePath, bool encrypted)
     {
         var path = Path.Combine(_graphicsDirectory, relativePath);
-        return File.Exists(path) ? Load(path, encrypted)[0] : null;
+        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted)[0] : null;
     }
 
     public string GraphicsDirectory => _graphicsDirectory;
@@ -206,7 +207,7 @@ public sealed class TextureCatalog : IDisposable
 
         try
         {
-            var bytes = File.ReadAllBytes(path);
+            var bytes = ClientPlatform.Files.ReadAllBytes(path);
             if (encrypted)
             {
                 Decrypt(bytes);
