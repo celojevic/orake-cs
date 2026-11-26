@@ -235,7 +235,7 @@ public sealed class KeyBindings
     public static bool WasPressed(InputState input, int vk) => vk != 0 && ToKeys(vk).Any(input.Pressed);
 
     /// <summary>
-    /// The MonoGame keys for a virtual-key code. MonoGame's <see cref="Keys"/> values are the Windows virtual-key codes,
+    /// The XNA keys for a virtual-key code. XNA's <see cref="Keys"/> values are the Windows virtual-key codes,
     /// except that Shift, Ctrl and Alt only exist as left/right keys.
     /// </summary>
     public static Keys[] ToKeys(int vk) => vk switch

@@ -45,7 +45,7 @@ public sealed class ChatCommands(GameClient client)
     /// <summary>/fps: show FPS and ping (VB6 <c>BINFO</c>).</summary>
     public bool ShowFps { get; set; }
 
-    /// <summary>/fpslock (VB6 <c>FPS_LOCK</c>); MonoGame runs at a fixed rate, so this is only remembered.</summary>
+    /// <summary>/fpslock (VB6 <c>FPS_LOCK</c>); the game runs at a fixed rate, so this is only remembered.</summary>
     public bool FpsLock { get; set; }
 
     /// <summary>/loc: show cursor and player tile (VB6 <c>BLoc</c>).</summary>

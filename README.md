@@ -10,7 +10,8 @@ C# / .NET 8 port of the VB6 engine in `orake-classic`. The port goes one program
 | Main Server | `src/Orake.MainServer` | Ported |
 | Server 1 PVE (game server) | `src/Orake.GameServer` | Ported (all 4 phases) |
 | Client (networking and game state) | `src/Orake.Client.Core` | Ported (see "Client core") |
-| Client (rendering, input, windows) | `src/Orake.Client` (MonoGame) | Ported, untested with the real art (see "MonoGame client") |
+| Client (rendering, input, windows) | `src/Orake.Client` (KNI) | Ported (see "Game client") |
+| Desktop client | `src/Orake.Client.Desktop` | Ported |
 | DevSuite (editors) | – | Later |
 | Other tools | – | As needed |
 
@@ -68,7 +69,8 @@ src/Orake.Storage.LegacyFiles storage backend: the VB6 data folder, byte-compati
 src/Orake.MainServer          main server
 src/Orake.GameServer          game server
 src/Orake.Client.Core         the game client without a renderer: connection, packet handlers, senders, state
-src/Orake.Client              the game client's MonoGame front end
+src/Orake.Client              the game client's front end (KNI, an XNA implementation): screens, drawing, windows
+src/Orake.Client.Desktop      the desktop client (Windows, Linux, macOS through SDL2)
 tools/Orake.DevServer         a game server with a small sample world and a ready account, for running the client
 tests/Orake.Tests             unit tests and end-to-end tests over real sockets
 ```
@@ -140,7 +142,7 @@ connection slot (`#3`). Commands run on the game loop, so they are safe while pl
 `src/Orake.Client.Core` is the VB6 game client without its renderer, input handling or windows: the connection
 (`GameClient`), a handler for every packet the VB6 client handled (all 129 in `modHandleData`), the senders from
 `modClientTCP` and the other modules that built packets, and the state the client kept in globals (`ClientState`).
-It is the base for a new front end (MonoGame or another renderer), and for bots and load tests.
+It is the base for a new front end (KNI or another renderer), and for bots and load tests.
 
 - Packets are queued as they arrive and handled only in `GameClient.ProcessIncoming()`, on the caller's thread, the
   way VB6 handled socket data on its UI thread. A front end calls it once per frame and then draws from `State`.
@@ -171,16 +173,18 @@ mismatches:
 - NPC definitions: the VB6 client's `NpcRec` lacked `Animated` and had 18 stat requirements instead of 15 (same total
   size), so it misread `Stage2Npc2` and the requirements. The client uses the server's layout.
 
-## MonoGame client
+## Game client
 
-`src/Orake.Client` is the playable client: MonoGame (DesktopGL) on top of `Orake.Client.Core`. It reads the VB6 client's
+`src/Orake.Client` is the playable client: [KNI](https://github.com/kniEngine/kni) (an XNA implementation, like
+MonoGame, that also runs in the browser) on top of `Orake.Client.Core`. `src/Orake.Client.Desktop` runs it on the
+desktop. It reads the VB6 client's
 `Data Files` folder unchanged: the numbered PNGs under `graphics` (including the byte-swapped "encrypted" ones), the
 bitmap fonts in `graphics\fonts`, `sound` and `music`, and it keeps maps, content and data revisions in the same files
 as VB6 (`maps\mapN.map`, `data_revision.ini`, `cache\`). Options (`config.ini`) and key bindings (`keybinds.ini`) are
-read from and written next to the executable.
+read from and written next to the executable. All file access goes through `Platform/ClientPlatform`.
 
 ```
-dotnet run --project src/Orake.Client -- --data "<game folder>\Data Files" --host 127.0.0.1 --port 8090
+dotnet run --project src/Orake.Client.Desktop -- --data "<game folder>\Data Files" --host 127.0.0.1 --port 8090
 ```
 
 The drawing code is ported routine for routine from `modDirectDraw7` (`Render_Graphics`, `DrawGUI` and the window
@@ -205,7 +209,8 @@ and can be tested anywhere. For testing:
 - `--login dev --password dev --character 1` logs in and enters the world; `--screenshot out.png --screenshot-after 2`
   saves the screen and exits (without `--character`, it waits on the character screen instead);
   `--open-window inventory,character:2` opens windows on entering; `--hover 570,392` keeps the mouse at a window
-  position, to capture tooltips and other hover-only drawing.
+  position, to capture tooltips and other hover-only drawing; `--ws ws://127.0.0.1:8467/game` connects to the game
+  server's WebSocket endpoint instead of TCP, as the browser does.
 
 The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
 it happens.

@@ -86,8 +86,8 @@ public sealed class KeybindEditorModel
     }
 
     /// <summary>
-    /// The virtual-key code VB6's <c>Form_KeyDown</c> got for a MonoGame key: the left/right Shift, Ctrl and Alt keys
-    /// are the plain VB6 ones; every other MonoGame key value is its Windows virtual-key code.
+    /// The virtual-key code VB6's <c>Form_KeyDown</c> got for an XNA key: the left/right Shift, Ctrl and Alt keys
+    /// are the plain VB6 ones; every other XNA key value is its Windows virtual-key code.
     /// </summary>
     public static int ToVirtualKey(XnaKeys key) => key switch
     {

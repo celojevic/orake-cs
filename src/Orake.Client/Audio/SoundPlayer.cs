@@ -6,7 +6,7 @@ namespace Orake.Client.Audio;
 
 /// <summary>
 /// Sound effects and music (VB6 <c>modSound</c> on FMOD). Effects are WAV files from <c>Data Files\sound</c>; music is
-/// streamed from <c>Data Files\music</c> (MonoGame plays .ogg and .mp3 there; .mid/.mod/.s3m/.wma that FMOD
+/// streamed from <c>Data Files\music</c> (KNI plays .ogg and .mp3 there; .mid/.mod/.s3m/.wma that FMOD
 /// handled are skipped with a log line). Missing files are ignored, like VB6.
 /// </summary>
 public sealed class SoundPlayer : IDisposable

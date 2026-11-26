@@ -9,7 +9,7 @@ using Orake.GameServer;
 using Orake.GameServer.Networking;
 using Orake.Storage.LegacyFiles;
 
-// A game server on a small sample world, with an account ready to log in, for running the MonoGame client
+// A game server on a small sample world, with an account ready to log in, for running the game client
 // without the real game data:
 //   dotnet run --project tools/Orake.DevServer -- [--port 8090] [--data <folder>] [--exit-after <seconds>]
 //       [--client-map "<game>\Data Files\maps\map12.map"]   (use a real map from the game client's map cache as the start map)
