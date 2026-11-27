@@ -6,8 +6,20 @@ using Microsoft.Extensions.FileProviders;
 // files at /data/files.txt and the small files the client reads all at start-up (the content cache and .ini files) in
 // one zip at /data/preload.zip. The art isn't part of the app, so it comes from a local folder:
 //   dotnet run --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
-var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseStaticWebAssets(); // the client's files from its build output (dotnet run), not only when published
+// With --app "<folder>", the client is served from that folder instead of the build output: the wwwroot of
+// `dotnet publish src/Orake.Client.Web -c Release`, which is compiled ahead of time and several times faster.
+var appFolder = Array.IndexOf(args, "--app") is var appIndex and >= 0 && appIndex + 1 < args.Length ? Path.GetFullPath(args[appIndex + 1]) : null;
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, WebRootPath = appFolder });
+if (appFolder is null)
+{
+    builder.WebHost.UseStaticWebAssets(); // the client's files from its build output (dotnet run)
+}
+else if (!File.Exists(Path.Combine(appFolder, "index.html")))
+{
+    Console.Error.WriteLine($"--app: no index.html in {appFolder} (pass the published wwwroot folder).");
+    return 2;
+}
+
 var data = builder.Configuration["data"];
 if (string.IsNullOrWhiteSpace(data) || !Directory.Exists(data))
 {

@@ -223,12 +223,18 @@ Browsers can't open TCP sockets, so it connects to the game server's WebSocket e
 game server's settings, port 8467 by default). The art isn't part of the app: `src/Orake.Client.WebHost` serves the
 app together with a local `Data Files` folder.
 
+To play, compile the client ahead of time to WebAssembly (needs `dotnet workload install wasm-tools` once; the
+publish takes several minutes) and serve that:
+
 ```
-dotnet run -c Release --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
+dotnet publish src/Orake.Client.Web -c Release -o out/web
+dotnet run -c Release --project src/Orake.Client.WebHost -- --app out/web/wwwroot --data "<game folder>\Data Files" --urls http://localhost:5747
 ```
 
-Then open `http://localhost:5747/`. Use a Release build: in the browser .NET is interpreted, and a Debug build is
-about six times slower (6 instead of 40 frames per second in Firefox). Query string options match the desktop command line without the dashes, e.g.
+Then open `http://localhost:5747/`. Without `--app` the host serves the client from its build output, which is quick
+to rebuild while working on it but runs .NET interpreted: in Firefox a town map drew at 6 frames per second from a
+Debug build, 40 from a Release build and 140+ compiled ahead of time. Query string options match the desktop command
+line without the dashes, e.g.
 `?login=dev&password=dev&character=1`; `ws=ws://host:8467/game` picks the server (by default port 8467 on the host
 that served the page).
 

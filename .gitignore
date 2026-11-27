@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Local server data (real accounts with plain-text passwords; never commit)
 /data-local/
+
+# Published browser client (README: dotnet publish src/Orake.Client.Web -o out/web)
+/out/
