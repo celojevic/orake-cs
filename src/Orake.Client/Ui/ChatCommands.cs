@@ -39,6 +39,9 @@ public sealed class ChatCommands(GameClient client)
     /// <summary>A web page to open (VB6 <c>Shell "explorer.exe ..."</c>).</summary>
     public event Action<string>? OpenUrl;
 
+    /// <summary>/drawcalls (toggles the draw call overlay) or /drawcalls frame (logs every draw call of one frame).</summary>
+    public event Action<string>? DrawCallsRequested;
+
     /// <summary>VB6 <c>GME</c>; VB6 <c>loadData</c> started on the map channel.</summary>
     public ChatChannel Channel { get; set; } = ChatChannel.Map;
 
@@ -262,6 +265,9 @@ public sealed class ChatCommands(GameClient client)
                 break;
             case "/render":
                 ShowRenderCount = !ShowRenderCount;
+                break;
+            case "/drawcalls":
+                DrawCallsRequested?.Invoke(command.Length > 1 ? command[1].ToLowerInvariant() : string.Empty);
                 break;
             case "/code":
                 if (last == 1)

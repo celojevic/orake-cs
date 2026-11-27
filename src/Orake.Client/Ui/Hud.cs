@@ -84,6 +84,20 @@ public sealed partial class Hud
         Commands.BattleMessage += CreateBattleMsg;
         Commands.OpenUrl += OpenUrl;
         Commands.BugReportRequested += RequestBugReport;
+        Commands.DrawCallsRequested += argument =>
+        {
+            var profiler = Context.Renderer.Profiler;
+            if (argument == "frame")
+            {
+                profiler.Enabled = true;
+                profiler.CaptureNextFrame();
+                return;
+            }
+
+            profiler.Overlay = !profiler.Overlay;
+            profiler.Enabled = profiler.Overlay || Context.Options.ProfileDraws;
+            profiler.Reset();
+        };
         client.Events.SecondElapsed += () => World.OneSecondTick();
         client.Quests.QuestCompleted += QuestCompleted;
 
@@ -759,14 +773,33 @@ public sealed partial class Hud
         {
             if (IsVisible(id))
             {
-                Window(id)?.Draw();
+                DrawWindow(Window(id));
             }
         }
 
-        DrawInfo();
+        using (Profiler.Section("Info text")) DrawInfo();
         foreach (var form in _forms.Where(f => f.Visible).OrderBy(f => f.ShownAt))
         {
-            form.Draw();
+            using (Profiler.Section(form.GetType().Name))
+            {
+                form.Draw();
+            }
+        }
+    }
+
+    private Graphics.DrawProfiler Profiler => Context.Renderer.Profiler;
+
+    /// <summary>Draws a window, labelled with its type for the <see cref="Graphics.DrawProfiler"/>.</summary>
+    private void DrawWindow(HudWindow? window)
+    {
+        if (window is null)
+        {
+            return;
+        }
+
+        using (Profiler.Section(window.GetType().Name))
+        {
+            window.Draw();
         }
     }
 
@@ -776,12 +809,15 @@ public sealed partial class Hud
         var (sw, sh) = (Layout.ScreenWidth, Layout.ScreenHeight);
 
         // top and bottom shadows
-        r.RenderTexture(TextureSet.Gui, 23, 0, 0, 0, 0, sw, 64, 1, 64);
-        r.RenderTexture(TextureSet.Gui, 22, 0, sh - 64, 0, 0, sw, 64, 1, 64);
+        using (Profiler.Section("Shadows"))
+        {
+            r.RenderTexture(TextureSet.Gui, 23, 0, 0, 0, 0, sw, 64, 1, 64);
+            r.RenderTexture(TextureSet.Gui, 22, 0, sh - 64, 0, 0, sw, 64, 1, 64);
+        }
 
         if (!InChat)
         {
-            Chat.Draw();
+            DrawWindow(Chat);
         }
         else
         {
@@ -789,36 +825,39 @@ public sealed partial class Hud
             {
                 if (IsVisible(id))
                 {
-                    Window(id)?.Draw();
+                    DrawWindow(Window(id));
                 }
             }
         }
 
-        DrawBattleMessages();
-        Bars.Draw();
-        Window(GuiWindowId.Party)?.Draw();
-        Bars.DrawMapNameAndTime();
-        DrawTrackQuest();
+        using (Profiler.Section("Battle messages")) DrawBattleMessages();
+        DrawWindow(Bars);
+        DrawWindow(Window(GuiWindowId.Party));
+        using (Profiler.Section("Map name and time")) Bars.DrawMapNameAndTime();
+        using (Profiler.Section("Tracked quest")) DrawTrackQuest();
 
         foreach (var id in WindowDrawOrder)
         {
             if (IsVisible(id))
             {
-                Window(id)?.Draw();
+                DrawWindow(Window(id));
             }
         }
 
-        RenderQuestComplete();
+        using (Profiler.Section("Quest complete")) RenderQuestComplete();
         foreach (var window in _windows)
         {
             if (window is { Visible: true })
             {
-                window.DrawOverlay();
+                using (Profiler.Section(window.GetType().Name + " overlay"))
+                {
+                    window.DrawOverlay();
+                }
             }
         }
 
-        DrawBuffs();
-        DrawBuffsDesc();
+        using (Profiler.Section("Buffs")) DrawBuffs();
+        using (Profiler.Section("Buff descriptions")) DrawBuffsDesc();
     }
 
     /// <summary>VB6 <c>Render_Graphics</c>: /fps (<c>BINFO</c>) and /loc (<c>BLoc</c>) text.</summary>

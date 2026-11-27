@@ -22,6 +22,9 @@ public sealed class Renderer
 
     public GraphicsDevice Device { get; }
 
+    /// <summary>Where the draw calls go (off unless enabled; <c>--profile-draws</c> or the /drawcalls command).</summary>
+    public DrawProfiler Profiler { get; } = new();
+
     public TextureCatalog Textures { get; }
 
     public GameFonts Fonts { get; }
@@ -39,10 +42,17 @@ public sealed class Renderer
     /// the sprites are drawn grouped by texture instead of in order, one draw call per texture: only for sprites that
     /// don't overlap, such as the tiles of one map layer.
     /// </summary>
-    public void Begin(BlendState? blend = null, bool sortByTexture = false) =>
+    public void Begin(BlendState? blend = null, bool sortByTexture = false)
+    {
+        Profiler.OnBegin(sortByTexture);
         _batch.Begin(sortByTexture ? SpriteSortMode.Texture : SpriteSortMode.Deferred, blend ?? BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+    }
 
-    public void End() => _batch.End();
+    public void End()
+    {
+        Profiler.OnEnd();
+        _batch.End();
+    }
 
     /// <summary>
     /// VB6 <c>RenderTexture</c>. <paramref name="color"/> defaults to white (VB6 -1); <paramref name="degrees"/>
@@ -77,6 +87,7 @@ public sealed class Renderer
             sHeight = visible;
         }
 
+        Profiler.OnDraw(texture);
         var source = new Rectangle((int)sx, (int)sy, (int)sWidth, (int)sHeight);
         var scale = new Vector2(dWidth / sWidth, dHeight / sHeight);
         var tint = color ?? Color.White;
@@ -109,7 +120,11 @@ public sealed class Renderer
         }
     }
 
-    public void Fill(Rectangle area, Color color) => _batch.Draw(Textures.White, area, color);
+    public void Fill(Rectangle area, Color color)
+    {
+        Profiler.OnDraw(Textures.White);
+        _batch.Draw(Textures.White, area, color);
+    }
 
     public void Outline(Rectangle area, Color color, int thickness = 1)
     {
@@ -122,10 +137,7 @@ public sealed class Renderer
     /// <summary>VB6 <c>RenderText</c>: <paramref name="colour"/> is a VB6 colour number (<see cref="VbColors"/>); alpha 0 is opaque, as in VB6.</summary>
     public void RenderText(IGameFont font, string text, float x, float y, int colour, int alpha = 0)
     {
-        if (text.Length > 0)
-        {
-            font.Draw(_batch, text, new Vector2(x, y), VbColors.Get(colour, 255 - alpha));
-        }
+        RenderText(font, text, x, y, VbColors.Get(colour, 255 - alpha));
     }
 
     public void RenderText(string text, float x, float y, int colour, int alpha = 0) => RenderText(Fonts.Default, text, x, y, colour, alpha);
@@ -134,6 +146,11 @@ public sealed class Renderer
     {
         if (text.Length > 0)
         {
+            if (font.Texture is { } texture)
+            {
+                Profiler.OnDraw(texture, text.Length);
+            }
+
             font.Draw(_batch, text, new Vector2(x, y), color);
         }
     }

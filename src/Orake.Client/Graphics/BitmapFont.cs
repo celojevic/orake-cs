@@ -42,6 +42,9 @@ public interface IGameFont
     /// <summary>VB6 <c>EngineGetTextWidth</c>.</summary>
     int Width(string text);
 
+    /// <summary>The texture its characters come from, if it is a single one (for <see cref="DrawProfiler"/>).</summary>
+    Texture2D? Texture { get; }
+
     void Draw(SpriteBatch batch, string text, Vector2 position, Color color);
 }
 
@@ -76,6 +79,8 @@ public sealed class BitmapFont : IGameFont
         _widths = widths;
         LineHeight = cellHeight - 4;
     }
+
+    public Texture2D? Texture => _texture;
 
     public int LineHeight { get; }
 
@@ -145,6 +150,9 @@ public sealed class BitmapFont : IGameFont
 /// <summary>A system TrueType font standing in for a missing VB6 bitmap font.</summary>
 public sealed class FallbackFont(SpriteFontBase font) : IGameFont
 {
+    /// <summary>FontStashSharp keeps its glyphs on textures of its own.</summary>
+    public Texture2D? Texture => null;
+
     public int LineHeight => font.LineHeight;
 
     public int Width(string text) => (int)Math.Ceiling(font.MeasureString(text).X);

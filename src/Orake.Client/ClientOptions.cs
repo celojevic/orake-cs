@@ -61,6 +61,9 @@ public sealed class ClientOptions
     /// <summary>Log the frame rate and frame time every 2 seconds (<c>--perf</c>).</summary>
     public bool Perf { get; set; }
 
+    /// <summary>Log where the draw calls go every 5 seconds (<c>--profile-draws</c>; see <see cref="Graphics.DrawProfiler"/>).</summary>
+    public bool ProfileDraws { get; set; }
+
     /// <summary>Don't wait for the display's refresh (<c>--no-vsync</c>), to see how fast the client can go.</summary>
     public bool NoVsync { get; set; }
 
@@ -85,6 +88,7 @@ public sealed class ClientOptions
                 case "--height": options.Height = int.Parse(Next()); options.SizeGiven = true; break;
                 case "--open-window": options.OpenWindows = Next(); break;
                 case "--perf": options.Perf = true; break;
+                case "--profile-draws": options.ProfileDraws = true; break;
                 case "--mute": options.Mute = true; break;
                 case "--no-vsync": options.NoVsync = true; break;
                 case "--hover":

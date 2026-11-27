@@ -62,53 +62,59 @@ public sealed class GameScreen : IScreen
         }
 
         var camera = _context.Camera;
+        var p = r.Profiler;
         r.Begin();
-        Map.DrawPanorama();
-        Map.DrawGroundLayers();
+        using (p.Section("Panorama")) Map.DrawPanorama();
+        using (p.Section("Ground layers")) Map.DrawGroundLayers();
 
         // VB6 drew each event right after its tile's ground, so later tiles' ground could cover any part sticking
         // out of its own tile; now every event is on top of the ground.
-        for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
+        using (p.Section("Events"))
         {
-            for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
+            for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
             {
-                if (Camera.IsValidMapPoint(state, x, y))
+                for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
                 {
-                    Entities.DrawEvent(x, y);
+                    if (Camera.IsValidMapPoint(state, x, y))
+                    {
+                        Entities.DrawEvent(x, y);
+                    }
                 }
             }
         }
 
-        Entities.DrawBlood();
-        Entities.DrawMapItems();
-        Entities.DrawAnimations(0);
-        for (var y = 0; y <= state.Map.MaxY; y++)
+        using (p.Section("Blood")) Entities.DrawBlood();
+        using (p.Section("Map items")) Entities.DrawMapItems();
+        using (p.Section("Animations (below)")) Entities.DrawAnimations(0);
+        using (p.Section("Rows (players, NPCs, resources)"))
         {
-            Entities.DrawRow(y);
+            for (var y = 0; y <= state.Map.MaxY; y++)
+            {
+                Entities.DrawRow(y);
+            }
         }
 
-        Entities.DrawProjectiles();
-        Entities.DrawAnimations(1);
-        Map.DrawFringeLayers();
-
-        Map.DrawWeather();
-        Map.DrawFog();
-        Map.DrawTint();
-        Entities.DrawBars();
-        Entities.DrawHovers();
-        Effects.DrawThunder();
-        Entities.DrawNames();
-        Entities.DrawChatBubbles();
-        Entities.DrawActionMessages();
-        Map.DrawNight();
-        Effects.DrawOverlay();
-        Entities.DrawBossMessage();
-        Map.DrawMinimap();
-        Entities.DrawTarget();
-        Effects.DrawDeath();
-        Hud.Draw();
-        Effects.DrawFadeAndFlash();
-        Hud.DrawCursor();
+        using (p.Section("Projectiles")) Entities.DrawProjectiles();
+        using (p.Section("Animations (above)")) Entities.DrawAnimations(1);
+        using (p.Section("Fringe and roof layers")) Map.DrawFringeLayers();
+        using (p.Section("Weather")) Map.DrawWeather();
+        using (p.Section("Fog")) Map.DrawFog();
+        using (p.Section("Tint")) Map.DrawTint();
+        using (p.Section("Bars")) Entities.DrawBars();
+        using (p.Section("Hovers")) Entities.DrawHovers();
+        using (p.Section("Thunder")) Effects.DrawThunder();
+        using (p.Section("Names")) Entities.DrawNames();
+        using (p.Section("Chat bubbles")) Entities.DrawChatBubbles();
+        using (p.Section("Action messages")) Entities.DrawActionMessages();
+        using (p.Section("Night")) Map.DrawNight();
+        using (p.Section("Screen overlay")) Effects.DrawOverlay();
+        using (p.Section("Boss message")) Entities.DrawBossMessage();
+        using (p.Section("Minimap")) Map.DrawMinimap();
+        using (p.Section("Target")) Entities.DrawTarget();
+        using (p.Section("Death screen")) Effects.DrawDeath();
+        using (p.Section("HUD")) Hud.Draw();
+        using (p.Section("Fade and flash")) Effects.DrawFadeAndFlash();
+        using (p.Section("Cursor")) Hud.DrawCursor();
         r.End();
     }
 }

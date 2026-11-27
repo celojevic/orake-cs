@@ -35,6 +35,9 @@ public sealed class OrakeGame : Game
     private readonly System.Diagnostics.Stopwatch _perfWatch = new();
     private double _perfUpdateMs, _perfDrawMs, _perfWindowMs;
     private int _perfFrames;
+    private readonly List<string> _overlayLines = [];
+    private double _overlayWindowMs, _profileWindowMs;
+    private bool _capturedFirstFrame;
 
     public OrakeGame(ClientOptions options)
     {
@@ -141,6 +144,7 @@ public sealed class OrakeGame : Game
             }
         };
 
+        _context.Renderer.Profiler.Enabled = _options.ProfileDraws;
         _menu.AutoLogin();
     }
 
@@ -179,13 +183,21 @@ public sealed class OrakeGame : Game
     protected override void Draw(GameTime gameTime)
     {
         _perfWatch.Restart();
+        var profiler = _context.Renderer.Profiler;
         GraphicsDevice.SetRenderTarget(_target);
-        _screen.Draw(gameTime);
+        using (_screen == _menu ? profiler.Section("Menu") : default)
+        {
+            _screen.Draw(gameTime);
+        }
+
         if (_screen == _game && _messages.Visible)
         {
-            _context.Renderer.Begin();
-            _messages.Draw(_context.Renderer);
-            _context.Renderer.End();
+            using (profiler.Section("Message box"))
+            {
+                _context.Renderer.Begin();
+                _messages.Draw(_context.Renderer);
+                _context.Renderer.End();
+            }
         }
 
         GraphicsDevice.SetRenderTarget(null);
@@ -193,12 +205,87 @@ public sealed class OrakeGame : Game
         var batch = _context.Renderer.Batch;
         batch.Begin(samplerState: SamplerState.PointClamp);
         batch.Draw(_target, Letterbox(), Color.White);
+        DrawProfilerOverlay(batch);
         batch.End();
+        profiler.EndFrame((int)GraphicsDevice.Metrics.DrawCount);
+        ReportDrawCalls(gameTime);
 
         TakeScreenshotIfDue();
         base.Draw(gameTime);
         _perfDrawMs += _perfWatch.Elapsed.TotalMilliseconds;
         ReportPerformance(gameTime);
+    }
+
+    /// <summary>
+    /// The draw call profiler's output: the on-screen overlay's figures once a second (/drawcalls), the full report
+    /// in the log every 5 seconds (<c>--profile-draws</c>), and a captured frame (/drawcalls frame).
+    /// </summary>
+    private void ReportDrawCalls(GameTime gameTime)
+    {
+        var profiler = _context.Renderer.Profiler;
+        if (profiler.TakeLastFrame() is { } frame)
+        {
+            Log("Draw calls of one frame, in order:\n" + frame);
+        }
+
+        if (!profiler.Enabled)
+        {
+            return;
+        }
+
+        _profileWindowMs += gameTime.ElapsedGameTime.TotalMilliseconds;
+        _overlayWindowMs += gameTime.ElapsedGameTime.TotalMilliseconds;
+        if (_overlayWindowMs >= 1000)
+        {
+            _overlayWindowMs = 0;
+            _overlayLines.Clear();
+            _overlayLines.Add($"Draw calls: {profiler.LastFrameCalls} predicted, {profiler.LastFrameDeviceCalls} counted by the device");
+            _overlayLines.Add("(the device also counts the final scale-to-window pass and this overlay)");
+            foreach (var (section, calls, sprites) in profiler.Sections().Take(18))
+            {
+                _overlayLines.Add($"{calls,6:0.0} calls {sprites,7:0} sprites  {section}");
+            }
+
+            if (!_options.ProfileDraws)
+            {
+                profiler.Reset();
+            }
+        }
+
+        if (_options.ProfileDraws && _profileWindowMs >= 5000)
+        {
+            _profileWindowMs = 0;
+            Log(profiler.Report());
+            profiler.Reset();
+            if (!_capturedFirstFrame)
+            {
+                _capturedFirstFrame = true;
+                profiler.CaptureNextFrame(); // the first report also lists one frame call by call
+            }
+        }
+    }
+
+    /// <summary>The /drawcalls overlay, in window pixels on top of everything; not itself profiled.</summary>
+    private void DrawProfilerOverlay(SpriteBatch batch)
+    {
+        var profiler = _context.Renderer.Profiler;
+        if (!profiler.Overlay || _overlayLines.Count == 0)
+        {
+            return;
+        }
+
+        var renderer = _context.Renderer;
+        var font = renderer.Fonts.Default;
+        var enabled = profiler.Enabled;
+        profiler.Enabled = false;
+        var width = _overlayLines.Max(font.Width) + 16;
+        batch.Draw(renderer.Textures.White, new Rectangle(4, 4, width, (_overlayLines.Count * font.LineHeight) + 12), new Color(0, 0, 0, 200));
+        for (var i = 0; i < _overlayLines.Count; i++)
+        {
+            font.Draw(batch, _overlayLines[i], new Vector2(12, 10 + (i * font.LineHeight)), i == 0 ? Color.Yellow : Color.White);
+        }
+
+        profiler.Enabled = enabled;
     }
 
     /// <summary>With <see cref="ClientOptions.Perf"/>, logs the frame rate and where the frame time goes every 2 seconds.</summary>

@@ -214,7 +214,13 @@ and can be tested anywhere. For testing:
   saves the screen and exits (without `--character`, it waits on the character screen instead);
   `--open-window inventory,character:2` opens windows on entering; `--hover 570,392` keeps the mouse at a window
   position, to capture tooltips and other hover-only drawing; `--ws ws://127.0.0.1:8467/game` connects to the game
-  server's WebSocket endpoint instead of TCP, as the browser does.
+  server's WebSocket endpoint instead of TCP, as the browser does; `--mute` silences sound and music.
+- Performance: `--perf` logs frames per second, update and draw time and the draw call count every 2 seconds
+  (`--no-vsync` to see the uncapped rate). `--profile-draws` logs where the draw calls come from every 5 seconds:
+  calls and sprites per section of the frame (ground layers, entity rows, each HUD window...) and the textures behind
+  them, plus one frame call by call, each with the texture switch that ended it. In game, `/drawcalls` shows the
+  same on screen and `/drawcalls frame` logs one frame. In the browser these are `?perf`, `?profile-draws`
+  (browser console) and the same chat commands.
 
 ### Browser client
 

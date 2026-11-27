@@ -110,7 +110,7 @@ public sealed class TextureCatalog : IDisposable
             _log($"No game graphics found under '{_graphicsDirectory}'; drawing placeholders.");
         }
 
-        White = new Texture2D(device, 1, 1);
+        White = new Texture2D(device, 1, 1) { Name = "white (filled rectangles)" };
         White.SetData([Color.White]);
     }
 
@@ -214,6 +214,11 @@ public sealed class TextureCatalog : IDisposable
             }
 
             pages = Decode(_device, bytes);
+            var name = Path.GetRelativePath(_graphicsDirectory, path).Replace('\\', '/');
+            for (var i = 0; i < pages.Length; i++)
+            {
+                pages[i].Name = pages.Length == 1 ? name : $"{name} (page {i + 1})";
+            }
         }
         catch (Exception ex)
         {
@@ -301,7 +306,7 @@ public sealed class TextureCatalog : IDisposable
             }
         }
 
-        texture = new Texture2D(_device, width, height);
+        texture = new Texture2D(_device, width, height) { Name = $"placeholder {width}x{height}" };
         texture.SetData(pixels);
         _placeholders[(width, height, seed)] = texture;
         return texture;
