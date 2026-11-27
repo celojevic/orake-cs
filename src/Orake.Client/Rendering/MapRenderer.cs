@@ -149,6 +149,9 @@ public sealed partial class MapRenderer
             DrawLayerInView(layer, hideOnOpenedDoor: false);
         }
 
+        // Roof tiles don't overlap either.
+        R.End();
+        R.Begin(sortByTexture: true);
         var camera = _context.Camera;
         for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
         {
@@ -160,9 +163,26 @@ public sealed partial class MapRenderer
                 }
             }
         }
+
+        R.End();
+        R.Begin();
     }
 
+    /// <summary>
+    /// One layer of every tile in view, in its own sprite batch sorted by texture: a layer's tiles don't overlap, so
+    /// the order doesn't matter, and a layer that mixes tilesets takes one draw call per tileset instead of one per
+    /// switch between them. Expects the frame's batch (<see cref="Graphics.Renderer.Begin"/>) to be open.
+    /// </summary>
     private void DrawLayerInView(int layer, bool hideOnOpenedDoor)
+    {
+        R.End();
+        R.Begin(sortByTexture: true);
+        DrawLayerTiles(layer, hideOnOpenedDoor);
+        R.End();
+        R.Begin();
+    }
+
+    private void DrawLayerTiles(int layer, bool hideOnOpenedDoor)
     {
         var camera = _context.Camera;
         var state = _context.State;

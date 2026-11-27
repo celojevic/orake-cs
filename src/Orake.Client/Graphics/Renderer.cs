@@ -34,9 +34,13 @@ public sealed class Renderer
 
     public int ScreenHeight { get; set; } = 600;
 
-    /// <summary>Starts a frame. Point sampling and alpha blending, like the VB6 D3D8 device.</summary>
-    public void Begin(BlendState? blend = null) =>
-        _batch.Begin(SpriteSortMode.Deferred, blend ?? BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+    /// <summary>
+    /// Starts a frame. Point sampling and alpha blending, like the VB6 D3D8 device. With <paramref name="sortByTexture"/>
+    /// the sprites are drawn grouped by texture instead of in order, one draw call per texture: only for sprites that
+    /// don't overlap, such as the tiles of one map layer.
+    /// </summary>
+    public void Begin(BlendState? blend = null, bool sortByTexture = false) =>
+        _batch.Begin(sortByTexture ? SpriteSortMode.Texture : SpriteSortMode.Deferred, blend ?? BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
 
     public void End() => _batch.End();
 
