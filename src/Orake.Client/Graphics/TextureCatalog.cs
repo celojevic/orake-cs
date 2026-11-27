@@ -77,9 +77,17 @@ public sealed class TextureCatalog : IDisposable
     private readonly GraphicsDevice _device;
     private readonly string _graphicsDirectory;
     private readonly Dictionary<TextureSet, int> _counts = new();
-    private readonly Dictionary<string, Texture2D[]> _loaded = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<(int Width, int Height, int Seed), Texture2D> _placeholders = new();
+    private readonly Dictionary<string, GameTexture[]> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(int Width, int Height, int Seed), GameTexture> _placeholders = new();
+    private readonly List<Texture2D> _ownTextures = [];
+    private readonly TextureAtlas _atlas;
     private readonly Action<string> _log;
+
+    /// <summary>
+    /// Sets whose images keep a texture of their own: tilesets are drawn a layer at a time grouped by texture anyway
+    /// (and are mostly too big for a page), panoramas fill the screen, animations are large sheets.
+    /// </summary>
+    private static readonly HashSet<TextureSet> OwnTextureSets = [TextureSet.Tileset, TextureSet.Panorama, TextureSet.Animation];
 
     /// <summary>
     /// Images taller than this are cut into pages of this height. Some tilesets are 448 x 14400, past what the HiDef
@@ -91,6 +99,8 @@ public sealed class TextureCatalog : IDisposable
     {
         _device = device;
         _log = log;
+        _atlas = new TextureAtlas(device);
+        White = _atlas.Add("white (filled rectangles)", 1, 1, [255, 255, 255, 255]);
         _graphicsDirectory = Path.Combine(dataDirectory, "graphics");
         foreach (var (set, info) in Sets)
         {
@@ -109,22 +119,19 @@ public sealed class TextureCatalog : IDisposable
         {
             _log($"No game graphics found under '{_graphicsDirectory}'; drawing placeholders.");
         }
-
-        White = new Texture2D(device, 1, 1) { Name = "white (filled rectangles)" };
-        White.SetData([Color.White]);
     }
 
     /// <summary>The game's GUI art was found (otherwise everything is a placeholder).</summary>
     public bool HasArt { get; }
 
-    /// <summary>A 1x1 white texture for filled rectangles.</summary>
-    public Texture2D White { get; }
+    /// <summary>A 1x1 white image for filled rectangles.</summary>
+    public GameTexture White { get; }
 
     /// <summary>How many textures a set has (VB6 <c>NumTileSets</c>, <c>NumCharacters</c>, ...).</summary>
     public int Count(TextureSet set) => _counts[set];
 
     /// <summary>Texture <paramref name="number"/> (1-based) of a set, or null when it doesn't exist.</summary>
-    public Texture2D? Get(TextureSet set, int number)
+    public GameTexture? Get(TextureSet set, int number)
     {
         var info = Sets[set];
         if (number < 1)
@@ -138,21 +145,21 @@ public sealed class TextureCatalog : IDisposable
             return HasArt ? null : Placeholder(set);
         }
 
-        return Load(FilePath(info, number), info.Encrypted)[0];
+        return Load(FilePath(info, number), info.Encrypted, !OwnTextureSets.Contains(set))[0];
     }
 
     /// <summary>
     /// Like <see cref="Get(TextureSet, int)"/>, but for a texture cut into pages (see <see cref="PageHeight"/>) returns the
     /// page holding source row <paramref name="sourceY"/> and makes <paramref name="sourceY"/> relative to that page.
     /// </summary>
-    public Texture2D? Get(TextureSet set, int number, ref float sourceY)
+    public GameTexture? Get(TextureSet set, int number, ref float sourceY)
     {
         if (number < 1 || number > _counts[set])
         {
             return Get(set, number);
         }
 
-        var pages = Load(FilePath(Sets[set], number), Sets[set].Encrypted);
+        var pages = Load(FilePath(Sets[set], number), Sets[set].Encrypted, !OwnTextureSets.Contains(set));
         if (pages.Length == 1)
         {
             return pages[0];
@@ -163,17 +170,17 @@ public sealed class TextureCatalog : IDisposable
         return pages[page];
     }
 
-    public Texture2D Get(MiscTexture texture)
+    public GameTexture Get(MiscTexture texture)
     {
         var path = Path.Combine(_graphicsDirectory, "misc", MiscFileName(texture));
-        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted: true)[0] : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
+        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted: true, atlas: true)[0] : texture == MiscTexture.White ? White : PlaceholderOfSize(32, 32);
     }
 
     /// <summary>A texture outside the numbered sets (fonts and such), by path relative to the graphics folder.</summary>
-    public Texture2D? GetFile(string relativePath, bool encrypted)
+    public GameTexture? GetFile(string relativePath, bool encrypted)
     {
         var path = Path.Combine(_graphicsDirectory, relativePath);
-        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted)[0] : null;
+        return ClientPlatform.Files.Exists(path) ? Load(path, encrypted, atlas: true)[0] : null;
     }
 
     public string GraphicsDirectory => _graphicsDirectory;
@@ -198,7 +205,8 @@ public sealed class TextureCatalog : IDisposable
         _ => "select.png",
     };
 
-    private Texture2D[] Load(string path, bool encrypted)
+    /// <summary>Loads an image: onto an atlas page when <paramref name="atlas"/> and it's small enough, otherwise as its own texture(s).</summary>
+    private GameTexture[] Load(string path, bool encrypted, bool atlas)
     {
         if (_loaded.TryGetValue(path, out var pages))
         {
@@ -213,12 +221,11 @@ public sealed class TextureCatalog : IDisposable
                 Decrypt(bytes);
             }
 
-            pages = Decode(_device, bytes);
+            var (width, height, pixels) = Decode(bytes);
             var name = Path.GetRelativePath(_graphicsDirectory, path).Replace('\\', '/');
-            for (var i = 0; i < pages.Length; i++)
-            {
-                pages[i].Name = pages.Length == 1 ? name : $"{name} (page {i + 1})";
-            }
+            pages = atlas && TextureAtlas.Fits(width, height)
+                ? [_atlas.Add(name, width, height, pixels)]
+                : OwnTextures(name, width, height, pixels);
         }
         catch (Exception ex)
         {
@@ -231,11 +238,10 @@ public sealed class TextureCatalog : IDisposable
     }
 
     /// <summary>
-    /// Decodes an image file into a texture with premultiplied alpha (what <see cref="BlendState.AlphaBlend"/> expects).
+    /// Decodes an image file into RGBA bytes with premultiplied alpha (what <see cref="BlendState.AlphaBlend"/> expects).
     /// Decoding here rather than with <c>Texture2D.FromStream</c> gives the same pixels on every platform, the browser included.
-    /// Images taller than <see cref="PageHeight"/> come back as several pages, top to bottom.
     /// </summary>
-    public static Texture2D[] Decode(GraphicsDevice device, byte[] bytes)
+    public static (int Width, int Height, byte[] Pixels) Decode(byte[] bytes)
     {
         var image = StbImageSharp.ImageResult.FromMemory(bytes, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
         var pixels = image.Data;
@@ -250,14 +256,23 @@ public sealed class TextureCatalog : IDisposable
             }
         }
 
-        var rowBytes = image.Width * 4;
-        var pages = new Texture2D[(image.Height + PageHeight - 1) / PageHeight];
+        return (image.Width, image.Height, pixels);
+    }
+
+    /// <summary>An image as texture(s) of its own; images taller than <see cref="PageHeight"/> become several, top to bottom.</summary>
+    private GameTexture[] OwnTextures(string name, int width, int height, byte[] pixels)
+    {
+        var rowBytes = width * 4;
+        var pages = new GameTexture[(height + PageHeight - 1) / PageHeight];
         for (var i = 0; i < pages.Length; i++)
         {
             var top = i * PageHeight;
-            var height = Math.Min(PageHeight, image.Height - top);
-            pages[i] = new Texture2D(device, image.Width, height);
-            pages[i].SetData(pixels, top * rowBytes, height * rowBytes);
+            var pageHeight = Math.Min(PageHeight, height - top);
+            var pageName = pages.Length == 1 ? name : $"{name} (page {i + 1})";
+            var texture = new Texture2D(_device, width, pageHeight) { Name = pageName };
+            texture.SetData(pixels, top * rowBytes, pageHeight * rowBytes);
+            _ownTextures.Add(texture);
+            pages[i] = new GameTexture(texture, 0, 0, width, pageHeight, pageName);
         }
 
         return pages;
@@ -273,7 +288,7 @@ public sealed class TextureCatalog : IDisposable
     }
 
     /// <summary>Placeholder sized like the real sheets (characters are 8 frames x 4 directions of 32x48, tilesets 8 tiles wide, ...).</summary>
-    private Texture2D Placeholder(TextureSet set) => set switch
+    private GameTexture Placeholder(TextureSet set) => set switch
     {
         TextureSet.Character or TextureSet.Paperdoll => PlaceholderOfSize(256, 192, (int)set),
         TextureSet.Tileset => PlaceholderOfSize(256, 256, (int)set),
@@ -287,7 +302,7 @@ public sealed class TextureCatalog : IDisposable
     /// A grid of 32x32 cells, each a different colour (from the set and the cell's position), so screenshots show which
     /// cell of a sheet was drawn.
     /// </summary>
-    private Texture2D PlaceholderOfSize(int width, int height, int seed = 0)
+    private GameTexture PlaceholderOfSize(int width, int height, int seed = 0)
     {
         if (_placeholders.TryGetValue((width, height, seed), out var texture))
         {
@@ -306,8 +321,10 @@ public sealed class TextureCatalog : IDisposable
             }
         }
 
-        texture = new Texture2D(_device, width, height) { Name = $"placeholder {width}x{height}" };
-        texture.SetData(pixels);
+        var own = new Texture2D(_device, width, height) { Name = $"placeholder {width}x{height}" };
+        own.SetData(pixels);
+        _ownTextures.Add(own);
+        texture = new GameTexture(own, 0, 0, width, height, own.Name);
         _placeholders[(width, height, seed)] = texture;
         return texture;
     }
@@ -332,9 +349,11 @@ public sealed class TextureCatalog : IDisposable
 
     public void Dispose()
     {
-        foreach (var texture in _loaded.Values.SelectMany(pages => pages).Concat(_placeholders.Values).Append(White))
+        foreach (var texture in _ownTextures)
         {
             texture.Dispose();
         }
+
+        _atlas.Dispose();
     }
 }

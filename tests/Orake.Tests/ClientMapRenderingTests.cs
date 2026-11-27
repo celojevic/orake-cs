@@ -6,7 +6,7 @@ using Orake.Common.Persistence;
 
 namespace Orake.Tests;
 
-/// <summary>The renderer-independent parts of the MonoGame client's map renderer, screen effects and disk cache.</summary>
+/// <summary>The renderer-independent parts of the game client's map renderer, screen effects and disk cache.</summary>
 public sealed class ClientMapRenderingTests
 {
     private const int Ground = (int)MapLayer.Ground;

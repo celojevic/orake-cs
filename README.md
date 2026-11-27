@@ -252,6 +252,10 @@ that served the page).
 - Downloaded maps and content are kept in memory for the session; options and key bindings are kept in the
   browser's local storage.
 - Textures taller than 4096 pixels (some tilesets) are cut into pages, since WebGL on many devices allows no more.
+- Draw calls are what costs most in the browser (each goes through JavaScript), and the sprite batch needs a new
+  one whenever the texture changes. So images up to 512 pixels (GUI, fonts, items, characters, resources...) are
+  packed onto shared 2048 pixel atlas pages as they load (`Graphics/TextureAtlas`), and each map layer is drawn
+  grouped by tileset: a town map takes about 23 draw calls a frame instead of 500.
 
 The VB6 behaviour each part changes on purpose (fixed bugs, dead code left out) is noted in the code comments where
 it happens.

@@ -64,7 +64,7 @@ public sealed class Renderer
     /// spell tooltips ask for 190 pixels of the 189-wide GUI 8, for example. Here the rectangle is clipped to the
     /// image and the destination shrunk to match; a rectangle starting outside the image draws nothing.
     /// </remarks>
-    public void RenderTexture(Texture2D? texture, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
+    public void RenderTexture(GameTexture? texture, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
         float sWidth, float sHeight, Color? color = null, float degrees = 0)
     {
         if (texture is null || sx < 0 || sy < 0 || sx >= texture.Width || sy >= texture.Height
@@ -87,19 +87,19 @@ public sealed class Renderer
             sHeight = visible;
         }
 
-        Profiler.OnDraw(texture);
-        var source = new Rectangle((int)sx, (int)sy, (int)sWidth, (int)sHeight);
+        Profiler.OnDraw(texture.Texture);
+        var source = texture.Source((int)sx, (int)sy, (int)sWidth, (int)sHeight);
         var scale = new Vector2(dWidth / sWidth, dHeight / sHeight);
         var tint = color ?? Color.White;
         if (degrees == 0 || degrees == 360)
         {
-            _batch.Draw(texture, new Vector2(dx, dy), source, tint, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
+            _batch.Draw(texture.Texture, new Vector2(dx, dy), source, tint, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
             return;
         }
 
         var origin = new Vector2(sWidth / 2f, sHeight / 2f);
         var center = new Vector2(dx + (dWidth / 2f), dy + (dHeight / 2f));
-        _batch.Draw(texture, center, source, tint, MathHelper.ToRadians(degrees), origin, scale, SpriteEffects.None, 0);
+        _batch.Draw(texture.Texture, center, source, tint, MathHelper.ToRadians(degrees), origin, scale, SpriteEffects.None, 0);
     }
 
     public void RenderTexture(TextureSet set, int number, float dx, float dy, float sx, float sy, float dWidth, float dHeight,
@@ -122,8 +122,9 @@ public sealed class Renderer
 
     public void Fill(Rectangle area, Color color)
     {
-        Profiler.OnDraw(Textures.White);
-        _batch.Draw(Textures.White, area, color);
+        var white = Textures.White;
+        Profiler.OnDraw(white.Texture);
+        _batch.Draw(white.Texture, area, white.Source(0, 0, 1, 1), color);
     }
 
     public void Outline(Rectangle area, Color color, int thickness = 1)

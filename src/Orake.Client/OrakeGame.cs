@@ -279,7 +279,8 @@ public sealed class OrakeGame : Game
         var enabled = profiler.Enabled;
         profiler.Enabled = false;
         var width = _overlayLines.Max(font.Width) + 16;
-        batch.Draw(renderer.Textures.White, new Rectangle(4, 4, width, (_overlayLines.Count * font.LineHeight) + 12), new Color(0, 0, 0, 200));
+        var white = renderer.Textures.White;
+        batch.Draw(white.Texture, new Rectangle(4, 4, width, (_overlayLines.Count * font.LineHeight) + 12), white.Source(0, 0, 1, 1), new Color(0, 0, 0, 200));
         for (var i = 0; i < _overlayLines.Count; i++)
         {
             font.Draw(batch, _overlayLines[i], new Vector2(12, 10 + (i * font.LineHeight)), i == 0 ? Color.Yellow : Color.White);

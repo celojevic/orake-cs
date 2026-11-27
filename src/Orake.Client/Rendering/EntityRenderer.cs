@@ -303,7 +303,7 @@ public sealed partial class EntityRenderer
     /// <summary>VB6 <c>NumX &gt; 0</c>.</summary>
     private bool HasAny(TextureSet set) => R.Textures.Count(set) > 0 || !R.Textures.HasArt;
 
-    private Texture2D? Tex(TextureSet set, int number) => HasTexture(set, number) ? R.Textures.Get(set, number) : null;
+    private GameTexture? Tex(TextureSet set, int number) => HasTexture(set, number) ? R.Textures.Get(set, number) : null;
 
     /// <summary>VB6 <c>D3DColorRGBA(r, g, b, a)</c> as a premultiplied tint (the textures are premultiplied).</summary>
     private static Color Rgba(int r, int g, int b, int a)

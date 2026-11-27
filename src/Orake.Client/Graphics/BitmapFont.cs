@@ -56,7 +56,7 @@ public sealed class BitmapFont : IGameFont
 {
     private static readonly Encoding Windows1252;
 
-    private readonly Texture2D _texture;
+    private readonly GameTexture _texture;
     private readonly int _cellWidth;
     private readonly int _cellHeight;
     private readonly int _baseChar;
@@ -69,7 +69,7 @@ public sealed class BitmapFont : IGameFont
         Windows1252 = Encoding.GetEncoding(1252);
     }
 
-    private BitmapFont(Texture2D texture, int cellWidth, int cellHeight, int baseChar, int bitmapWidth, byte[] widths)
+    private BitmapFont(GameTexture texture, int cellWidth, int cellHeight, int baseChar, int bitmapWidth, byte[] widths)
     {
         _texture = texture;
         _cellWidth = cellWidth;
@@ -80,7 +80,7 @@ public sealed class BitmapFont : IGameFont
         LineHeight = cellHeight - 4;
     }
 
-    public Texture2D? Texture => _texture;
+    public Texture2D? Texture => _texture.Texture;
 
     public int LineHeight { get; }
 
@@ -138,7 +138,7 @@ public sealed class BitmapFont : IGameFont
                 if (cell >= 0)
                 {
                     var source = new Rectangle((cell % _rowPitch) * _cellWidth, (cell / _rowPitch) * _cellHeight, _cellWidth, _cellHeight);
-                    batch.Draw(_texture, new Vector2(x, y), source, color);
+                    batch.Draw(_texture.Texture, new Vector2(x, y), _texture.Source(source.X, source.Y, source.Width, source.Height), color);
                 }
 
                 x += _widths[b];
