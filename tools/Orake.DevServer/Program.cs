@@ -50,6 +50,8 @@ builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     ["GameServer:MainServer:Host"] = "127.0.0.1",
     ["GameServer:MainServer:Port"] = "1", // no main server; the link just keeps retrying
     ["GameServer:MainServer:ReconnectDelay"] = "01:00:00",
+    ["GameServer:WebSocket:Enabled"] = "true", // for the browser client
+    ["GameServer:WebSocket:Port"] = "0",
 });
 builder.Services.AddOptions<GameServerOptions>().Bind(builder.Configuration.GetSection(GameServerOptions.SectionName));
 builder.Services.AddGameServer();
@@ -62,7 +64,8 @@ if (fresh)
     await SampleWorld.CreateAccountAsync(listeningPort);
 }
 
-Console.WriteLine($"Ready port={listeningPort} login=dev password=dev data={dataDirectory}");
+var webSocketPort = await host.Services.GetRequiredService<WebSocketListener>().ListeningPort.WaitAsync(TimeSpan.FromSeconds(10));
+Console.WriteLine($"Ready port={listeningPort} ws=ws://127.0.0.1:{webSocketPort}/game login=dev password=dev data={dataDirectory}");
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {

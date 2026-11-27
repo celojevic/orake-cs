@@ -207,7 +207,8 @@ resolution chosen in the options) image that is scaled to the window.
 Without the game's art (it isn't in this repository) every texture is a generated placeholder grid, so the client runs
 and can be tested anywhere. For testing:
 
-- `dotnet run --project tools/Orake.DevServer` starts a game server on a temporary sample world and prints its port;
+- `dotnet run --project tools/Orake.DevServer` starts a game server on a temporary sample world and prints its port
+  and WebSocket URL (for the browser client's `ws=`);
   the account `dev`/`dev` has a character ready.
 - `--login dev --password dev --character 1` logs in and enters the world; `--screenshot out.png --screenshot-after 2`
   saves the screen and exits (without `--character`, it waits on the character screen instead);
@@ -223,14 +224,17 @@ game server's settings, port 8467 by default). The art isn't part of the app: `s
 app together with a local `Data Files` folder.
 
 ```
-dotnet run --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
+dotnet run -c Release --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
 ```
 
-Then open `http://localhost:5747/`. Query string options match the desktop command line without the dashes, e.g.
+Then open `http://localhost:5747/`. Use a Release build: in the browser .NET is interpreted, and a Debug build is
+about six times slower (6 instead of 40 frames per second in Firefox). Query string options match the desktop command line without the dashes, e.g.
 `?login=dev&password=dev&character=1`; `ws=ws://host:8467/game` picks the server (by default port 8467 on the host
 that served the page).
 
-- Game files are fetched when first used, one synchronous request each (the game reads them in the middle of a
+- The content cache (`cache\`, thousands of small records the client reads all at start-up) and the `.ini` files
+  come in one zip, `data/preload.zip`, before the game starts.
+- Other game files are fetched when first used, one synchronous request each (the game reads them in the middle of a
   frame), so a new area can stutter briefly the first time. `data/files.txt` lists what exists, so checking for a
   file costs nothing.
 - Downloaded maps and content are kept in memory for the session; options and key bindings are kept in the

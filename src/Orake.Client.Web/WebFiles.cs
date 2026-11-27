@@ -24,6 +24,7 @@ public sealed class WebFiles : IClientFiles
     private readonly string _dataPrefix;
     private readonly Dictionary<string, string> _served = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]?> _written = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte[]> _preloaded = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="manifest">The served files, one path per line, relative to the data directory.</param>
     public WebFiles(IJSInProcessRuntime js, Uri baseUri, string dataDirectory, string manifest)
@@ -40,6 +41,12 @@ public sealed class WebFiles : IClientFiles
             }
         }
     }
+
+    /// <summary>
+    /// Files fetched ahead of time (the host's <c>data/preload.zip</c>: the content cache the client reads all at once
+    /// on start-up, which would otherwise be thousands of requests), keyed by path relative to the data directory.
+    /// </summary>
+    public void Preload(string relativePath, byte[] bytes) => _preloaded[relativePath.Replace('\\', '/')] = bytes;
 
     public bool Exists(string path)
     {
@@ -61,6 +68,11 @@ public sealed class WebFiles : IClientFiles
         }
 
         var served = ServedPath(key) ?? throw new FileNotFoundException($"No such file: {path}", path);
+        if (_preloaded.TryGetValue(served, out bytes))
+        {
+            return bytes;
+        }
+
         return _js.Invoke<byte[]?>("orakeFiles.read", Url(served).ToString())
             ?? throw new IOException($"Could not download {served}.");
     }

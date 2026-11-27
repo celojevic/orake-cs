@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Orake.Client.Platform;
@@ -38,7 +39,19 @@ public partial class Index
         {
             var manifest = await Http.GetStringAsync("data/files.txt");
             var js = (IJSInProcessRuntime)Js;
-            ClientPlatform.Files = new WebFiles(js, new Uri(Navigation.BaseUri), DataDirectory, manifest);
+            var files = new WebFiles(js, new Uri(Navigation.BaseUri), DataDirectory, manifest);
+            using (var zip = new ZipArchive(new MemoryStream(await Http.GetByteArrayAsync("data/preload.zip"))))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    using var stream = entry.Open();
+                    var bytes = new byte[entry.Length];
+                    stream.ReadExactly(bytes);
+                    files.Preload(entry.FullName, bytes);
+                }
+            }
+
+            ClientPlatform.Files = files;
             ClientPlatform.OpenUrl = url => js.InvokeVoid("open", url, "_blank");
 
             var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
@@ -51,7 +64,7 @@ public partial class Index
 
             _options = options;
         }
-        catch (Exception ex) when (ex is HttpRequestException or ArgumentException or FormatException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or ArgumentException or FormatException)
         {
             _error = $"Could not start the game: {ex.Message}";
         }
