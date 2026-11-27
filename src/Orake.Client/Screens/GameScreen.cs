@@ -64,13 +64,16 @@ public sealed class GameScreen : IScreen
         var camera = _context.Camera;
         r.Begin();
         Map.DrawPanorama();
+        Map.DrawGroundLayers();
+
+        // VB6 drew each event right after its tile's ground, so later tiles' ground could cover any part sticking
+        // out of its own tile; now every event is on top of the ground.
         for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
         {
             for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
             {
                 if (Camera.IsValidMapPoint(state, x, y))
                 {
-                    Map.DrawGround(x, y);
                     Entities.DrawEvent(x, y);
                 }
             }
@@ -86,16 +89,7 @@ public sealed class GameScreen : IScreen
 
         Entities.DrawProjectiles();
         Entities.DrawAnimations(1);
-        for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
-        {
-            for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
-            {
-                if (Camera.IsValidMapPoint(state, x, y))
-                {
-                    Map.DrawFringe(x, y);
-                }
-            }
-        }
+        Map.DrawFringeLayers();
 
         Map.DrawWeather();
         Map.DrawFog();

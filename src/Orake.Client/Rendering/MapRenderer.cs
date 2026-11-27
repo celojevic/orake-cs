@@ -126,33 +126,67 @@ public sealed partial class MapRenderer
         R.RenderTexture(pano, ParallaxX + R.ScreenWidth - 1, 0, 0, 0, R.ScreenWidth, R.ScreenHeight, pano.Width, pano.Height);
     }
 
-    /// <summary>VB6 <c>DrawMapTile</c>: ground, mask and mask 2.</summary>
-    public void DrawGround(int x, int y)
+    /// <summary>
+    /// VB6 <c>DrawMapTile</c> (ground, mask and mask 2) for every tile in view. VB6 drew all three layers of one tile
+    /// before the next tile; this draws one layer across the view at a time. Tiles of a layer never overlap, so the
+    /// picture is the same, but a layer mostly comes from one tileset, so the sprite batch switches textures (and
+    /// issues draw calls) a few times instead of once or twice per tile. That matters in the browser, where every
+    /// draw call goes through JavaScript.
+    /// </summary>
+    public void DrawGroundLayers()
     {
-        var tile = _context.State.Map.Tiles[x, y];
         for (var layer = (int)MapLayer.Ground; layer <= (int)MapLayer.Mask2; layer++)
         {
-            // An opened door: an event tile that blocks until opened (MapKey) hides its mask. VB6 left the whole
-            // routine here, so mask 2 is hidden too.
-            if (layer == (int)MapLayer.Mask && RenderState(x, y, layer) == Rendering.Autotiles.RenderStateNormal && IsOpenedEventTile(tile))
-            {
-                return;
-            }
-
-            DrawLayer(tile, layer, x, y);
+            DrawLayerInView(layer, layer >= (int)MapLayer.Mask);
         }
     }
 
-    /// <summary>VB6 <c>DrawMapFringeTile</c> then <c>DrawRoof</c> for the tile.</summary>
-    public void DrawFringe(int x, int y)
+    /// <summary>VB6 <c>DrawMapFringeTile</c> then <c>DrawRoof</c>, for every tile in view, a layer at a time (see <see cref="DrawGroundLayers"/>).</summary>
+    public void DrawFringeLayers()
     {
-        var tile = _context.State.Map.Tiles[x, y];
         for (var layer = (int)MapLayer.Fringe; layer <= (int)MapLayer.Fringe2; layer++)
         {
-            DrawLayer(tile, layer, x, y);
+            DrawLayerInView(layer, hideOnOpenedDoor: false);
         }
 
-        DrawRoof(x, y);
+        var camera = _context.Camera;
+        for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
+        {
+            for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
+            {
+                if (Camera.IsValidMapPoint(_context.State, x, y))
+                {
+                    DrawRoof(x, y);
+                }
+            }
+        }
+    }
+
+    private void DrawLayerInView(int layer, bool hideOnOpenedDoor)
+    {
+        var camera = _context.Camera;
+        var state = _context.State;
+        for (var x = camera.ViewLeft; x <= camera.ViewRight; x++)
+        {
+            for (var y = camera.ViewTop; y <= camera.ViewBottom; y++)
+            {
+                if (!Camera.IsValidMapPoint(state, x, y))
+                {
+                    continue;
+                }
+
+                var tile = state.Map.Tiles[x, y];
+
+                // An opened door: an event tile that blocks until opened (MapKey) hides its mask. VB6 left the whole
+                // routine there, so mask 2 is hidden too.
+                if (hideOnOpenedDoor && RenderState(x, y, (int)MapLayer.Mask) == Rendering.Autotiles.RenderStateNormal && IsOpenedEventTile(tile))
+                {
+                    continue;
+                }
+
+                DrawLayer(tile, layer, x, y);
+            }
+        }
     }
 
     /// <summary>
