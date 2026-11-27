@@ -55,6 +55,15 @@ public sealed class ClientOptions
     /// </summary>
     public Microsoft.Xna.Framework.Point? Hover { get; set; }
 
+    /// <summary>No sound or music at all (<c>--mute</c>), for automated test runs.</summary>
+    public bool Mute { get; set; }
+
+    /// <summary>Log the frame rate and frame time every 2 seconds (<c>--perf</c>).</summary>
+    public bool Perf { get; set; }
+
+    /// <summary>Don't wait for the display's refresh (<c>--no-vsync</c>), to see how fast the client can go.</summary>
+    public bool NoVsync { get; set; }
+
     public static ClientOptions Parse(string[] args)
     {
         var options = new ClientOptions();
@@ -75,6 +84,9 @@ public sealed class ClientOptions
                 case "--width": options.Width = int.Parse(Next()); options.SizeGiven = true; break;
                 case "--height": options.Height = int.Parse(Next()); options.SizeGiven = true; break;
                 case "--open-window": options.OpenWindows = Next(); break;
+                case "--perf": options.Perf = true; break;
+                case "--mute": options.Mute = true; break;
+                case "--no-vsync": options.NoVsync = true; break;
                 case "--hover":
                     var xy = Next().Split(',');
                     options.Hover = new Microsoft.Xna.Framework.Point(int.Parse(xy[0]), int.Parse(xy[1]));

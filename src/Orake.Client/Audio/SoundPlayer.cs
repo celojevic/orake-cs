@@ -26,11 +26,25 @@ public sealed class SoundPlayer : IDisposable
         _log = log;
     }
 
+    private bool _soundEnabled = true;
+    private bool _musicEnabled = true;
+
+    /// <summary>Nothing plays, whatever the options say (<see cref="ClientOptions.Mute"/>).</summary>
+    public bool Muted { get; init; }
+
     /// <summary>VB6 <c>Options.Sound</c>.</summary>
-    public bool SoundEnabled { get; set; } = true;
+    public bool SoundEnabled
+    {
+        get => _soundEnabled && !Muted;
+        set => _soundEnabled = value;
+    }
 
     /// <summary>VB6 <c>Options.Music</c>.</summary>
-    public bool MusicEnabled { get; set; } = true;
+    public bool MusicEnabled
+    {
+        get => _musicEnabled && !Muted;
+        set => _musicEnabled = value;
+    }
 
     /// <summary>VB6 <c>soundVol</c> (0-100): scales every effect.</summary>
     public int SoundVolume { get; set; } = 100;

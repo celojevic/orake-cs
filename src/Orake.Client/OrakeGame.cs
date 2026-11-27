@@ -32,6 +32,9 @@ public sealed class OrakeGame : Game
     private double _enteredGameAt = -1;
     private double _characterScreenAt = -1;
     private double _clock;
+    private readonly System.Diagnostics.Stopwatch _perfWatch = new();
+    private double _perfUpdateMs, _perfDrawMs, _perfWindowMs;
+    private int _perfFrames;
 
     public OrakeGame(ClientOptions options)
     {
@@ -40,9 +43,14 @@ public sealed class OrakeGame : Game
         {
             PreferredBackBufferWidth = options.Width,
             PreferredBackBufferHeight = options.Height,
-            SynchronizeWithVerticalRetrace = true,
-            GraphicsProfile = GraphicsProfile.HiDef, // some tilesets are wider than Reach's 2048 pixels
+            SynchronizeWithVerticalRetrace = !options.NoVsync,
+            GraphicsProfile = GraphicsProfile.HiDef, // some tilesets are taller than Reach's 2048 pixels
         };
+
+        // One update per drawn frame, as fast as the display refreshes (VB6 ran its loop uncapped too). Movement,
+        // animations and timers advance by the elapsed time, so the frame rate doesn't change the game's speed.
+        IsFixedTimeStep = false;
+        InactiveSleepTime = TimeSpan.Zero; // the world keeps moving when the window loses focus
         IsMouseVisible = true; // starts on the menu (see Update)
         Window.AllowUserResizing = true;
         Window.Title = "Orake Classic";
@@ -75,7 +83,13 @@ public sealed class OrakeGame : Game
             ScreenWidth = _options.Width,
             ScreenHeight = _options.Height,
         };
-        _sound = new SoundPlayer(_options.DataDirectory, Log);
+        _sound = new SoundPlayer(_options.DataDirectory, Log) { Muted = _options.Mute };
+        if (_options.Mute)
+        {
+            Microsoft.Xna.Framework.Audio.SoundEffect.MasterVolume = 0;
+            Microsoft.Xna.Framework.Media.MediaPlayer.IsMuted = true;
+        }
+
         _client = new GameClient(cache: new FileClientCache(_options.DataDirectory, Log), log: Log);
         _context = new ClientContext(_options, _client, renderer, _input, _sound) { Log = Log };
         _context.Camera.Resize(_options.Width, _options.Height);
@@ -132,6 +146,7 @@ public sealed class OrakeGame : Game
 
     protected override void Update(GameTime gameTime)
     {
+        _perfWatch.Restart();
         _clock += gameTime.ElapsedGameTime.TotalMilliseconds;
         _context.Tick = (long)_clock;
         _client.ProcessIncoming();
@@ -158,10 +173,12 @@ public sealed class OrakeGame : Game
         }
 
         base.Update(gameTime);
+        _perfUpdateMs += _perfWatch.Elapsed.TotalMilliseconds;
     }
 
     protected override void Draw(GameTime gameTime)
     {
+        _perfWatch.Restart();
         GraphicsDevice.SetRenderTarget(_target);
         _screen.Draw(gameTime);
         if (_screen == _game && _messages.Visible)
@@ -180,6 +197,30 @@ public sealed class OrakeGame : Game
 
         TakeScreenshotIfDue();
         base.Draw(gameTime);
+        _perfDrawMs += _perfWatch.Elapsed.TotalMilliseconds;
+        ReportPerformance(gameTime);
+    }
+
+    /// <summary>With <see cref="ClientOptions.Perf"/>, logs the frame rate and where the frame time goes every 2 seconds.</summary>
+    private void ReportPerformance(GameTime gameTime)
+    {
+        if (!_options.Perf)
+        {
+            return;
+        }
+
+        _perfFrames++;
+        _perfWindowMs += gameTime.ElapsedGameTime.TotalMilliseconds;
+        if (_perfWindowMs < 2000)
+        {
+            return;
+        }
+
+        var metrics = GraphicsDevice.Metrics;
+        Log($"perf: {_perfFrames * 1000 / _perfWindowMs:0.0} fps, update {_perfUpdateMs / _perfFrames:0.00} ms, draw {_perfDrawMs / _perfFrames:0.00} ms, " +
+            $"{metrics.DrawCount} draw calls, {metrics.SpriteCount} sprites, {metrics.TextureCount} texture changes (last frame)");
+        _perfFrames = 0;
+        _perfWindowMs = _perfUpdateMs = _perfDrawMs = 0;
     }
 
     private void TakeScreenshotIfDue()
