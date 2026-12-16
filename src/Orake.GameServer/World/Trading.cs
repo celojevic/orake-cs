@@ -422,7 +422,14 @@ public sealed class TradeService
         return false;
     }
 
-    private sealed record TradedItem(int ItemNum, int Value, RandomItemStats Random);
+    private sealed class TradedItem(int itemNum, int value, RandomItemStats random)
+    {
+        public int ItemNum { get; } = itemNum;
+
+        public int Value { get; } = value;
+
+        public RandomItemStats Random { get; } = random;
+    }
 
     /// <summary>VB6 <c>TakeInvSlot</c> for every offer: stackables lose the amount, other items the whole slot.</summary>
     private List<TradedItem> TakeOffers(ClientSession owner)

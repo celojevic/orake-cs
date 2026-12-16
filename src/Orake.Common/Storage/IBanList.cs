@@ -1,7 +1,12 @@
 namespace Orake.Common.Storage;
 
 /// <summary>One entry of the old ban list: the banned IP and who banned it.</summary>
-public sealed record BanListEntry(string Ip, string BannedBy);
+public sealed class BanListEntry(string ip, string bannedBy)
+{
+    public string Ip { get; } = ip;
+
+    public string BannedBy { get; } = bannedBy;
+}
 
 /// <summary>
 /// The old ban list (VB6 <c>banlist.txt</c>) that admins can view and destroy. Current bans live in

@@ -1,11 +1,26 @@
 namespace Orake.Common.Storage;
 
 /// <summary>A redeemable code that grants an item. Slots are numbered 1..<see cref="IRedeemCodeStore.Capacity"/>.</summary>
-public sealed record RedeemCode(int ItemNum, int ItemValue, string Code)
+public sealed class RedeemCode(int itemNum, int itemValue, string code) : IEquatable<RedeemCode>
 {
-    public static readonly RedeemCode Empty = new(0, 0, string.Empty);
+    public static RedeemCode Empty => new(0, 0, string.Empty);
+
+    public int ItemNum { get; } = itemNum;
+
+    public int ItemValue { get; } = itemValue;
+
+    public string Code { get; } = code;
 
     public bool IsEmpty => string.IsNullOrWhiteSpace(Code);
+
+    public bool Equals(RedeemCode? other) =>
+        other is not null && ItemNum == other.ItemNum && ItemValue == other.ItemValue && Code == other.Code;
+
+    public override bool Equals(object? obj) => Equals(obj as RedeemCode);
+
+    public override int GetHashCode() => (ItemNum * 397) ^ ItemValue ^ Code.GetHashCode();
+
+    public override string ToString() => $"RedeemCode {{ ItemNum = {ItemNum}, ItemValue = {ItemValue}, Code = {Code} }}";
 }
 
 /// <summary>

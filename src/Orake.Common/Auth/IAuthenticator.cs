@@ -8,7 +8,14 @@ namespace Orake.Common.Auth;
 /// <param name="MacAddress">Client-reported MAC address (used for bans).</param>
 /// <param name="HardwareId">Client-reported hard disk id (used for bans).</param>
 /// <param name="RemoteIp">The connection's IP address.</param>
-public sealed record Credentials(string Login, string Password, string MacAddress, string HardwareId, string RemoteIp);
+public sealed class Credentials(string login, string password, string macAddress, string hardwareId, string remoteIp)
+{
+    public string Login { get; } = login;
+    public string Password { get; } = password;
+    public string MacAddress { get; } = macAddress;
+    public string HardwareId { get; } = hardwareId;
+    public string RemoteIp { get; } = remoteIp;
+}
 
 public enum AuthStatus
 {
@@ -21,9 +28,13 @@ public enum AuthStatus
     Unavailable,
 }
 
-public sealed record AuthResult(AuthStatus Status, string? Detail = null)
+public sealed class AuthResult(AuthStatus status, string? detail = null)
 {
-    public static readonly AuthResult Ok = new(AuthStatus.Success);
+    public static AuthResult Ok => new(AuthStatus.Success);
+
+    public AuthStatus Status { get; } = status;
+
+    public string? Detail { get; } = detail;
 
     public bool Succeeded => Status == AuthStatus.Success;
 }

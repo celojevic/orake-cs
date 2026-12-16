@@ -51,8 +51,8 @@ public sealed class Phase2UnitTests : IDisposable
 
         Assert.Equal(AuthStatus.LoginTaken, (await auth.RegisterAsync(credentials, "", new Account())).Status);
         Assert.True((await auth.AuthenticateAsync(credentials)).Succeeded);
-        Assert.Equal(AuthStatus.InvalidCredentials, (await auth.AuthenticateAsync(credentials with { Password = "nope" })).Status);
-        Assert.Equal(AuthStatus.InvalidCredentials, (await auth.AuthenticateAsync(credentials with { Login = "nobody" })).Status);
+        Assert.Equal(AuthStatus.InvalidCredentials, (await auth.AuthenticateAsync(new Credentials("dave", "nope", "", "", "127.0.0.1"))).Status);
+        Assert.Equal(AuthStatus.InvalidCredentials, (await auth.AuthenticateAsync(new Credentials("nobody", "pass123", "", "", "127.0.0.1"))).Status);
     }
 
     [Theory]

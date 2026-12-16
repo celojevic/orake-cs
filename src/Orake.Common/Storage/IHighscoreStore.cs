@@ -4,7 +4,12 @@ namespace Orake.Common.Storage;
 /// One character's row in the highscore table (VB6 <c>tblHighscores</c>): the character name and a value per
 /// column, keyed by the VB6 column names ("Combat Level", "Attack" ... "Slayer", "Total Stats").
 /// </summary>
-public sealed record HighscoreEntry(string CharacterName, IReadOnlyDictionary<string, int> Values);
+public sealed class HighscoreEntry(string characterName, IReadOnlyDictionary<string, int> values)
+{
+    public string CharacterName { get; } = characterName;
+
+    public IReadOnlyDictionary<string, int> Values { get; } = values;
+}
 
 /// <summary>The highscore table (VB6 SaveHighscore / LoadHighscore).</summary>
 public interface IHighscoreStore
