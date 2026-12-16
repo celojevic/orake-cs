@@ -1,6 +1,6 @@
-using System.IO.Compression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
+using Orake.Client.WebHost;
 
 // Serves the browser client (Orake.Client.Web) and a game's "Data Files" folder under /data, with the list of its
 // files at /data/files.txt and the small files the client reads all at start-up (the content cache and .ini files) in
@@ -8,6 +8,7 @@ using Microsoft.Extensions.FileProviders;
 //   dotnet run --project src/Orake.Client.WebHost -- --data "<game folder>\Data Files" --urls http://localhost:5747
 // With --app "<folder>", the client is served from that folder instead of the build output: the wwwroot of
 // `dotnet publish src/Orake.Client.Web -c Release`, which is compiled ahead of time and several times faster.
+// With --export "<folder>", writes files.txt and preload.zip there for hosting the data elsewhere, then exits.
 var appFolder = Array.IndexOf(args, "--app") is var appIndex and >= 0 && appIndex + 1 < args.Length ? FindFolder(args[appIndex + 1]) : null;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, WebRootPath = appFolder });
 if (appFolder is null)
@@ -28,28 +29,16 @@ if (string.IsNullOrWhiteSpace(data) || !Directory.Exists(data))
 }
 
 data = Path.GetFullPath(data);
-var manifest = string.Join('\n', Directory
-    .EnumerateFiles(data, "*", SearchOption.AllDirectories)
-    .Select(file => Path.GetRelativePath(data, file).Replace('\\', '/'))
-    .Order(StringComparer.OrdinalIgnoreCase));
-
-// The client reads every cached item, NPC, quest... record when it starts: thousands of files of a few KB each.
-var preload = new Lazy<byte[]>(() =>
+if (builder.Configuration["export"] is { Length: > 0 } export)
 {
-    using var buffer = new MemoryStream();
-    using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
-    {
-        foreach (var relative in manifest.Split('\n'))
-        {
-            if (relative.StartsWith("cache/", StringComparison.OrdinalIgnoreCase) || (!relative.Contains('/') && relative.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)))
-            {
-                zip.CreateEntryFromFile(Path.Combine(data, relative), relative, CompressionLevel.Fastest);
-            }
-        }
-    }
+    DataFiles.Export(data, Path.GetFullPath(export));
+    Console.WriteLine($"Wrote files.txt, preload.zip and upload.txt to {Path.GetFullPath(export)}");
+    return 0;
+}
 
-    return buffer.ToArray();
-});
+var files = DataFiles.List(data, publishing: false);
+var manifest = string.Join('\n', files);
+var preload = new Lazy<byte[]>(() => DataFiles.Preload(data, files));
 
 var app = builder.Build();
 app.UseBlazorFrameworkFiles();
@@ -67,7 +56,7 @@ app.UseStaticFiles(new StaticFileOptions
     DefaultContentType = "application/octet-stream",
 });
 app.MapFallbackToFile("index.html");
-app.Logger.LogInformation("Serving {Count} game files from {Folder}", manifest.Count(c => c == '\n') + 1, data);
+app.Logger.LogInformation("Serving {Count} game files from {Folder}", files.Count, data);
 app.Run();
 return 0;
 
