@@ -16,7 +16,7 @@ public sealed class Party
     public void Clear()
     {
         Leader = 0;
-        Array.Clear(Members);
+        Array.Clear(Members, 0, Members.Length);
         MemberCount = 0;
     }
 }
@@ -407,7 +407,7 @@ public sealed class PartyService
     private static void CountMembers(Party party)
     {
         var members = party.Members.Skip(1).Where(m => m > 0).ToList();
-        Array.Clear(party.Members);
+        Array.Clear(party.Members, 0, party.Members.Length);
         for (var i = 0; i < members.Count; i++)
         {
             party.Members[i + 1] = members[i];

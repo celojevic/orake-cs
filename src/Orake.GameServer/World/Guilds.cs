@@ -123,7 +123,7 @@ public sealed class GuildService
     {
         var ids = new HashSet<int>(_disbandedIds);
         ids.UnionWith(_slots.OfType<Guild>().Select(g => g.FileId));
-        return ids;
+        return ids.ToArray();
     }
 
     public bool IsDisbanded(int fileId) => _disbandedIds.Contains(fileId);

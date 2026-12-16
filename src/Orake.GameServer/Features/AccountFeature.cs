@@ -91,7 +91,7 @@ public sealed class AccountFeature : IGameFeature
 
     /// <summary>VB6 <c>isAlphaNumeric</c>: letters, digits, spaces and underscores; empty is not allowed.</summary>
     public static bool IsValidName(string name) =>
-        name.Length > 0 && name.All(c => c == ' ' || c == '_' || char.IsAsciiLetterOrDigit(c));
+        name.Length > 0 && name.All(c => c == ' ' || c == '_' || c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9');
 
     private void Alert(ClientSession session, string message, bool close = false) => _clients.AlertMsg(session, message, close);
 
@@ -125,7 +125,7 @@ public sealed class AccountFeature : IGameFeature
             return;
         }
 
-        if (!name.All(c => c == ' ' || c == '_' || char.IsAsciiLetterOrDigit(c)))
+        if (!name.All(c => c == ' ' || c == '_' || c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9'))
         {
             Alert(session, InvalidNameMessage, close: true);
             return;

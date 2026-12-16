@@ -9,10 +9,12 @@ namespace Orake.Storage.LegacyFiles;
 /// </summary>
 public sealed class LegacyFileLayout
 {
+#if !NETFRAMEWORK
     public LegacyFileLayout(string dataDirectory)
         : this(dataDirectory, new DiskFileSystem())
     {
     }
+#endif
 
     public LegacyFileLayout(string dataDirectory, ILegacyFileSystem files)
     {

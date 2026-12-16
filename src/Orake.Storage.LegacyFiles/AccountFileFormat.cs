@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Orake.Common.Game;
 using Orake.Common.Persistence;
 
@@ -102,7 +103,7 @@ public static class AccountFileFormat
                 return false;
             }
 
-            position += 2 + BitConverter.ToUInt16(data.Slice(position, 2));
+            position += 2 + BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(position, 2));
         }
 
         position += 1 + 1 + 1 + 4 + GameConstants.EmailLength + (GameConstants.MaxPlayerFriends * GameConstants.AccountLength);

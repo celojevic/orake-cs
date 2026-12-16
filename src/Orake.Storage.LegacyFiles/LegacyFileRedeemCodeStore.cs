@@ -12,10 +12,12 @@ public sealed class LegacyFileRedeemCodeStore : InMemoryRedeemCodeStore
 {
     private readonly LegacyFileLayout _layout;
 
+#if !NETFRAMEWORK
     public LegacyFileRedeemCodeStore(string dataDirectory, int capacity)
         : this(new LegacyFileLayout(dataDirectory), capacity)
     {
     }
+#endif
 
     public LegacyFileRedeemCodeStore(LegacyFileLayout layout, int capacity)
         : base(capacity)

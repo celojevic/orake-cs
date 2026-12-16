@@ -163,7 +163,7 @@ public sealed class AdminFeature : IGameFeature
     /// <summary>VB6 <c>Val(GetVar(...))</c>.</summary>
     private static int Val(string value)
     {
-        var digits = new string(value.Trim().TakeWhile((c, i) => char.IsAsciiDigit(c) || (i == 0 && c is '-' or '+')).ToArray());
+        var digits = new string(value.Trim().TakeWhile((c, i) => c is >= '0' and <= '9' || (i == 0 && c is '-' or '+')).ToArray());
         return int.TryParse(digits, out var result) ? result : 0;
     }
 

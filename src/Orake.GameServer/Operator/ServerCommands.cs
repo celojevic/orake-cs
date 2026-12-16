@@ -222,7 +222,7 @@ public sealed class ServerCommands
         $"Main server: {(_mainServer.IsConnected ? $"connected (slot {_mainServer.ServerIndex}, ping {_mainServer.LastPingMs} ms)" : "not connected")}, " +
             $"{_mainServer.Online.Count(p => !p.IsEmpty)} online network-wide",
         $"Content: {_content.Summary()}",
-        $"Client packets ported: {_router.Handled.Count} of {Enum.GetValues<ClientPacket>().Length}",
+        $"Client packets ported: {_router.Handled.Count} of {Enum.GetValues(typeof(ClientPacket)).Length}",
     ]);
 
     private Task<IReadOnlyList<string>> PlayersAsync() => _loop.InvokeAsync<IReadOnlyList<string>>(() =>
@@ -721,10 +721,10 @@ public sealed class ServerCommands
         if (args.Length > 1 && int.TryParse(args[^1], out var wanted))
         {
             top = Math.Clamp(wanted, 1, 1000);
-            columnWords = args[..^1];
+            columnWords = args.Take(args.Length - 1).ToArray();
         }
 
-        var column = string.Join(' ', columnWords);
+        var column = string.Join(" ", columnWords);
         var rows = await _highscoreStore.TopAsync(column, top, cancellationToken);
         if (rows is null)
         {
@@ -746,7 +746,7 @@ public sealed class ServerCommands
         }
 
         var login = args[0];
-        var edit = ParseAccountEdit(args.Length > 1 ? args[1].ToLowerInvariant() : "show", args.Length > 2 ? args[2..] : []);
+        var edit = ParseAccountEdit(args.Length > 1 ? args[1].ToLowerInvariant() : "show", args.Skip(2).ToArray());
         return await await _loop.InvokeAsync(() => EditAccountAsync(login, edit, cancellationToken));
     }
 
@@ -861,7 +861,7 @@ public sealed class ServerCommands
                 }) { NeedsBanks = true };
 
             case "char" when p.Length >= 3:
-                return ParseCharacterEdit(ParseNumber(p[0], 1, GameConstants.MaxPlayerCharacters, "character"), p[1].ToLowerInvariant(), p[2..]);
+                return ParseCharacterEdit(ParseNumber(p[0], 1, GameConstants.MaxPlayerCharacters, "character"), p[1].ToLowerInvariant(), p.Skip(2).ToArray());
 
             default:
                 throw new CommandException($"Unknown or incomplete account command '{action}'. Type 'help'.");

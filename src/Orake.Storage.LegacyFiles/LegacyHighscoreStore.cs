@@ -53,10 +53,10 @@ public sealed class LegacyHighscoreStore : IHighscoreStore
             rows.Add(row);
 
             var text = new StringBuilder();
-            text.Append(string.Join('\t', columns)).Append("\r\n");
+            text.Append(string.Join("\t", columns)).Append("\r\n");
             foreach (var r in rows)
             {
-                text.Append(string.Join('\t', columns.Select(c => Clean(r.GetValueOrDefault(c) ?? string.Empty)))).Append("\r\n");
+                text.Append(string.Join("\t", columns.Select(c => Clean(r.GetValueOrDefault(c) ?? string.Empty)))).Append("\r\n");
             }
 
             await _layout.WriteTextAsync(FilePath, text.ToString(), cancellationToken);

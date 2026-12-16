@@ -12,7 +12,10 @@ public class InMemoryRedeemCodeStore : IRedeemCodeStore
     public InMemoryRedeemCodeStore(int capacity)
     {
         _codes = new RedeemCode[capacity + 1];
-        Array.Fill(_codes, RedeemCode.Empty);
+        for (var i = 0; i < _codes.Length; i++)
+        {
+            _codes[i] = RedeemCode.Empty;
+        }
     }
 
     public int Capacity => _codes.Length - 1;
@@ -27,7 +30,10 @@ public class InMemoryRedeemCodeStore : IRedeemCodeStore
     public async Task SetAsync(int slot, RedeemCode code, CancellationToken cancellationToken = default)
     {
         ValidateSlot(slot);
-        ArgumentNullException.ThrowIfNull(code);
+        if (code is null)
+        {
+            throw new ArgumentNullException(nameof(code));
+        }
         await EnsureLoadedAsync(cancellationToken);
         await _lock.WaitAsync(cancellationToken);
         try

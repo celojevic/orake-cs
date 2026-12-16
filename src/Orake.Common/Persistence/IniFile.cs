@@ -163,10 +163,10 @@ public static class VbConvert
 
         var sawDigit = false;
         var sawDot = false;
-        while (end < compact.Length && (char.IsAsciiDigit(compact[end]) || (compact[end] == '.' && !sawDot)))
+        while (end < compact.Length && (compact[end] is >= '0' and <= '9' || (compact[end] == '.' && !sawDot)))
         {
             sawDot |= compact[end] == '.';
-            sawDigit |= char.IsAsciiDigit(compact[end]);
+            sawDigit |= compact[end] is >= '0' and <= '9';
             end++;
         }
 

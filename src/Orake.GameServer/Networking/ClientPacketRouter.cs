@@ -19,7 +19,7 @@ public sealed class ClientPacketRouter
         _logger = logger;
     }
 
-    public IReadOnlyCollection<ClientPacket> Handled => _handlers.Keys;
+    public IReadOnlyCollection<ClientPacket> Handled => _handlers.Keys.ToArray();
 
     public void Register(ClientPacket id, Func<ClientSession, PacketReader, Task> handler)
     {

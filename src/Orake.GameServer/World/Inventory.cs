@@ -224,7 +224,7 @@ public sealed class Inventory
         stats.Damage = 0;
         stats.Speed = 0;
         stats.Rarity = 0;
-        Array.Clear(stats.Stats);
+        Array.Clear(stats.Stats, 0, stats.Stats.Length);
     }
 
     public static void CopyRandom(RandomItemStats from, RandomItemStats to)

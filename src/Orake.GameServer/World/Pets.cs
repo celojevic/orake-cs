@@ -190,7 +190,7 @@ public sealed class PetService : IGameTicker
         pet.AttackBehaviour = Guard;
 
         // VB6 copied the stats (definition or owner's) and then zeroed them all, so pets fight with 0 stats.
-        Array.Clear(pet.Stats);
+        Array.Clear(pet.Stats, 0, pet.Stats.Length);
         SendPlayerData(owner);
     }
 
