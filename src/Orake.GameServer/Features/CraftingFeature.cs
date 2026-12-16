@@ -17,7 +17,7 @@ public sealed class CraftingFeature : IGameFeature
     /// <summary>VB6 MAX_COUNT: the largest ingredient/product count and production run.</summary>
     private const int MaxCount = 1500;
 
-    private static readonly string[] ToolNames = ["Unknown", "Hatchet", "Rod", "Pickaxe", "Sick", "Crafting tools", "Magic Bottle"];
+    private readonly string[] ToolNames = ["Unknown", "Hatchet", "Rod", "Pickaxe", "Sick", "Crafting tools", "Magic Bottle"];
 
     private readonly GameContent _content;
     private readonly GamePackets _packets;

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
 
 namespace Orake.Common.Persistence;
 
@@ -17,7 +16,6 @@ namespace Orake.Common.Persistence;
 /// </summary>
 public sealed class Vb6MemoryWriter : IVb6Visitor
 {
-    private static readonly ConcurrentDictionary<Type, int> AlignmentCache = new();
     private readonly List<byte> _bytes = new(1024);
 
     public bool IsReading => false;
@@ -118,13 +116,12 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
     }
 
     /// <summary>The largest member alignment of a record type (1, 2 or 4).</summary>
-    internal static int AlignmentOf(IVb6Record record) =>
-        AlignmentCache.GetOrAdd(record.GetType(), _ =>
-        {
-            var probe = new AlignmentProbe();
-            record.Visit(probe);
-            return probe.Alignment;
-        });
+    internal static int AlignmentOf(IVb6Record record)
+    {
+        var probe = new AlignmentProbe();
+        record.Visit(probe);
+        return probe.Alignment;
+    }
 
     private sealed class AlignmentProbe : IVb6Visitor
     {
@@ -250,15 +247,8 @@ public sealed class Vb6MemoryReader : IVb6Visitor
 internal static class Vb6Ansi
 {
     // Unicode for bytes 0x80-0x9F in code page 1252; the five undefined bytes map to themselves.
-    private static readonly char[] HighControls = Array.ConvertAll(
-        new ushort[]
-        {
-            0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-            0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
-            0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-            0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
-        },
-        c => (char)c);
+    private const string HighControls =
+        "\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178";
 
     public static char ToUnicode(char ansi) => ansi is >= (char)0x80 and <= (char)0x9F ? HighControls[ansi - 0x80] : ansi;
 
@@ -270,7 +260,7 @@ internal static class Vb6Ansi
             return unicode;
         }
 
-        var index = Array.IndexOf(HighControls, unicode);
+        var index = HighControls.IndexOf(unicode);
         return index >= 0 ? (char)(0x80 + index) : '?';
     }
 }

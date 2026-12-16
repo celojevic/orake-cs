@@ -474,7 +474,7 @@ public sealed class PetService : IGameTicker
         }
     }
 
-    private static readonly Direction[][] WalkOrders =
+    private readonly Direction[][] WalkOrders =
     [
         [Direction.Up, Direction.Down, Direction.Left, Direction.Right],
         [Direction.Right, Direction.Left, Direction.Down, Direction.Up],
@@ -1663,7 +1663,7 @@ public sealed class PetService : IGameTicker
     // Pet items (VB6 UseItem ITEM_TYPE_PET / ITEM_TYPE_PET_STATS)
     // ---------------------------------------------------------------------------------------------
 
-    private static readonly string[] StatItemNames = ["strength", "endurance", "intelligence", "agility", "willpower"];
+    private readonly string[] StatItemNames = ["strength", "endurance", "intelligence", "agility", "willpower"];
 
     /// <summary>Using a pet item: summons the pet in Data1, or changes a pet stat (Data1 = what, Data2 0/1 = up/down, Data3 = amount).</summary>
     public void UseItem(ClientSession owner, int itemNum)

@@ -1194,9 +1194,9 @@ public sealed partial class Combat
     // Resources
     // ---------------------------------------------------------------------------------------------
 
-    private static readonly Stat[] ResourceSkills = [0, Stat.Woodcutting, Stat.Mining, Stat.Fishing, Stat.Alchemy, Stat.Gathering, Stat.Dungeon, Stat.Slayer];
+    private readonly Stat[] ResourceSkills = [0, Stat.Woodcutting, Stat.Mining, Stat.Fishing, Stat.Alchemy, Stat.Gathering, Stat.Dungeon, Stat.Slayer];
 
-    private static readonly string[] ResourceVerbs =
+    private readonly string[] ResourceVerbs =
     [
         "", "to swing your axe here!", "to swing your pickaxe here!", "to fish here!", "to alchemize this!",
         "to gather here!", "to use this!", "to use this!",

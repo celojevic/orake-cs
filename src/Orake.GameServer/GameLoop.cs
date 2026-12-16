@@ -37,7 +37,7 @@ public sealed class GameLoop : BackgroundService
     }
 
     /// <summary>How often <see cref="IGameTicker.Tick"/> runs.</summary>
-    public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(25);
+    public static TimeSpan TickInterval => TimeSpan.FromMilliseconds(25);
 
     /// <summary>Milliseconds since startup (replaces VB6 <c>GetTick</c>; never wraps).</summary>
     public static long Now => Environment.TickCount64;

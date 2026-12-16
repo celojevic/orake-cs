@@ -27,7 +27,7 @@ public sealed class MapItem
     /// </summary>
     public RandomItemStats RandomStats => _randomStats ??= new RandomItemStats { Prefix = BlankName, Suffix = BlankName };
 
-    private static readonly string BlankName = VbString.ToFixed(string.Empty, GameConstants.NameLength);
+    private static string BlankName => VbString.ToFixed(string.Empty, GameConstants.NameLength);
 
     public void Clear()
     {

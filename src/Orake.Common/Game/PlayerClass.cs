@@ -24,7 +24,7 @@ public sealed class PlayerClass
 
     public int StartSpellCount => StartSpells.Length - 1;
 
-    private static readonly (Stat Stat, string Key)[] IniStats =
+    private static (Stat Stat, string Key)[] IniStats =>
     [
         (Stat.Attack, "Attack"), (Stat.Archery, "Archery"), (Stat.Endurance, "Endurance"), (Stat.Sorcery, "Sorcery"),
         (Stat.Woodcutting, "Woodcutting"), (Stat.Mining, "Mining"), (Stat.Fishing, "Fishing"), (Stat.Crafting, "Crafting"),

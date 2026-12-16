@@ -23,7 +23,7 @@ public sealed class PoisonWarsService : IGameTicker
     private const int GraceMs = 5500;
     private const int RespawnMs = 120_000;
 
-    private static readonly (int X, int Y)[] EntryPoints = [(14, 18), (30, 18), (25, 15), (18, 15), (13, 9), (21, 8), (30, 9)];
+    private readonly (int X, int Y)[] EntryPoints = [(14, 18), (30, 18), (25, 15), (18, 15), (13, 9), (21, 8), (30, 9)];
 
     private readonly ClientSessions _sessions;
     private readonly GameContent _content;

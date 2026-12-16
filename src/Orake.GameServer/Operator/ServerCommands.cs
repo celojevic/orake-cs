@@ -23,7 +23,7 @@ public sealed class ServerCommands
     private const int MaxItemAmount = 2_000_000_000;
     private const int MaxBlessMinutes = 1440;
 
-    private static readonly string[] AccessNames = ["Normal", "Mod", "Mapper", "Developer", "Admin"];
+    private readonly string[] AccessNames = ["Normal", "Mod", "Mapper", "Developer", "Admin"];
 
     private readonly WarnBotService _warnBot;
     private readonly GameLoop _loop;

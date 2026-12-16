@@ -26,11 +26,11 @@ public enum GuildPermission
 public sealed class GuildService
 {
     /// <summary>VB6 <c>Guild_Ranks_Premission_Names</c> (1-based).</summary>
-    public static readonly string[] PermissionNames =
+    public static string[] PermissionNames =>
         ["", "Open Admin", "Can Recruit", "Can Kick", "Can Edit Ranks", "Can Edit Users", "Can Edit Options"];
 
     /// <summary>VB6 <c>Default_Ranks</c>: the permissions of ranks 1-5 in a new guild (1-based).</summary>
-    public static readonly byte[] DefaultRankPermissions = [0, 0, 1, 0, 0, 0, 0];
+    public static byte[] DefaultRankPermissions => [0, 0, 1, 0, 0, 0, 0];
 
     private readonly ClientSessions _sessions;
     private readonly GamePackets _packets;
