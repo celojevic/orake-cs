@@ -491,3 +491,7 @@ $RECYCLE.BIN/
 
 # Published browser client (README: dotnet publish src/Orake.Client.Web -o out/web)
 /out/
+
+# Player.IO SDK, downloaded by tools/PlayerIOSdk.targets on the first build
+tools/playerio-sdk/
+src/Orake.PlayerIO/Generated/ContentArchiveData.g.cs

@@ -1,0 +1,18 @@
+<Project>
+
+  <!--
+    The Player.IO SDK (room library, client libraries) is not redistributed with this repository: projects that use
+    it import this file, which downloads it into tools/playerio-sdk on the first build.
+  -->
+  <PropertyGroup>
+    <PlayerIOSdkDir>$(MSBuildThisFileDirectory)playerio-sdk\</PlayerIOSdkDir>
+    <PlayerIOGameLibrary>$(PlayerIOSdkDir)Multiplayer\Player.IO GameLibrary.dll</PlayerIOGameLibrary>
+    <PlayerIOClientLibrary>$(PlayerIOSdkDir)DotNet5\PlayerIOClient.dll</PlayerIOClientLibrary>
+  </PropertyGroup>
+
+  <Target Name="FetchPlayerIOSdk" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(PlayerIOSdkDir)sdk.zip')">
+    <DownloadFile SourceUrl="https://playerio.com/download/PlayerIO%20SDK.zip" DestinationFolder="$(PlayerIOSdkDir)" DestinationFileName="sdk.zip" />
+    <Unzip SourceFiles="$(PlayerIOSdkDir)sdk.zip" DestinationFolder="$(PlayerIOSdkDir)" />
+  </Target>
+
+</Project>

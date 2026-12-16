@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The game server as Player.IO room code: one .NET Framework 4.5 DLL built from the shared server sources.
+    Player.IO checks uploaded code against an allow-list, so this build swaps in stand-ins (Compat/) for the
+    framework types it rejects (tasks, logging, options...) and its own versions of the host-specific classes
+    (Host/: the game loop, client connections, the main server link).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net45</TargetFramework>
+    <AssemblyName>OrakePlayerIO</AssemblyName>
+    <RootNamespace>Orake.PlayerIO</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <!-- CS0436: the stand-ins in Compat/ deliberately replace framework types of the same name.
+         Nullable warnings: net45 has no nullable annotations, so they would only be noise here (the net8 build checks them). -->
+    <NoWarn>$(NoWarn);CS0436;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8619;CS8620;CS8625;CS8629;CS8631;CS8714</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+    <!-- The packed game content, once generated, replaces the empty stand-in. -->
+    <Compile Remove="Storage\ContentArchiveData.Empty.cs" Condition="Exists('Generated\ContentArchiveData.g.cs')" />
+
+    <Compile Include="..\Orake.Common\**\*.cs" Exclude="..\Orake.Common\bin\**;..\Orake.Common\obj\**;..\Orake.Common\Networking\SocketTransport.cs;..\Orake.Common\Networking\WebSocketTransport.cs" Link="Shared\Common\%(RecursiveDir)%(Filename)%(Extension)" />
+
+    <Compile Include="..\Orake.Storage.LegacyFiles\**\*.cs" Exclude="..\Orake.Storage.LegacyFiles\bin\**;..\Orake.Storage.LegacyFiles\obj\**;..\Orake.Storage.LegacyFiles\DiskFileSystem.cs" Link="Shared\LegacyFiles\%(RecursiveDir)%(Filename)%(Extension)" />
+
+    <Compile Include="..\Orake.GameServer\**\*.cs" Exclude="..\Orake.GameServer\bin\**;..\Orake.GameServer\obj\**;..\Orake.GameServer\Program.cs;..\Orake.GameServer\GameServerSetup.cs;..\Orake.GameServer\GameServerConsole.cs;..\Orake.GameServer\MainServerLink.cs;..\Orake.GameServer\GameLoop.cs;..\Orake.GameServer\Networking\ClientListener.cs;..\Orake.GameServer\Networking\WebSocketListener.cs;..\Orake.GameServer\World\PendingSaves.cs;..\Orake.GameServer\Operator\LogSwitchFilters.cs" Link="Shared\GameServer\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Player.IO GameLibrary">
+      <HintPath>$(PlayerIOGameLibrary)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Import Project="..\..\tools\PlayerIOSdk.targets" />
+
+</Project>

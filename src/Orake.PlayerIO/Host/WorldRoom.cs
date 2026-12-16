@@ -1,0 +1,342 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Orake.GameServer;
+using Orake.PlayerIO.Storage;
+using Orake.Storage.LegacyFiles;
+using PlayerIO.GameLibrary;
+
+namespace Orake.PlayerIO.Host;
+
+/// <summary>
+/// The game world as a Player.IO room: everyone plays in the one room of this type (the client joins room id
+/// <see cref="WorldRoomOptions.RoomId"/>). The room runs the .NET game server's code; Player.IO delivers joins,
+/// messages and timer ticks, one at a time, and BigDB holds what players change.
+/// </summary>
+[RoomType(WorldRoomOptions.RoomType)]
+public sealed class WorldRoom : Game<WorldPlayer>
+{
+    private readonly object _sync = new();
+    private readonly RoomScheduler _scheduler = new();
+    private readonly List<WorldPlayer> _waiting = new();
+    private RoomLog _log = new(null);
+    private ILogger _logger = null!;
+    private WorldServices? _services;
+    private BigDbFileSystem? _files;
+    private string? _opsKey;
+    private bool _ready;
+
+    public override void GameStarted()
+    {
+        PreloadPlayerObjects = false;
+        _log = new RoomLog(PlayerIO.ErrorLog);
+        _logger = _log.CreateLogger("Orake.PlayerIO.WorldRoom");
+        OnRoom(() => Start().ContinueWith(started =>
+        {
+            if (started.Exception is { } error)
+            {
+                _logger.LogCritical(error, "The world failed to start");
+            }
+        }));
+        AddTimer(() => OnRoom(Tick), (int)GameLoop.TickInterval.TotalMilliseconds);
+    }
+
+    public override void GameClosed()
+    {
+        OnRoom(() =>
+        {
+            _logger.LogInformation("Room closing");
+            _services?.GameLoop.Stop();
+        });
+    }
+
+    public override void UserJoined(WorldPlayer player) => OnRoom(() =>
+    {
+        if (player.JoinData.ContainsKey("ops"))
+        {
+            // An operator tool, not a game client: it only sends "ops" messages.
+            return;
+        }
+
+        if (_ready)
+        {
+            Connect(player);
+        }
+        else
+        {
+            _waiting.Add(player);
+        }
+    });
+
+    public override void UserLeft(WorldPlayer player) => OnRoom(() =>
+    {
+        player.HasLeft = true;
+        _waiting.Remove(player);
+        if (player.Session is { } session && _services is { } services)
+        {
+            services.ClientListener.Close(session);
+        }
+    });
+
+    public override void GotMessage(WorldPlayer player, Message message) => OnRoom(() =>
+    {
+        switch (message.Type)
+        {
+            case WorldPlayer.StreamMessage:
+                Receive(player, message.GetByteArray(0));
+                break;
+            case "ops":
+                Operate(player, message);
+                break;
+        }
+    });
+
+    /// <summary>Runs one room event: one thread at a time, then the work the game posted.</summary>
+    private void OnRoom(Action action)
+    {
+        lock (_sync)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled error in a room event");
+            }
+
+            _services?.GameLoop.Drain();
+            _services?.PendingSaves.NotifyIfIdle();
+        }
+    }
+
+    private void Tick()
+    {
+        _scheduler.BeginEvent();
+        _scheduler.ResumeWaiting();
+        if (_ready)
+        {
+            _services!.GameLoop.RunTick();
+        }
+    }
+
+    private async Task Start()
+    {
+        var started = GameLoop.Now;
+        var content = new ContentArchive(ContentArchiveData.Bytes());
+        _files = new BigDbFileSystem(PlayerIO.BigDB, content, _scheduler, OnRoom, _log.CreateLogger("Orake.PlayerIO.BigDbFileSystem"));
+        _opsKey = await LoadOpsKeyAsync();
+        await _files.LoadIndexAsync();
+        _logger.LogInformation("{Content} content files, {Stored} files in BigDB", content.Count, _files.StoredCount);
+
+        var options = Options.Create(new GameServerOptions { ServerNumber = 1, MaxPlayers = WorldRoomOptions.MaxPlayers });
+        var services = new WorldServices(options, _log, new LegacyFileLayout(string.Empty, _files), StopWorld);
+        _services = services;
+        var token = services.GameLoop.StoppingToken;
+        await services.GameContentLoader.StartAsync(token);
+        await services.GameWorldLoader.StartAsync(token);
+        services.GameLoop.Start(services.Tickers);
+        await services.FeatureRegistrar.StartAsync(token);
+
+        _ready = true;
+        _logger.LogInformation("World ready in {Elapsed} ms", GameLoop.Now - started);
+        foreach (var player in _waiting.ToList())
+        {
+            Connect(player);
+        }
+
+        _waiting.Clear();
+    }
+
+    /// <summary>
+    /// A shutdown can't close a Player.IO room; it disconnects everyone (saving them), and the room closes once
+    /// it is empty.
+    /// </summary>
+    private void StopWorld()
+    {
+        _logger.LogWarning("Shutdown: disconnecting all players");
+        foreach (var session in _services!.ClientSessions.All.ToList())
+        {
+            _services.ClientListener.Close(session);
+        }
+    }
+
+    private void Connect(WorldPlayer player)
+    {
+        var services = _services!;
+        services.GameLoop.Run(async () =>
+        {
+            var session = await services.ClientListener.ConnectAsync(new RoomTransport(player));
+            if (session is null)
+            {
+                return;
+            }
+
+            if (player.HasLeft)
+            {
+                services.ClientListener.Close(session);
+                return;
+            }
+
+            player.Session = session;
+            foreach (var payload in player.Early)
+            {
+                Dispatch(session, payload);
+            }
+
+            player.Early.Clear();
+        });
+    }
+
+    private void Receive(WorldPlayer player, byte[] data)
+    {
+        try
+        {
+            player.Decoder.Append(data);
+            while (player.Decoder.TryReadFrame(out var payload))
+            {
+                if (player.Session is { } session)
+                {
+                    Dispatch(session, payload);
+                }
+                else
+                {
+                    player.Early.Add(payload);
+                }
+            }
+        }
+        catch (InvalidDataException ex)
+        {
+            _logger.LogWarning("Dropping {User}: {Reason}", player.ConnectUserId, ex.Message);
+            player.Disconnect();
+        }
+    }
+
+    private void Dispatch(GameServer.Networking.ClientSession session, byte[] payload)
+    {
+        var services = _services!;
+        services.GameLoop.Run(() => services.ClientListener.ReceiveAsync(session, payload));
+    }
+
+    // ----- Operator messages: "ops", key, command, arguments. The key is the Config/ops object's "key" in BigDB. -----
+
+    private void Operate(WorldPlayer player, Message message)
+    {
+        if (string.IsNullOrEmpty(_opsKey) || message.Count < 2 || message.GetString(0) != _opsKey)
+        {
+            _logger.LogWarning("Refused operator message from {User}", player.ConnectUserId);
+            player.Disconnect();
+            return;
+        }
+
+        var command = message.GetString(1);
+        switch (command)
+        {
+            case "log":
+                player.Send("ops", command, string.Join("\n", _log.Tail(message.Count > 2 ? message.GetInt(2) : 200)));
+                break;
+            case "put":
+                {
+                    var path = message.GetString(2);
+                    var data = message.GetByteArray(3);
+                    if (_files is null)
+                    {
+                        player.Send("ops", command, path, "not ready");
+                        break;
+                    }
+
+                    _files.WriteAllBytesAsync(path, data).ContinueWith(done =>
+                        player.Send("ops", command, path, done.Exception?.Message ?? "ok"));
+                    break;
+                }
+
+            case "register":
+                // After importing an account's files: claim its characters' names, as creating them would have.
+                Register(player, message.GetString(2));
+                break;
+            case "status":
+                player.Send("ops", command, $"ready={_ready} players={_services?.ClientSessions.Count ?? 0} stored={_files?.StoredCount ?? 0} saves={_services?.PendingSaves.Count ?? 0}");
+                break;
+            default:
+                player.Send("ops", command, "unknown command");
+                break;
+        }
+    }
+
+    private void Register(WorldPlayer player, string login)
+    {
+        if (_services is not { } services)
+        {
+            player.Send("ops", "register", login, "not ready");
+            return;
+        }
+
+        RegisterAsync().ContinueWith(done => player.Send("ops", "register", login, done.Exception?.Message ?? "ok"));
+
+        async Task RegisterAsync()
+        {
+            var account = await services.AccountStore.LoadAsync(login) ?? throw new InvalidOperationException("No such account.");
+            foreach (var character in account.Characters.Skip(1))
+            {
+                var name = Orake.Common.Text.VbString.TrimToNull(character.Name);
+                if (name.Length > 0 && !await services.CharacterNameRegistry.IsTakenAsync(name))
+                {
+                    await services.CharacterNameRegistry.AddAsync(name);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads the operator key. The first time there is none, the room makes one, stores it in BigDB and writes it to
+    /// the game's error log on the dashboard, where only the game's owner can read it.
+    /// </summary>
+    private Task<string?> LoadOpsKeyAsync()
+    {
+        var result = new TaskCompletionSource<string?>();
+        PlayerIO.BigDB.LoadOrCreate(
+            "Config",
+            "ops",
+            o => OnRoom(() =>
+            {
+                var key = o.GetString("key", string.Empty);
+                if (key.Length > 0)
+                {
+                    result.TrySetResult(key);
+                    return;
+                }
+
+                key = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+                o.Set("key", key);
+                o.Save(
+                    () => OnRoom(() =>
+                    {
+                        PlayerIO.ErrorLog.WriteError("Orake world: new operator key " + key + " (kept in BigDB Config/ops)");
+                        result.TrySetResult(key);
+                    }),
+                    e => OnRoom(() =>
+                    {
+                        _logger.LogWarning("Could not store an operator key: {Error}", e.Message);
+                        result.TrySetResult(null);
+                    }));
+            }),
+            e => OnRoom(() =>
+            {
+                _logger.LogWarning("No operator key: {Error}", e.Message);
+                result.TrySetResult(null);
+            }));
+        return result.Task;
+    }
+}
+
+public static class WorldRoomOptions
+{
+    public const string RoomType = "World";
+
+    public const string RoomId = "world";
+
+    /// <summary>Player.IO's shared servers hold up to 45 players in a room.</summary>
+    public const int MaxPlayers = 45;
+
+    /// <summary>Slots of redeem codes, as the main server's default.</summary>
+    public const int RedeemCodeCapacity = 3000;
+}
