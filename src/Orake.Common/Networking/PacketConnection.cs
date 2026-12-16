@@ -1,5 +1,7 @@
+#if !NETFRAMEWORK
 using System.Net.Sockets;
 using System.Net.WebSockets;
+#endif
 
 namespace Orake.Common.Networking;
 
@@ -14,6 +16,7 @@ public sealed class PacketConnection : IDisposable
     private readonly FrameDecoder _decoder;
     private int _closed;
 
+#if !NETFRAMEWORK
     public PacketConnection(int slot, Socket socket, int maxFrameLength = FrameDecoder.DefaultMaxFrameLength)
         : this(slot, new SocketTransport(socket), () => maxFrameLength)
     {
@@ -24,6 +27,7 @@ public sealed class PacketConnection : IDisposable
         : this(slot, new SocketTransport(socket), maxFrameLength)
     {
     }
+#endif
 
     /// <summary>A connection over any transport, whose packet size limit is read for every packet.</summary>
     public PacketConnection(int slot, IPacketTransport transport, Func<int> maxFrameLength)
@@ -45,6 +49,7 @@ public sealed class PacketConnection : IDisposable
     /// <summary>Why the connection ended, if it was because of a protocol error.</summary>
     public string? CloseReason { get; private set; }
 
+#if !NETFRAMEWORK
     /// <summary>Reads packets until the connection ends; the returned task never throws.</summary>
     public async Task ReceiveLoopAsync(Func<byte[], ValueTask> onPacket, CancellationToken cancellationToken)
     {
@@ -75,6 +80,7 @@ public sealed class PacketConnection : IDisposable
             // Connection ended or was closed locally. The caller handles cleanup.
         }
     }
+#endif
 
     /// <summary>Sends an already framed packet. Returns false (and closes) if the transport fails.</summary>
     public bool Send(byte[] framedPacket)
