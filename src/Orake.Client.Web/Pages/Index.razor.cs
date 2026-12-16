@@ -56,7 +56,14 @@ public partial class Index
 
             var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
             options.DataDirectory = DataDirectory;
-            options.WebSocketUrl ??= DefaultWebSocketUrl(new Uri(Navigation.BaseUri));
+            if (options.PlayerIO)
+            {
+                options.Connector = new PlayerIOConnector(js).ConnectAsync;
+            }
+            else
+            {
+                options.WebSocketUrl ??= DefaultWebSocketUrl(new Uri(Navigation.BaseUri));
+            }
             if (!options.SizeGiven)
             {
                 (options.Width, options.Height) = GameOptions.ResolutionSize(GameOptions.LoadOrCreate(GameOptions.DefaultPath).Resolution);

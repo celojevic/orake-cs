@@ -21,4 +21,15 @@
     <ProjectReference Include="..\Orake.Client\Orake.Client.csproj" />
   </ItemGroup>
 
+  <!-- Player.IO's JavaScript client, copied from the SDK and served as js/PlayerIOClient.js (not committed). -->
+  <Target Name="CopyPlayerIOClientJs" BeforeTargets="ResolveProjectStaticWebAssets;AssignTargetPaths" DependsOnTargets="FetchPlayerIOSdk">
+    <Copy SourceFiles="$(PlayerIOSdkDir)Javascript\PlayerIOClient.minified.js" DestinationFiles="wwwroot\js\PlayerIOClient.js" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Content Remove="wwwroot\js\PlayerIOClient.js" />
+      <Content Include="wwwroot\js\PlayerIOClient.js" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="..\..\tools\PlayerIOSdk.targets" />
+
 </Project>
