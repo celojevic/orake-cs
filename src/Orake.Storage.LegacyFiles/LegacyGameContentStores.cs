@@ -41,16 +41,16 @@ public sealed class LegacyGameContentStores : IGameContentStores
     public IContentStore<PetDefinition> Pets { get; }
     public IContentStore<EventDefinition> Events { get; }
 
-    public Task<PlayerClass[]> LoadClassesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(PlayerClass.LoadAll(IniFile.Load(_layout.Combine("classes.ini"))));
+    public async Task<PlayerClass[]> LoadClassesAsync(CancellationToken cancellationToken = default) =>
+        PlayerClass.LoadAll(await _layout.ReadIniAsync(_layout.Combine("classes.ini"), cancellationToken));
 
     public Task<string[]> LoadSwitchNamesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(LoadNames("switches.ini", "Switches", "Switch", MaxEventSwitches));
+        LoadNamesAsync("switches.ini", "Switches", "Switch", MaxEventSwitches, cancellationToken);
 
     public Task<string[]> LoadVariableNamesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(LoadNames("variables.ini", "Variables", "Variable", MaxEventVariables));
+        LoadNamesAsync("variables.ini", "Variables", "Variable", MaxEventVariables, cancellationToken);
 
-    private static readonly (DataRevision Kind, string Key)[] RevisionKeys =
+    private static (DataRevision Kind, string Key)[] RevisionKeys =>
     [
         (DataRevision.Item, "Item"), (DataRevision.Npc, "Npc"), (DataRevision.Shop, "Shop"),
         (DataRevision.Spell, "Spell"), (DataRevision.Resource, "Resource"), (DataRevision.Animation, "Animation"),
@@ -58,36 +58,35 @@ public sealed class LegacyGameContentStores : IGameContentStores
     ];
 
     /// <summary><c>data_revision.ini</c>; a missing file means every revision is 1 (as VB6 created it).</summary>
-    public Task<short[]> LoadDataRevisionsAsync(CancellationToken cancellationToken = default)
+    public async Task<short[]> LoadDataRevisionsAsync(CancellationToken cancellationToken = default)
     {
         var path = _layout.Combine("data_revision.ini");
         var revisions = new short[RevisionKeys.Length + 1];
-        var exists = File.Exists(path);
-        var ini = IniFile.Load(path);
+        var exists = _layout.Files.Exists(path);
+        var ini = await _layout.ReadIniAsync(path, cancellationToken);
         foreach (var (kind, key) in RevisionKeys)
         {
             revisions[(int)kind] = exists ? (short)VbConvert.ValInt(ini.Get("Revision", key)) : (short)1;
         }
 
-        return Task.FromResult(revisions);
+        return revisions;
     }
 
-    public Task SaveDataRevisionsAsync(short[] revisions, CancellationToken cancellationToken = default)
+    public async Task SaveDataRevisionsAsync(short[] revisions, CancellationToken cancellationToken = default)
     {
         var path = _layout.Combine("data_revision.ini");
-        var ini = IniFile.Load(path);
+        var ini = await _layout.ReadIniAsync(path, cancellationToken);
         foreach (var (kind, key) in RevisionKeys)
         {
             ini.Set("Revision", key, revisions[(int)kind].ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        ini.Save(path);
-        return Task.CompletedTask;
+        await _layout.WriteIniAsync(path, ini, cancellationToken);
     }
 
-    private string[] LoadNames(string file, string section, string keyPrefix, int count)
+    private async Task<string[]> LoadNamesAsync(string file, string section, string keyPrefix, int count, CancellationToken cancellationToken)
     {
-        var ini = IniFile.Load(_layout.Combine(file));
+        var ini = await _layout.ReadIniAsync(_layout.Combine(file), cancellationToken);
         var names = new string[count + 1];
         names[0] = string.Empty;
         for (var i = 1; i <= count; i++)
@@ -99,5 +98,5 @@ public sealed class LegacyGameContentStores : IGameContentStores
     }
 
     private LegacyFileContentStore<T> Store<T>(int capacity, string folder, string filePrefix) where T : class, IVb6Record, new() =>
-        new(capacity, index => _layout.Combine(folder, $"{filePrefix}{index}.dat"));
+        new(_layout.Files, capacity, index => _layout.Combine(folder, $"{filePrefix}{index}.dat"));
 }

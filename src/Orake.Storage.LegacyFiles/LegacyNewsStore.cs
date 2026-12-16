@@ -1,5 +1,4 @@
 using Orake.Common.Storage;
-using Orake.Common.Text;
 
 namespace Orake.Storage.LegacyFiles;
 
@@ -14,5 +13,5 @@ public sealed class LegacyNewsStore : INewsStore
     }
 
     public Task SaveAsync(string text, CancellationToken cancellationToken = default) =>
-        LegacyFileLayout.WriteAtomicAsync(_layout.Combine("news.txt"), VbString.Ansi.GetBytes(text + "\r\n"), cancellationToken);
+        _layout.WriteTextAsync(_layout.Combine("news.txt"), text + "\r\n", cancellationToken);
 }

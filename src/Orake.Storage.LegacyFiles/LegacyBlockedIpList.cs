@@ -6,11 +6,13 @@ namespace Orake.Storage.LegacyFiles;
 /// <summary><c>blockip.txt</c> in the data folder: one address per line, compared trimmed and case-insensitively.</summary>
 public sealed class LegacyBlockedIpList : IBlockedIpList
 {
+    private readonly LegacyFileLayout _layout;
     private readonly string _path;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     public LegacyBlockedIpList(LegacyFileLayout layout)
     {
+        _layout = layout;
         _path = layout.Combine("blockip.txt");
     }
 
@@ -25,8 +27,7 @@ public sealed class LegacyBlockedIpList : IBlockedIpList
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            await File.AppendAllTextAsync(_path, ip + "\r\n", VbString.Ansi, cancellationToken);
+            await _layout.AppendTextAsync(_path, ip + "\r\n", cancellationToken);
         }
         finally
         {
@@ -43,7 +44,7 @@ public sealed class LegacyBlockedIpList : IBlockedIpList
             var remaining = (await ReadAsync(cancellationToken))
                 .Where(entry => !string.Equals(entry, unwanted, StringComparison.OrdinalIgnoreCase))
                 .Select(entry => entry + "\r\n");
-            await LegacyFileLayout.WriteAtomicAsync(_path, VbString.Ansi.GetBytes(string.Concat(remaining)), cancellationToken);
+            await _layout.WriteTextAsync(_path, string.Concat(remaining), cancellationToken);
         }
         finally
         {
@@ -67,12 +68,7 @@ public sealed class LegacyBlockedIpList : IBlockedIpList
     /// <summary>VB6 read the file with <c>Input #</c>, which splits on commas and strips quotes.</summary>
     private async Task<List<string>> ReadAsync(CancellationToken cancellationToken)
     {
-        if (!File.Exists(_path))
-        {
-            return [];
-        }
-
-        var text = await File.ReadAllTextAsync(_path, VbString.Ansi, cancellationToken);
+        var text = await _layout.ReadTextAsync(_path, cancellationToken);
         return text.Split('\n')
             .SelectMany(line => line.TrimEnd('\r').Split(','))
             .Select(field => field.Trim().Trim('"').Trim())

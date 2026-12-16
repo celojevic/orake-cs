@@ -1,26 +1,22 @@
 using Orake.Common.Storage;
-using Orake.Common.Text;
 
 namespace Orake.Storage.LegacyFiles;
 
 /// <summary><c>banlist.txt</c>: pairs of fields (IP, banned by) read with VB6 <c>Input #</c> semantics.</summary>
 public sealed class LegacyBanList : IBanList
 {
+    private readonly LegacyFileLayout _layout;
     private readonly string _path;
 
     public LegacyBanList(LegacyFileLayout layout)
     {
+        _layout = layout;
         _path = layout.Combine("banlist.txt");
     }
 
     public async Task<IReadOnlyList<BanListEntry>> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(_path))
-        {
-            return [];
-        }
-
-        var text = await File.ReadAllTextAsync(_path, VbString.Ansi, cancellationToken);
+        var text = await _layout.ReadTextAsync(_path, cancellationToken);
         var fields = text.Split('\n')
             .Where(line => line.TrimEnd('\r').Length > 0)
             .SelectMany(line => line.TrimEnd('\r').Split(','))
@@ -37,9 +33,5 @@ public sealed class LegacyBanList : IBanList
         return entries;
     }
 
-    public Task DestroyAsync(CancellationToken cancellationToken = default)
-    {
-        File.Delete(_path);
-        return Task.CompletedTask;
-    }
+    public Task DestroyAsync(CancellationToken cancellationToken = default) => _layout.Files.DeleteAsync(_path, cancellationToken);
 }

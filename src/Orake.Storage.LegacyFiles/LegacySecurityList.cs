@@ -6,12 +6,14 @@ namespace Orake.Storage.LegacyFiles;
 /// <summary><c>Security/Security.ini</c>, cached in memory and written through on every change.</summary>
 public sealed class LegacySecurityList : ISecurityList
 {
+    private readonly LegacyFileLayout _layout;
     private readonly string _path;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private IniFile? _ini;
 
     public LegacySecurityList(LegacyFileLayout layout)
     {
+        _layout = layout;
         _path = layout.Combine("Security", "Security.ini");
     }
 
@@ -20,7 +22,7 @@ public sealed class LegacySecurityList : ISecurityList
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            return Load().Get(SectionName(kind), key);
+            return (await LoadAsync(cancellationToken)).Get(SectionName(kind), key);
         }
         finally
         {
@@ -33,9 +35,9 @@ public sealed class LegacySecurityList : ISecurityList
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            var ini = Load();
+            var ini = await LoadAsync(cancellationToken);
             ini.Set(SectionName(kind), key, value);
-            ini.Save(_path);
+            await _layout.WriteIniAsync(_path, ini, cancellationToken);
         }
         finally
         {
@@ -43,7 +45,7 @@ public sealed class LegacySecurityList : ISecurityList
         }
     }
 
-    private IniFile Load() => _ini ??= IniFile.Load(_path);
+    private async Task<IniFile> LoadAsync(CancellationToken cancellationToken) => _ini ??= await _layout.ReadIniAsync(_path, cancellationToken);
 
     private static string SectionName(SecurityListKind kind) => kind switch
     {

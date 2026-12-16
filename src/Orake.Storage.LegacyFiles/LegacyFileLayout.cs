@@ -1,3 +1,6 @@
+using Orake.Common.Persistence;
+using Orake.Common.Text;
+
 namespace Orake.Storage.LegacyFiles;
 
 /// <summary>
@@ -7,11 +10,20 @@ namespace Orake.Storage.LegacyFiles;
 public sealed class LegacyFileLayout
 {
     public LegacyFileLayout(string dataDirectory)
+        : this(dataDirectory, new DiskFileSystem())
+    {
+    }
+
+    public LegacyFileLayout(string dataDirectory, ILegacyFileSystem files)
     {
         DataDirectory = Path.GetFullPath(dataDirectory);
+        Files = files;
     }
 
     public string DataDirectory { get; }
+
+    /// <summary>Where the files are kept: the disk, or a database on hosts without one.</summary>
+    public ILegacyFileSystem Files { get; }
 
     public string Combine(params string[] parts) => Path.Combine([DataDirectory, .. parts]);
 
@@ -44,63 +56,20 @@ public sealed class LegacyFileLayout
         return trimmed;
     }
 
-    /// <summary>Writes a file atomically (temp file + replace), so a crash never leaves a half-written save.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> PathLocks =
-        new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>A file's text in the ANSI code page VB6 used; empty if the file doesn't exist.</summary>
+    public async Task<string> ReadTextAsync(string path, CancellationToken cancellationToken = default) =>
+        Files.Exists(path) ? VbString.Ansi.GetString(await Files.ReadAllBytesAsync(path, cancellationToken)) : string.Empty;
 
-    /// <summary>
-    /// Writes a temp file and swaps it in. Writes to the same file are serialised (two saves of one account used to
-    /// collide on the shared temp file), and the swap is retried briefly while a reader still has the file open.
-    /// </summary>
-    /// <summary>Reads a whole file, waiting for a write of the same file to finish first.</summary>
-    public static async Task<byte[]> ReadAllBytesAsync(string path, CancellationToken cancellationToken)
-    {
-        var gate = PathLocks.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
-        try
-        {
-            return await File.ReadAllBytesAsync(path, cancellationToken);
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
+    public Task WriteTextAsync(string path, string text, CancellationToken cancellationToken = default) =>
+        Files.WriteAllBytesAsync(path, VbString.Ansi.GetBytes(text), cancellationToken);
 
-    public static async Task WriteAtomicAsync(string path, byte[] data, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var gate = PathLocks.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            await File.WriteAllBytesAsync(temp, data, cancellationToken);
-            for (var attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    File.Move(temp, path, overwrite: true);
-                    return;
-                }
-                catch (IOException) when (attempt < 20)
-                {
-                    await Task.Delay(25, cancellationToken);
-                }
-                catch (UnauthorizedAccessException) when (attempt < 20)
-                {
-                    await Task.Delay(25, cancellationToken);
-                }
-            }
-        }
-        finally
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
+    public Task AppendTextAsync(string path, string text, CancellationToken cancellationToken = default) =>
+        Files.AppendAllBytesAsync(path, VbString.Ansi.GetBytes(text), cancellationToken);
 
-            gate.Release();
-        }
-    }
+    /// <summary>An INI file; empty if it doesn't exist.</summary>
+    public async Task<IniFile> ReadIniAsync(string path, CancellationToken cancellationToken = default) =>
+        IniFile.Parse(await ReadTextAsync(path, cancellationToken));
+
+    public Task WriteIniAsync(string path, IniFile ini, CancellationToken cancellationToken = default) =>
+        WriteTextAsync(path, ini.ToText(), cancellationToken);
 }

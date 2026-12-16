@@ -1,4 +1,3 @@
-using Orake.Common.Persistence;
 using Orake.Common.Storage;
 
 namespace Orake.Storage.LegacyFiles;
@@ -29,16 +28,13 @@ public sealed class LegacyEventNameStore : IEventNameStore
         try
         {
             var path = _layout.Combine(file);
-            await Task.Run(() =>
+            var ini = await _layout.ReadIniAsync(path, cancellationToken);
+            for (var i = 1; i < names.Length; i++)
             {
-                var ini = IniFile.Load(path);
-                for (var i = 1; i < names.Length; i++)
-                {
-                    ini.Set(section, $"{keyPrefix}{i}Name", names[i] ?? string.Empty);
-                }
+                ini.Set(section, $"{keyPrefix}{i}Name", names[i] ?? string.Empty);
+            }
 
-                ini.Save(path);
-            }, cancellationToken);
+            await _layout.WriteIniAsync(path, ini, cancellationToken);
         }
         finally
         {

@@ -59,7 +59,7 @@ public sealed class LegacyHighscoreStore : IHighscoreStore
                 text.Append(string.Join('\t', columns.Select(c => Clean(r.GetValueOrDefault(c) ?? string.Empty)))).Append("\r\n");
             }
 
-            await LegacyFileLayout.WriteAtomicAsync(FilePath, Encoding.Latin1.GetBytes(text.ToString()), cancellationToken);
+            await _layout.WriteTextAsync(FilePath, text.ToString(), cancellationToken);
         }
         finally
         {
@@ -94,12 +94,7 @@ public sealed class LegacyHighscoreStore : IHighscoreStore
     {
         var columns = new List<string> { NameColumn };
         var rows = new List<Dictionary<string, string>>();
-        if (!File.Exists(FilePath))
-        {
-            return (columns, rows);
-        }
-
-        var lines = (await File.ReadAllTextAsync(FilePath, Encoding.Latin1, cancellationToken))
+        var lines = (await _layout.ReadTextAsync(FilePath, cancellationToken))
             .Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
         if (lines.Length == 0)
         {
@@ -147,7 +142,9 @@ public sealed class LegacyPlayerReportStore : IPlayerReportStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            IniFile.Write(path, subject, key, text.Replace('\r', ' ').Replace('\n', ' '));
+            var ini = await _layout.ReadIniAsync(path, cancellationToken);
+            ini.Set(subject, key, text.Replace('\r', ' ').Replace('\n', ' '));
+            await _layout.WriteIniAsync(path, ini, cancellationToken);
         }
         finally
         {

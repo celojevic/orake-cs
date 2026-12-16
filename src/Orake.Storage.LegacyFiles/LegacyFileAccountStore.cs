@@ -19,17 +19,17 @@ public sealed class LegacyFileAccountStore : IAccountStore
     }
 
     public Task<bool> ExistsAsync(string login, CancellationToken cancellationToken = default) =>
-        Task.FromResult(File.Exists(_layout.AccountFile(login)));
+        Task.FromResult(_layout.Files.Exists(_layout.AccountFile(login)));
 
     public async Task<Account?> LoadAsync(string login, CancellationToken cancellationToken = default)
     {
         var path = _layout.AccountFile(login);
-        if (!File.Exists(path))
+        if (!_layout.Files.Exists(path))
         {
             return null;
         }
 
-        var data = await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken);
+        var data = await _layout.Files.ReadAllBytesAsync(path, cancellationToken);
         return AccountFileFormat.Detect(data) switch
         {
             AccountFileFormat.Kind.Current => Vb6Binary.Read<Account>(data),
@@ -46,8 +46,8 @@ public sealed class LegacyFileAccountStore : IAccountStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            await LegacyFileLayout.WriteAtomicAsync(_layout.AccountFile(login), data, cancellationToken);
-            await LegacyFileLayout.WriteAtomicAsync(_layout.AccountBackupFile(login), data, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(_layout.AccountFile(login), data, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(_layout.AccountBackupFile(login), data, cancellationToken);
         }
         finally
         {
@@ -70,8 +70,8 @@ public sealed class LegacyFileAccountStore : IAccountStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            await LegacyFileLayout.WriteAtomicAsync(_layout.BankFile(login), regular, cancellationToken);
-            await LegacyFileLayout.WriteAtomicAsync(_layout.MemberBankFile(login), member, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(_layout.BankFile(login), regular, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(_layout.MemberBankFile(login), member, cancellationToken);
         }
         finally
         {
@@ -98,7 +98,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
 
             // Tabs 1/2 are the first record in their file, tabs 3/4 the second.
             byte[] data = tab <= 2 ? [.. tabData, .. Vb6Binary.Write(second)] : [.. Vb6Binary.Write(first), .. tabData];
-            await LegacyFileLayout.WriteAtomicAsync(path, data, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(path, data, cancellationToken);
         }
         finally
         {
@@ -106,14 +106,14 @@ public sealed class LegacyFileAccountStore : IAccountStore
         }
     }
 
-    private static async Task ReadPairAsync(string path, Bank first, Bank second, CancellationToken cancellationToken)
+    private async Task ReadPairAsync(string path, Bank first, Bank second, CancellationToken cancellationToken)
     {
-        if (!File.Exists(path))
+        if (!_layout.Files.Exists(path))
         {
             return;
         }
 
-        var reader = new Vb6Reader(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken));
+        var reader = new Vb6Reader(await _layout.Files.ReadAllBytesAsync(path, cancellationToken));
         first.Visit(reader);
         second.Visit(reader);
     }
@@ -145,8 +145,7 @@ public sealed class LegacyCharacterNameRegistry : ICharacterNameRegistry
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_layout.CharacterListFile)!);
-            await File.AppendAllTextAsync(_layout.CharacterListFile, name + "\r\n", Common.Text.VbString.Ansi, cancellationToken);
+            await _layout.AppendTextAsync(_layout.CharacterListFile, name + "\r\n", cancellationToken);
         }
         finally
         {
@@ -163,10 +162,7 @@ public sealed class LegacyCharacterNameRegistry : ICharacterNameRegistry
             var remaining = (await ReadNamesAsync(cancellationToken))
                 .Where(n => !string.Equals(n, unwanted, StringComparison.OrdinalIgnoreCase))
                 .Select(n => n + "\r\n");
-            await LegacyFileLayout.WriteAtomicAsync(
-                _layout.CharacterListFile,
-                Common.Text.VbString.Ansi.GetBytes(string.Concat(remaining)),
-                cancellationToken);
+            await _layout.WriteTextAsync(_layout.CharacterListFile, string.Concat(remaining), cancellationToken);
         }
         finally
         {
@@ -176,12 +172,7 @@ public sealed class LegacyCharacterNameRegistry : ICharacterNameRegistry
 
     private async Task<List<string>> ReadNamesAsync(CancellationToken cancellationToken)
     {
-        if (!File.Exists(_layout.CharacterListFile))
-        {
-            return [];
-        }
-
-        var text = await File.ReadAllTextAsync(_layout.CharacterListFile, Common.Text.VbString.Ansi, cancellationToken);
+        var text = await _layout.ReadTextAsync(_layout.CharacterListFile, cancellationToken);
         return text.Split('\n')
             .SelectMany(line => line.TrimEnd('\r').Split(','))
             .Select(field => field.Trim().Trim('"').Trim())
@@ -215,7 +206,7 @@ public sealed class LegacyFileGuildStore : IGuildStore
         try
         {
             var path = _layout.GuildFile(fileId);
-            return File.Exists(path) ? Vb6Binary.Read<Guild>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken)) : null;
+            return _layout.Files.Exists(path) ? Vb6Binary.Read<Guild>(await _layout.Files.ReadAllBytesAsync(path, cancellationToken)) : null;
         }
         finally
         {
@@ -236,7 +227,7 @@ public sealed class LegacyFileGuildStore : IGuildStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            await LegacyFileLayout.WriteAtomicAsync(path, data, cancellationToken);
+            await _layout.Files.WriteAllBytesAsync(path, data, cancellationToken);
         }
         finally
         {
@@ -254,7 +245,7 @@ public sealed class LegacyFileGuildStore : IGuildStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            File.Delete(_layout.GuildFile(fileId));
+            await _layout.Files.DeleteAsync(_layout.GuildFile(fileId), cancellationToken);
         }
         finally
         {
@@ -269,7 +260,7 @@ public sealed class LegacyFileGuildStore : IGuildStore
         {
             for (var id = 1; id <= maxFileId; id++)
             {
-                if (!reserved.Contains(id) && !File.Exists(_layout.GuildFile(id)))
+                if (!reserved.Contains(id) && !_layout.Files.Exists(_layout.GuildFile(id)))
                 {
                     return id;
                 }
@@ -287,10 +278,12 @@ public sealed class LegacyFileGuildStore : IGuildStore
 /// <summary>Numbered content files such as <c>items/Item{n}.dat</c>.</summary>
 public sealed class LegacyFileContentStore<T> : IContentStore<T> where T : class, IVb6Record, new()
 {
+    private readonly ILegacyFileSystem _files;
     private readonly Func<int, string> _pathFor;
 
-    public LegacyFileContentStore(int capacity, Func<int, string> pathFor)
+    public LegacyFileContentStore(ILegacyFileSystem files, int capacity, Func<int, string> pathFor)
     {
+        _files = files;
         Capacity = capacity;
         _pathFor = pathFor;
     }
@@ -304,8 +297,8 @@ public sealed class LegacyFileContentStore<T> : IContentStore<T> where T : class
         for (var i = 1; i <= Capacity; i++)
         {
             var path = _pathFor(i);
-            entries[i] = File.Exists(path)
-                ? Vb6Binary.Read<T>(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken))
+            entries[i] = _files.Exists(path)
+                ? Vb6Binary.Read<T>(await _files.ReadAllBytesAsync(path, cancellationToken))
                 : new T();
         }
 
@@ -319,6 +312,6 @@ public sealed class LegacyFileContentStore<T> : IContentStore<T> where T : class
             throw new ArgumentOutOfRangeException(nameof(index), index, $"Index must be 1-{Capacity}.");
         }
 
-        return LegacyFileLayout.WriteAtomicAsync(_pathFor(index), Vb6Binary.Write(value), cancellationToken);
+        return _files.WriteAllBytesAsync(_pathFor(index), Vb6Binary.Write(value), cancellationToken);
     }
 }

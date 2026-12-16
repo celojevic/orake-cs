@@ -1,5 +1,4 @@
 using System.Globalization;
-using Orake.Common.Persistence;
 using Orake.Common.Storage;
 
 namespace Orake.Storage.LegacyFiles;
@@ -22,11 +21,11 @@ public sealed class LegacySavedPositionStore : ISavedPositionStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            var ini = IniFile.Load(Path);
+            var ini = await _layout.ReadIniAsync(Path, cancellationToken);
             ini.Set(characterName, "PlayerMap", map.ToString(CultureInfo.InvariantCulture));
             ini.Set(characterName, "PlayerX", x.ToString(CultureInfo.InvariantCulture));
             ini.Set(characterName, "PlayerY", y.ToString(CultureInfo.InvariantCulture));
-            ini.Save(Path);
+            await _layout.WriteIniAsync(Path, ini, cancellationToken);
         }
         finally
         {
@@ -39,14 +38,14 @@ public sealed class LegacySavedPositionStore : ISavedPositionStore
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            var ini = IniFile.Load(Path);
+            var ini = await _layout.ReadIniAsync(Path, cancellationToken);
             var map = ini.Get(characterName, "PlayerMap");
             var x = ini.Get(characterName, "PlayerX");
             var y = ini.Get(characterName, "PlayerY");
             ini.Set(characterName, "PlayerMap", string.Empty);
             ini.Set(characterName, "PlayerX", string.Empty);
             ini.Set(characterName, "PlayerY", string.Empty);
-            ini.Save(Path);
+            await _layout.WriteIniAsync(Path, ini, cancellationToken);
             return int.TryParse(map, NumberStyles.Integer, CultureInfo.InvariantCulture, out var m)
                 && int.TryParse(x, NumberStyles.Integer, CultureInfo.InvariantCulture, out var px)
                 && int.TryParse(y, NumberStyles.Integer, CultureInfo.InvariantCulture, out var py)

@@ -26,7 +26,7 @@ public sealed class LegacyFileRedeemCodeStore : InMemoryRedeemCodeStore
             var path = GetPath(slot);
             if (File.Exists(path))
             {
-                setSlot(slot, LegacyRedeemCodeFile.Parse(await LegacyFileLayout.ReadAllBytesAsync(path, cancellationToken)));
+                setSlot(slot, LegacyRedeemCodeFile.Parse(await File.ReadAllBytesAsync(path, cancellationToken)));
             }
         }
     }

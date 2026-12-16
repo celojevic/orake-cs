@@ -21,11 +21,11 @@ public sealed class LegacyBossKillCounter : IBossKillCounter
         try
         {
             var path = _layout.Combine("BossKillCounters", $"{npcNum}.ini");
-            var ini = IniFile.Load(path);
+            var ini = await _layout.ReadIniAsync(path, cancellationToken);
             var count = VbConvert.ValInt(ini.Get(characterName, "Count")) + 1;
             ini.Set(characterName, "Count", " " + count.ToString(CultureInfo.InvariantCulture));
             ini.Set(characterName, "Date", DateTime.Now.ToString("dd/MMM/yyyy HH:mm:ss", CultureInfo.InvariantCulture));
-            ini.Save(path);
+            await _layout.WriteIniAsync(path, ini, cancellationToken);
             return count;
         }
         finally
