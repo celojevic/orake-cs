@@ -1,0 +1,99 @@
+// Operator commands for the Player.IO world room. The room checks every command against its operator key, which it
+// makes on first start and writes to the game's error log on the Player.IO dashboard.
+//
+//   dotnet run --project tools/Orake.PlayerIO.Ops -- <command>
+//     status                        players, files in BigDB, pending saves
+//     log [lines]                   the room's recent log
+//     put <local file> <data path>  store one file of the data folder (e.g. accounts/name.bin)
+//     import-account <data folder> <login>
+//                                   copy an account from a legacy data folder: account, banks, character names
+//
+// The key comes from the ORAKE_OPS_KEY environment variable.
+
+using PlayerIOClient;
+
+const string GameId = "orake-ilwitrjtueqr9kye7addfa";
+const string RoomType = "World";
+const string RoomId = "world";
+
+var key = Environment.GetEnvironmentVariable("ORAKE_OPS_KEY");
+if (string.IsNullOrEmpty(key) || args.Length == 0)
+{
+    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | log [lines] | put <file> <path> | import-account <data folder> <login>");
+    return 2;
+}
+
+var client = PlayerIO.Authenticate(GameId, "public", new Dictionary<string, string> { ["userId"] = "ops" }, null);
+var connection = client.Multiplayer.CreateJoinRoom(RoomId, RoomType, true, null, new Dictionary<string, string> { ["ops"] = "1" });
+var replies = new System.Collections.Concurrent.BlockingCollection<Message>();
+connection.OnMessage += (_, message) =>
+{
+    if (message.Type == "ops")
+    {
+        replies.Add(message);
+    }
+};
+connection.OnDisconnect += (_, reason) => Console.Error.WriteLine($"Disconnected: {reason}");
+
+try
+{
+    switch (args[0])
+    {
+        case "status":
+            Console.WriteLine(Ask("status"));
+            break;
+        case "log":
+            Console.WriteLine(Ask("log", args.Length > 1 ? int.Parse(args[1]) : 200));
+            break;
+        case "put" when args.Length == 3:
+            Put(args[1], args[2]);
+            break;
+        case "import-account" when args.Length == 3:
+            ImportAccount(args[1], args[2]);
+            break;
+        default:
+            Console.Error.WriteLine($"Unknown command: {string.Join(' ', args)}");
+            return 2;
+    }
+
+    return 0;
+}
+finally
+{
+    connection.Disconnect();
+}
+
+string Ask(string command, params object[] arguments)
+{
+    connection.Send("ops", [key, command, .. arguments]);
+    if (!replies.TryTake(out var reply, TimeSpan.FromSeconds(30)))
+    {
+        throw new TimeoutException($"No answer to {command}.");
+    }
+
+    return string.Join(" ", Enumerable.Range(1, (int)reply.Count - 1).Select(i => reply[(uint)i]));
+}
+
+void Put(string file, string path)
+{
+    var answer = Ask("put", path.Replace('\\', '/'), File.ReadAllBytes(file));
+    Console.WriteLine(answer);
+    if (!answer.EndsWith(" ok", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException($"Storing {path} failed.");
+    }
+}
+
+void ImportAccount(string dataFolder, string login)
+{
+    foreach (var folder in new[] { "accounts", "banks", "banks_m" })
+    {
+        var file = Path.Combine(dataFolder, folder, login + ".bin");
+        if (File.Exists(file))
+        {
+            Put(file, $"{folder}/{login}.bin");
+        }
+    }
+
+    Console.WriteLine(Ask("register", login));
+}
