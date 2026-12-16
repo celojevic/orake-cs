@@ -613,7 +613,7 @@ public sealed class DeathmatchService : IGameTicker
     private static string TeamName(byte team) => team == TeamRed ? "Red" : "Blue";
 
     /// <summary>VB6 <c>DeathMatchType</c>.</summary>
-    private sealed class TeamSlot
+    internal sealed class TeamSlot
     {
         public string Name = string.Empty;
         public byte Alive;

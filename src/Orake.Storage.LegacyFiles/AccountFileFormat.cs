@@ -26,16 +26,16 @@ public static class AccountFileFormat
     private const int HeaderSize = GameConstants.AccountLength + GameConstants.NameLength + 1; // login, password, access
 
     // Static fields initialise in this order.
-    private static readonly int CharacterSize = Vb6Binary.Write(new Character()).Length;
+    private static int CharacterSize => Vb6Binary.Write(new Character()).Length;
 
     /// <summary>
     /// The pre-2.1.0 character record as a list of runs in file order: runs that differ in size between the two
     /// layouts, and the unchanged runs between them.
     /// </summary>
-    private static readonly Run[] Pre210 = BuildPre210();
+    private static Run[] Pre210 => BuildPre210();
 
     /// <summary>The pre-2.1.0 layout's character size, worked out from the differences listed in <see cref="Pre210"/>.</summary>
-    private static readonly int OldCharacterSize = CharacterSize + Pre210.Sum(change => change.OldBytes - change.NewBytes);
+    private static int OldCharacterSize => CharacterSize + Pre210.Sum(change => change.OldBytes - change.NewBytes);
 
     public enum Kind
     {
@@ -65,19 +65,19 @@ public static class AccountFileFormat
         }
 
         var output = new List<byte>(data.Length);
-        output.AddRange(data[..HeaderSize].ToArray());
+        output.AddRange(data.Slice(0, HeaderSize).ToArray());
         var position = HeaderSize;
         for (var c = 1; c <= GameConstants.MaxPlayerCharacters; c++)
         {
             foreach (var run in Pre210)
             {
                 var old = data.Slice(position, run.OldBytes);
-                if (run.OldBytes > run.NewBytes && old[run.NewBytes..].IndexOfAnyExcept((byte)0) >= 0)
+                if (run.OldBytes > run.NewBytes && old.Slice(run.NewBytes).IndexOfAnyExcept((byte)0) >= 0)
                 {
                     throw new InvalidDataException($"Character {c} uses {run.Name} the current layout has no room for.");
                 }
 
-                output.AddRange(old[..Math.Min(run.OldBytes, run.NewBytes)].ToArray());
+                output.AddRange(old.Slice(0, Math.Min(run.OldBytes, run.NewBytes)).ToArray());
                 for (var pad = run.OldBytes; pad < run.NewBytes; pad++)
                 {
                     output.Add(0);
@@ -87,7 +87,7 @@ public static class AccountFileFormat
             }
         }
 
-        output.AddRange(data[position..].ToArray()); // the account tail is the same in both layouts
+        output.AddRange(data.Slice(position).ToArray()); // the account tail is the same in both layouts
         return [.. output];
     }
 

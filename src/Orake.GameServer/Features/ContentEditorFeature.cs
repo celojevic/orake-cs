@@ -146,7 +146,7 @@ public sealed class ContentEditorFeature : IGameFeature
         SetRevision(kind, revision);
         records[index] = record;
         _sessions.SendToAll(GamePackets.RecordPacket(update, index, record));
-        _saves.Start(() => store.SaveAsync(index, record), $"{typeof(T).Name} {index}");
+        _saves.Start(() => store.SaveAsync(index, record), $"{Orake.Common.Text.TypeNames.Short(typeof(T))} {index}");
         AdminLog($"{session.Name} {string.Format(System.Globalization.CultureInfo.InvariantCulture, log, index)}");
     }
 

@@ -40,7 +40,7 @@ public sealed class PacketReader
             return 0;
         }
 
-        var value = BinaryPrimitives.ReadInt16LittleEndian(_data.Span[_position..]);
+        var value = BinaryPrimitives.ReadInt16LittleEndian(_data.Span.Slice(_position));
         _position += 2;
         return value;
     }
@@ -52,7 +52,7 @@ public sealed class PacketReader
             return 0;
         }
 
-        var value = BinaryPrimitives.ReadInt32LittleEndian(_data.Span[_position..]);
+        var value = BinaryPrimitives.ReadInt32LittleEndian(_data.Span.Slice(_position));
         _position += 4;
         return value;
     }

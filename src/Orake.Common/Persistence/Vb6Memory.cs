@@ -176,7 +176,7 @@ public sealed class Vb6MemoryReader : IVb6Visitor
         var size = Vb6MemoryWriter.SizeOf(record);
         if (data.Length != size)
         {
-            throw new InvalidDataException($"{typeof(T).Name} needs {size} bytes, got {data.Length}.");
+            throw new InvalidDataException($"{Orake.Common.Text.TypeNames.Short(typeof(T))} needs {size} bytes, got {data.Length}.");
         }
 
         new Vb6MemoryReader(data.ToArray()).Record(record);

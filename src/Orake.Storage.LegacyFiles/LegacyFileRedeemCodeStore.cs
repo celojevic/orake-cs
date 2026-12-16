@@ -53,8 +53,8 @@ public static class LegacyRedeemCodeFile
     {
         // VB6 Get on a short or empty file leaves the remaining fields zeroed.
         var item = data.Length >= 4 ? BinaryPrimitives.ReadInt32LittleEndian(data) : 0;
-        var value = data.Length >= 8 ? BinaryPrimitives.ReadInt32LittleEndian(data[4..]) : 0;
-        var length = data.Length >= 10 ? BinaryPrimitives.ReadUInt16LittleEndian(data[8..]) : 0;
+        var value = data.Length >= 8 ? BinaryPrimitives.ReadInt32LittleEndian(data.Slice(4)) : 0;
+        var length = data.Length >= 10 ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(8)) : 0;
         var available = Math.Min(length, Math.Max(0, data.Length - 10));
         var code = available > 0 ? VbString.Ansi.GetString(data.Slice(10, available)) : string.Empty;
         return new RedeemCode(item, value, code);

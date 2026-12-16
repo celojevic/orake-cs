@@ -114,7 +114,7 @@ public sealed class ServerCommands
         _adminLog = loggers.CreateLogger("Orake.AdminLog");
     }
 
-    public static IReadOnlyList<string> Help { get; } =
+    public static IReadOnlyList<string> Help =>
     [
         "status                               server summary",
         "players                              list connections (slot, login, character, map, IP, access)",
@@ -222,7 +222,7 @@ public sealed class ServerCommands
         $"Main server: {(_mainServer.IsConnected ? $"connected (slot {_mainServer.ServerIndex}, ping {_mainServer.LastPingMs} ms)" : "not connected")}, " +
             $"{_mainServer.Online.Count(p => !p.IsEmpty)} online network-wide",
         $"Content: {_content.Summary()}",
-        $"Client packets ported: {_router.Handled.Count} of {Enum.GetValues(typeof(ClientPacket)).Length}",
+        $"Client packets ported: {_router.Handled.Count} of {typeof(ClientPacket).GetEnumValues().Length}",
     ]);
 
     private Task<IReadOnlyList<string>> PlayersAsync() => _loop.InvokeAsync<IReadOnlyList<string>>(() =>

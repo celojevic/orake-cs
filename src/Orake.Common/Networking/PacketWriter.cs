@@ -19,7 +19,7 @@ public sealed class PacketWriter
 
     /// <summary>Starts a packet with its Int32 message id.</summary>
     public static PacketWriter ForMessage<TMessage>(TMessage messageId, int initialCapacity = 256)
-        where TMessage : Enum
+        where TMessage : struct, IConvertible // an enum; System.Enum itself is off-limits to Player.IO room code
     {
         var writer = new PacketWriter(initialCapacity);
         writer.WriteInt32(Convert.ToInt32(messageId));

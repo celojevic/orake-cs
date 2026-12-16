@@ -118,8 +118,12 @@ public sealed class SpellFeature : IGameFeature
             return;
         }
 
-        (c.Spells[oldSlot], c.Spells[newSlot]) = (c.Spells[newSlot], c.Spells[oldSlot]);
-        (c.SpellUses[oldSlot], c.SpellUses[newSlot]) = (c.SpellUses[newSlot], c.SpellUses[oldSlot]);
+        var spell = c.Spells[oldSlot];
+        c.Spells[oldSlot] = c.Spells[newSlot];
+        c.Spells[newSlot] = spell;
+        var uses = c.SpellUses[oldSlot];
+        c.SpellUses[oldSlot] = c.SpellUses[newSlot];
+        c.SpellUses[newSlot] = uses;
         _packets.PlayerSpells(session);
     }
 
