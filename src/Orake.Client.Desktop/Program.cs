@@ -17,6 +17,11 @@ if (!options.SizeGiven)
     (options.Width, options.Height) = Orake.Client.Ui.GameOptions.ResolutionSize(Orake.Client.Ui.GameOptions.LoadOrCreate(Orake.Client.Ui.GameOptions.DefaultPath).Resolution);
 }
 
+if (options.PlayerIO)
+{
+    options.Connector = Orake.Client.Desktop.PlayerIOConnector.ConnectAsync;
+}
+
 using var game = new OrakeGame(options);
 game.Run();
 if (game.FailureReason is { } reason)

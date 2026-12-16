@@ -341,7 +341,11 @@ public sealed class MenuScreen : IScreen
         _status = "Connecting...";
         try
         {
-            if (_context.Options.WebSocketUrl is { } url)
+            if (_context.Options.Connector is { } connect)
+            {
+                _context.Client.Connect(await connect(CancellationToken.None));
+            }
+            else if (_context.Options.WebSocketUrl is { } url)
             {
                 await _context.Client.ConnectWebSocketAsync(url);
             }
@@ -356,7 +360,7 @@ public sealed class MenuScreen : IScreen
         catch (Exception ex)
         {
             _status = string.Empty;
-            var server = _context.Options.WebSocketUrl?.ToString() ?? $"{_context.Options.Host}:{_context.Options.Port}";
+            var server = _context.Options.Connector is not null ? "the Player.IO world" : _context.Options.WebSocketUrl?.ToString() ?? $"{_context.Options.Host}:{_context.Options.Port}";
             _context.Log($"Could not connect to {server}: {ex.Message}");
             _messages.Show("Sorry, the server seems to be down. Please try to reconnect in a few minutes or visit the website.");
             return false;

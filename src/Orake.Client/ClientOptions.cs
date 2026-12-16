@@ -2,7 +2,7 @@ namespace Orake.Client;
 
 /// <summary>
 /// Start-up settings, from the command line:
-/// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 [--ws ws://127.0.0.1:8467/game] --login name --password pass --character 1
+/// <c>--data &lt;Data Files folder&gt; --host 127.0.0.1 --port 8090 [--ws ws://127.0.0.1:8467/game | --playerio] --login name --password pass --character 1
 /// --screenshot out.png --screenshot-after 3 --width 800 --height 600 --open-window inventory,character:2</c>.
 /// </summary>
 public sealed class ClientOptions
@@ -17,6 +17,15 @@ public sealed class ClientOptions
 
     /// <summary>Connect to the game server's WebSocket endpoint at this URL instead of <see cref="Host"/>:<see cref="Port"/> (always set in the browser).</summary>
     public Uri? WebSocketUrl { get; set; }
+
+    /// <summary>
+    /// Play on the Player.IO world (<c>--playerio</c>) instead of <see cref="Host"/>:<see cref="Port"/>; the front end
+    /// sets <see cref="Connector"/> for it.
+    /// </summary>
+    public bool PlayerIO { get; set; }
+
+    /// <summary>Opens the connection to the game server when set (Player.IO); otherwise TCP or WebSocket is used.</summary>
+    public Func<CancellationToken, Task<Orake.Common.Networking.IPacketTransport>>? Connector { get; set; }
 
     /// <summary>Log in with these right away (for testing).</summary>
     public string? Login { get; set; }
@@ -79,6 +88,7 @@ public sealed class ClientOptions
                 case "--host": options.Host = Next(); break;
                 case "--port": options.Port = int.Parse(Next()); break;
                 case "--ws": options.WebSocketUrl = new Uri(Next()); break;
+                case "--playerio": options.PlayerIO = true; break;
                 case "--login": options.Login = Next(); break;
                 case "--password": options.Password = Next(); break;
                 case "--character": options.Character = int.Parse(Next()); break;

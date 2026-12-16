@@ -20,4 +20,13 @@
     <ProjectReference Include="..\Orake.Client\Orake.Client.csproj" />
   </ItemGroup>
 
+  <!-- The Player.IO client library, to play on the Player.IO world. -->
+  <ItemGroup>
+    <Reference Include="PlayerIOClient">
+      <HintPath>$(PlayerIOClientLibrary)</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <Import Project="..\..\tools\PlayerIOSdk.targets" />
+
 </Project>

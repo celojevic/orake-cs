@@ -158,6 +158,13 @@ public sealed class GameClient : IDisposable
         Start(new PacketConnection(0, transport, () => FrameDecoder.DefaultMaxFrameLength));
     }
 
+    /// <summary>Connects over a transport made elsewhere, such as a Player.IO room connection.</summary>
+    public void Connect(IPacketTransport transport)
+    {
+        Disconnect();
+        Start(new PacketConnection(0, transport, () => FrameDecoder.DefaultMaxFrameLength));
+    }
+
     private void Start(PacketConnection connection)
     {
         var cancellation = new CancellationTokenSource();
