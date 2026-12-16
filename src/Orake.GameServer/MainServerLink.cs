@@ -482,31 +482,3 @@ public sealed class MainServerLink : BackgroundService
         return Task.CompletedTask;
     }
 }
-
-/// <summary>One entry of the network-wide online list.</summary>
-public sealed class NetworkPlayer
-{
-    public string LoginName { get; private set; } = string.Empty;
-    public string CharacterName { get; private set; } = string.Empty;
-    public byte ServerNum { get; private set; }
-
-    /// <summary>VB6 marks empty entries with a single space.</summary>
-    public bool IsEmpty => LoginName.Trim().Length == 0;
-
-    public void Set(string login, string characterName, byte serverNum)
-    {
-        LoginName = login;
-        CharacterName = characterName;
-        ServerNum = serverNum;
-    }
-
-    public void Clear() => Set(string.Empty, string.Empty, 0);
-}
-
-/// <summary>A security-list update shared with the other servers (VB6 <c>mSendSecurityFile</c>).</summary>
-public sealed record SecurityRelay(
-    string Ip, byte IpFlag,
-    string Mac, byte MacFlag,
-    string Hdid, byte HdidFlag,
-    string Login, byte LoginFlag,
-    string Name, byte CaptchaFlag, byte WarnFlag);
