@@ -1163,9 +1163,9 @@ public sealed class ServerCommands
 
         public Func<AccountContext, Task> Apply { get; }
 
-        public bool NeedsBanks { get; init; }
+        public bool NeedsBanks { get; set; }
 
-        public bool OfflineOnly { get; init; }
+        public bool OfflineOnly { get; set; }
     }
 
     private sealed class AccountContext(Account account, PlayerBanks? banks, ClientSession? session)

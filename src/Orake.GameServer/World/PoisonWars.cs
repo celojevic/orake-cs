@@ -357,7 +357,7 @@ public sealed class PoisonWarsService : IGameTicker
 
     private sealed class Arrow
     {
-        public required ClientSession Shooter;
+        public ClientSession Shooter = null!;
         public int Map;
         public Direction Dir;
         public int X;

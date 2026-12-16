@@ -41,7 +41,7 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
     public void Int32(ref int value)
     {
         Align(4);
-        Span<byte> buffer = stackalloc byte[4];
+        var buffer = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
         _bytes.AddRange(buffer);
     }
@@ -49,7 +49,7 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
     public void Single(ref float value)
     {
         Align(4);
-        Span<byte> buffer = stackalloc byte[4];
+        var buffer = new byte[4];
         BinaryPrimitives.WriteSingleLittleEndian(buffer, value);
         _bytes.AddRange(buffer);
     }
@@ -57,7 +57,7 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
     public void Double(ref double value)
     {
         Align(4);
-        Span<byte> buffer = stackalloc byte[8];
+        var buffer = new byte[8];
         BinaryPrimitives.WriteDoubleLittleEndian(buffer, value);
         _bytes.AddRange(buffer);
     }
