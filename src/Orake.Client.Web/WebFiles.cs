@@ -6,9 +6,9 @@ namespace Orake.Client.Web;
 /// <summary>
 /// The client's files in the browser.
 /// <list type="bullet">
-/// <item>Game files (paths under the data directory) are fetched from the web server when first read, with a
-/// synchronous request, since the game reads files in the middle of a frame. Which files exist comes from the list
-/// the server provides (<c>data/files.txt</c>), so checking costs no request. Names match without regard to case,
+/// <item>Game files (paths under the data directory) are downloaded when first read, with a synchronous request,
+/// since the game reads files in the middle of a frame. Which files exist comes from their list (<c>files.txt</c>),
+/// so checking costs no request. Names match without regard to case,
 /// as on Windows, where the game was made.</item>
 /// <item>Files the client writes under the data directory (downloaded maps and content, data revisions) are kept in
 /// memory for the session.</item>
@@ -20,17 +20,18 @@ public sealed class WebFiles : IClientFiles
     private const string StoragePrefix = "orake:";
 
     private readonly IJSInProcessRuntime _js;
-    private readonly Uri _baseUri;
+    private readonly Func<string, Uri> _dataUrl;
     private readonly string _dataPrefix;
     private readonly Dictionary<string, string> _served = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]?> _written = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]> _preloaded = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <param name="manifest">The served files, one path per line, relative to the data directory.</param>
-    public WebFiles(IJSInProcessRuntime js, Uri baseUri, string dataDirectory, string manifest)
+    /// <param name="dataUrl">Where a game file is downloaded from, by its path relative to the data directory.</param>
+    /// <param name="manifest">The game files, one path per line, relative to the data directory.</param>
+    public WebFiles(IJSInProcessRuntime js, Func<string, Uri> dataUrl, string dataDirectory, string manifest)
     {
         _js = js;
-        _baseUri = baseUri;
+        _dataUrl = dataUrl;
         _dataPrefix = Normalize(dataDirectory).TrimEnd('/') + "/";
         foreach (var line in manifest.Split('\n'))
         {
@@ -73,7 +74,7 @@ public sealed class WebFiles : IClientFiles
             return bytes;
         }
 
-        return _js.Invoke<byte[]?>("orakeFiles.read", Url(served).ToString())
+        return _js.Invoke<byte[]?>("orakeFiles.read", _dataUrl(served).ToString())
             ?? throw new IOException($"Could not download {served}.");
     }
 
@@ -88,7 +89,7 @@ public sealed class WebFiles : IClientFiles
     }
 
     public Uri MediaUri(string path) =>
-        ServedPath(Normalize(path)) is { } served ? Url(served) : throw new FileNotFoundException($"No such file: {path}", path);
+        ServedPath(Normalize(path)) is { } served ? _dataUrl(served) : throw new FileNotFoundException($"No such file: {path}", path);
 
     /// <summary>A file written this session, or (outside the data directory) one saved in local storage earlier.</summary>
     private byte[]? Written(string key)
@@ -113,9 +114,6 @@ public sealed class WebFiles : IClientFiles
         key.StartsWith(_dataPrefix, StringComparison.OrdinalIgnoreCase) && _served.TryGetValue(key[_dataPrefix.Length..], out var served)
             ? served
             : null;
-
-    private Uri Url(string served) =>
-        new(_baseUri, "data/" + string.Join('/', served.Split('/').Select(Uri.EscapeDataString)));
 
     /// <summary>One spelling per path: forward slashes, no "." or empty segments.</summary>
     private static string Normalize(string path)

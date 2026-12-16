@@ -58,29 +58,43 @@ window.addEventListener('wheel', function (event) {
     event.preventDefault();
 }, { passive: false });
 
-// The game stream over a Player.IO room (see PlayerIOConnector.cs): "p" messages carry bytes either way, and "join"
-// tells the room the client is listening.
+// Player.IO (see PlayerIOConnector.cs): one guest login per page, for the game files in GameFS and the world room.
+// In the room, "p" messages carry the game stream's bytes either way, and "join" tells the room the client listens.
 window.orakePlayerIO = {
+    client: null,
     connection: null,
-    connect: function (gameId, roomType, roomId, listener) {
-        PlayerIO.useSecureApiRequests = location.protocol === 'https:';
+    // Logs in; the login carries where each GameFS file is served from now (the CDN, and the newest version's name).
+    login: function (gameId) {
+        var secure = location.protocol === 'https:';
+        PlayerIO.useSecureApiRequests = secure;
         var userId = 'guest-' + Math.random().toString(36).slice(2, 14);
-        PlayerIO.authenticate(gameId, 'public', { userId: userId }, {}, function (client) {
-            client.multiplayer.useSecureConnections = location.protocol === 'https:';
-            client.multiplayer.createJoinRoom(roomId, roomType, true, null, null, function (connection) {
-                window.orakePlayerIO.connection = connection;
-                connection.addMessageCallback('p', function (message) {
-                    listener.invokeMethod('Receive', new Uint8Array(message.getByteArray(0)));
-                });
-                connection.addDisconnectCallback(function () {
-                    window.orakePlayerIO.connection = null;
-                    listener.invokeMethod('Disconnected');
-                });
-                connection.send('join');
-                listener.invokeMethod('Connected');
+        return new Promise(function (resolve, reject) {
+            PlayerIO.authenticate(gameId, 'public', { userId: userId }, {}, function (client) {
+                client.multiplayer.useSecureConnections = secure;
+                window.orakePlayerIO.client = client;
+                resolve();
             }, function (error) {
-                listener.invokeMethod('Failed', String(error && error.message || error));
+                reject(new Error(String(error && error.message || error)));
             });
+        });
+    },
+    // The URL of a GameFS file, such as '/data/graphics/gui/1.png'.
+    fileUrl: function (path) {
+        return encodeURI(window.orakePlayerIO.client.gameFS.getUrl(path, true));
+    },
+    connect: function (roomType, roomId, listener) {
+        var client = window.orakePlayerIO.client;
+        client.multiplayer.createJoinRoom(roomId, roomType, true, null, null, function (connection) {
+            window.orakePlayerIO.connection = connection;
+            connection.addMessageCallback('p', function (message) {
+                listener.invokeMethod('Receive', new Uint8Array(message.getByteArray(0)));
+            });
+            connection.addDisconnectCallback(function () {
+                window.orakePlayerIO.connection = null;
+                listener.invokeMethod('Disconnected');
+            });
+            connection.send('join');
+            listener.invokeMethod('Connected');
         }, function (error) {
             listener.invokeMethod('Failed', String(error && error.message || error));
         });

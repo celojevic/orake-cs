@@ -17,7 +17,7 @@ namespace Orake.Client.Web.Pages;
 /// </summary>
 public partial class Index
 {
-    /// <summary>Where the game files appear in the client's paths; the host serves them under <c>data/</c>.</summary>
+    /// <summary>Where the game files appear in the client's paths; a host serves them under <c>data/</c>.</summary>
     private const string DataDirectory = "/data";
 
     private ClientOptions? _options;
@@ -37,10 +37,29 @@ public partial class Index
     {
         try
         {
-            var manifest = await Http.GetStringAsync("data/files.txt");
             var js = (IJSInProcessRuntime)Js;
-            var files = new WebFiles(js, new Uri(Navigation.BaseUri), DataDirectory, manifest);
-            using (var zip = new ZipArchive(new MemoryStream(await Http.GetByteArrayAsync("data/preload.zip"))))
+            var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
+            options.DataDirectory = DataDirectory;
+
+            // The game files come from the host that served the page, or with ?playerio from Player.IO's GameFS.
+            Func<string, Uri> dataUrl;
+            if (options.PlayerIO)
+            {
+                await PlayerIOConnector.LoginAsync(Js);
+                var playerIO = new PlayerIOConnector(js);
+                options.Connector = playerIO.ConnectAsync;
+                dataUrl = playerIO.DataUrl;
+            }
+            else
+            {
+                var data = new Uri(new Uri(Navigation.BaseUri), "data/");
+                dataUrl = relative => new Uri(data, string.Join('/', relative.Split('/').Select(Uri.EscapeDataString)));
+                options.WebSocketUrl ??= DefaultWebSocketUrl(new Uri(Navigation.BaseUri));
+            }
+
+            var manifest = await Http.GetStringAsync(dataUrl("files.txt"));
+            var files = new WebFiles(js, dataUrl, DataDirectory, manifest);
+            using (var zip = new ZipArchive(new MemoryStream(await Http.GetByteArrayAsync(dataUrl("preload.zip")))))
             {
                 foreach (var entry in zip.Entries)
                 {
@@ -53,17 +72,6 @@ public partial class Index
 
             ClientPlatform.Files = files;
             ClientPlatform.OpenUrl = url => js.InvokeVoid("open", url, "_blank");
-
-            var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
-            options.DataDirectory = DataDirectory;
-            if (options.PlayerIO)
-            {
-                options.Connector = new PlayerIOConnector(js).ConnectAsync;
-            }
-            else
-            {
-                options.WebSocketUrl ??= DefaultWebSocketUrl(new Uri(Navigation.BaseUri));
-            }
             if (!options.SizeGiven)
             {
                 (options.Width, options.Height) = GameOptions.ResolutionSize(GameOptions.LoadOrCreate(GameOptions.DefaultPath).Resolution);
@@ -71,7 +79,7 @@ public partial class Index
 
             _options = options;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or ArgumentException or FormatException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or ArgumentException or FormatException or JSException)
         {
             _error = $"Could not start the game: {ex.Message}";
         }

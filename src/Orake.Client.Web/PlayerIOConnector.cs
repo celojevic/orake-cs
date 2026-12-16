@@ -4,7 +4,10 @@ using Orake.Common.Networking;
 
 namespace Orake.Client.Web;
 
-/// <summary>Connects to the game world hosted on Player.IO (<c>?playerio</c>) with Player.IO's JavaScript client.</summary>
+/// <summary>
+/// The game hosted on Player.IO (<c>?playerio</c>), through Player.IO's JavaScript client: the game files in GameFS
+/// and the world room. <see cref="LoginAsync"/> comes first.
+/// </summary>
 public sealed class PlayerIOConnector
 {
     public const string GameId = "orake-ilwitrjtueqr9kye7addfa";
@@ -20,6 +23,15 @@ public sealed class PlayerIOConnector
         _js = js;
     }
 
+    /// <summary>Where the game files are kept in GameFS.</summary>
+    public const string DataFolder = "/data/";
+
+    /// <summary>Logs in as a guest, which also says where GameFS serves each file from.</summary>
+    public static async Task LoginAsync(IJSRuntime js) => await js.InvokeVoidAsync("orakePlayerIO.login", GameId);
+
+    /// <summary>The URL of a file under <see cref="DataFolder"/>, by its path there.</summary>
+    public Uri DataUrl(string relativePath) => new(_js.Invoke<string>("orakePlayerIO.fileUrl", DataFolder + relativePath));
+
     public Task<IPacketTransport> ConnectAsync(CancellationToken cancellationToken)
     {
         _connecting = new TaskCompletionSource<IPacketTransport>();
@@ -27,7 +39,7 @@ public sealed class PlayerIOConnector
             "Player.IO world",
             chunk => _js.Invoke<bool>("orakePlayerIO.send", chunk),
             () => _js.InvokeVoid("orakePlayerIO.disconnect"));
-        _js.InvokeVoid("orakePlayerIO.connect", GameId, RoomType, RoomId, DotNetObjectReference.Create(this));
+        _js.InvokeVoid("orakePlayerIO.connect", RoomType, RoomId, DotNetObjectReference.Create(this));
         return _connecting.Task;
     }
 
