@@ -10,34 +10,35 @@ namespace Orake.Storage.LegacyFiles;
 /// </summary>
 public sealed class LegacyFileRedeemCodeStore : InMemoryRedeemCodeStore
 {
-    private readonly string _directory;
+    private readonly LegacyFileLayout _layout;
 
     public LegacyFileRedeemCodeStore(string dataDirectory, int capacity)
+        : this(new LegacyFileLayout(dataDirectory), capacity)
+    {
+    }
+
+    public LegacyFileRedeemCodeStore(LegacyFileLayout layout, int capacity)
         : base(capacity)
     {
-        _directory = Path.Combine(dataDirectory, "codes");
+        _layout = layout;
     }
 
     protected override async Task LoadAsync(Action<int, RedeemCode> setSlot, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(_directory);
         for (var slot = 1; slot <= Capacity; slot++)
         {
             var path = GetPath(slot);
-            if (File.Exists(path))
+            if (_layout.Files.Exists(path))
             {
-                setSlot(slot, LegacyRedeemCodeFile.Parse(await File.ReadAllBytesAsync(path, cancellationToken)));
+                setSlot(slot, LegacyRedeemCodeFile.Parse(await _layout.Files.ReadAllBytesAsync(path, cancellationToken)));
             }
         }
     }
 
-    protected override Task PersistAsync(int slot, RedeemCode code, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(_directory);
-        return File.WriteAllBytesAsync(GetPath(slot), LegacyRedeemCodeFile.Serialize(code), cancellationToken);
-    }
+    protected override Task PersistAsync(int slot, RedeemCode code, CancellationToken cancellationToken) =>
+        _layout.Files.WriteAllBytesAsync(GetPath(slot), LegacyRedeemCodeFile.Serialize(code), cancellationToken);
 
-    private string GetPath(int slot) => Path.Combine(_directory, $"Code{slot}.dat");
+    private string GetPath(int slot) => _layout.Combine("codes", $"Code{slot}.dat");
 }
 
 /// <summary>
