@@ -3,7 +3,7 @@
 //
 //   dotnet run --project tools/Orake.PlayerIO.Ops -- <command>
 //     status                        players, files in BigDB, pending saves
-//     log [lines]                   the room's recent log
+//     log [lines] [wait seconds]    the room's recent log, optionally after staying in the room a while
 //     put <local file> <data path>  store one file of the data folder (e.g. accounts/name.bin)
 //     import-account <data folder> <login>
 //                                   copy an account from a legacy data folder: account, banks, character names
@@ -19,7 +19,7 @@ const string RoomId = "world";
 var key = Environment.GetEnvironmentVariable("ORAKE_OPS_KEY");
 if (string.IsNullOrEmpty(key) || args.Length == 0)
 {
-    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | log [lines] | put <file> <path> | import-account <data folder> <login>");
+    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | log [lines] [wait seconds] | put <file> <path> | import-account <data folder> <login>");
     return 2;
 }
 
@@ -43,6 +43,12 @@ try
             Console.WriteLine(Ask("status"));
             break;
         case "log":
+            if (args.Length > 2)
+            {
+                // Stay in the room meanwhile, so it doesn't close (and lose its log) when the last player leaves.
+                Thread.Sleep(TimeSpan.FromSeconds(double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
             Console.WriteLine(Ask("log", args.Length > 1 ? int.Parse(args[1]) : 200));
             break;
         case "put" when args.Length == 3:
