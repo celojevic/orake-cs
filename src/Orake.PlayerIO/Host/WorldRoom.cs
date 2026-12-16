@@ -49,14 +49,22 @@ public sealed class WorldRoom : Game<WorldPlayer>
         });
     }
 
-    public override void UserJoined(WorldPlayer player) => OnRoom(() =>
+    /// <summary>
+    /// Nothing happens until the client says <see cref="WorldPlayer.JoinMessage"/>: by then it listens for messages,
+    /// so the server's first packets aren't lost. Operator tools never join the game.
+    /// </summary>
+    public override void UserJoined(WorldPlayer player)
     {
-        if (player.JoinData.ContainsKey("ops"))
+    }
+
+    private void Join(WorldPlayer player)
+    {
+        if (player.Joined || player.JoinData.ContainsKey("ops"))
         {
-            // An operator tool, not a game client: it only sends "ops" messages.
             return;
         }
 
+        player.Joined = true;
         if (_ready)
         {
             Connect(player);
@@ -65,7 +73,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
         {
             _waiting.Add(player);
         }
-    });
+    }
 
     public override void UserLeft(WorldPlayer player) => OnRoom(() =>
     {
@@ -81,6 +89,9 @@ public sealed class WorldRoom : Game<WorldPlayer>
     {
         switch (message.Type)
         {
+            case WorldPlayer.JoinMessage:
+                Join(player);
+                break;
             case WorldPlayer.StreamMessage:
                 Receive(player, message.GetByteArray(0));
                 break;
@@ -113,6 +124,11 @@ public sealed class WorldRoom : Game<WorldPlayer>
     {
         _scheduler.BeginEvent();
         _scheduler.ResumeWaiting();
+        foreach (var player in Players)
+        {
+            player.Transport?.Flush();
+        }
+
         if (_ready)
         {
             _services!.GameLoop.RunTick();
@@ -165,7 +181,8 @@ public sealed class WorldRoom : Game<WorldPlayer>
         var services = _services!;
         services.GameLoop.Run(async () =>
         {
-            var session = await services.ClientListener.ConnectAsync(new RoomTransport(player));
+            player.Transport = new RoomTransport(player);
+            var session = await services.ClientListener.ConnectAsync(player.Transport);
             if (session is null)
             {
                 return;
