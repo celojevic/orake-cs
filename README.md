@@ -28,8 +28,10 @@ The Player.IO sample is a demo, not a continuation of the original game:
 
 ## Running locally
 
-Needs the .NET 8 SDK. The game's art, music and sound aren't in this repository. Without them the client draws
-placeholder graphics, which is enough to develop and test with.
+Needs the .NET 8 SDK. The game's art, music and sound aren't in this repository: they come with the original
+Orake Classic download, whose `Data Files` folder the client reads unchanged. The sample's copy on Player.IO is only
+there so the sample can run. Without the files the client draws placeholder graphics, which is enough to develop and
+test with.
 
 ```
 dotnet run --project tools/Orake.DevServer        # game server with a sample world; account dev/dev
@@ -66,8 +68,8 @@ The game logic doesn't depend on where it runs, so it can move to another host:
 - `src/Orake.PlayerIO` builds the game server as Player.IO room code: one .NET Framework 4.5 DLL with the game
   content packed in (`dotnet run --project tools/Orake.PlayerIO.Generator -- content <data folder>` first). The
   Player.IO SDK is downloaded on the first build.
-- The clients connect to it with `--playerio` (desktop) or `?playerio` (browser). Art is served from Player.IO's
-  GameFS.
+- The clients connect to it with `--playerio` (desktop) or `?playerio` (browser). For the sample, the art, music and
+  sound from the original download are hosted on Player.IO's GameFS.
 - `tools/package-itch.ps1` packages the browser client for itch.io, to push with `butler`.
 - `tools/Orake.PlayerIO.Ops` runs operator commands against the live room, and `tools/Orake.PlayerIO.Stress`
   runs a load test with bots.
@@ -87,4 +89,4 @@ dotnet test tests/Orake.Tests
 ## License
 
 The code is released under the [MIT License](LICENSE). The game's art, music and sound are not included and are not
-covered by it.
+covered by it; get them from the original game's download.
