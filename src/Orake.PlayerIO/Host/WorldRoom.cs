@@ -94,7 +94,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 Join(player);
                 break;
             case WorldPlayer.StreamMessage:
-                var data = message.GetByteArray(0);
+                var data = RoomMessages.StreamData(message.Count > 0 ? message[0] : null)!;
                 _stats.Received(data.Length);
                 Receive(player, data);
                 break;
@@ -260,23 +260,30 @@ public sealed class WorldRoom : Game<WorldPlayer>
 
     private void Operate(WorldPlayer player, Message message)
     {
-        if (string.IsNullOrEmpty(_opsKey) || message.Count < 2 || message.GetString(0) != _opsKey)
+        var args = new object?[message.Count];
+        for (var i = 0; i < args.Length; i++)
+        {
+            args[i] = message[(uint)i];
+        }
+
+        var request = OpsRequest.Parse(args);
+        if (string.IsNullOrEmpty(_opsKey) || request is null || request.Key != _opsKey)
         {
             _logger.LogWarning("Refused operator message from {User}", player.ConnectUserId);
             player.Disconnect();
             return;
         }
 
-        var command = message.GetString(1);
+        var command = request.Command;
         switch (command)
         {
             case "log":
-                player.Send("ops", command, string.Join("\n", _log.Tail(message.Count > 2 ? message.GetInt(2) : 200)));
+                player.Send("ops", command, string.Join("\n", _log.Tail(request.Lines)));
                 break;
             case "put":
                 {
-                    var path = message.GetString(2);
-                    var data = message.GetByteArray(3);
+                    var path = request.Path;
+                    var data = request.Data;
                     if (_files is null)
                     {
                         player.Send("ops", command, path, "not ready");
@@ -290,7 +297,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
 
             case "register":
                 // After importing an account's files: claim its characters' names, as creating them would have.
-                Register(player, message.GetString(2));
+                Register(player, request.Name);
                 break;
             case "stats":
                 {
@@ -302,7 +309,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
             case "warp":
                 {
                     // warp <character> <map> <x> <y>: for the stress test, which spreads its bots over many maps.
-                    var name = message.GetString(2);
+                    var name = request.Name;
                     var session = _services?.ClientSessions.Playing.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
                     if (session is null)
                     {
@@ -310,7 +317,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
                         break;
                     }
 
-                    _services!.WorldFeature.Warp(session, message.GetInt(3), message.GetInt(4), message.GetInt(5));
+                    _services!.WorldFeature.Warp(session, request.Map, request.X, request.Y);
                     player.Send("ops", command, name, $"on map {session.Map}");
                     break;
                 }
