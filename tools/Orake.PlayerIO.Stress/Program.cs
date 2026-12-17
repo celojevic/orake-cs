@@ -317,6 +317,7 @@ sealed class Bot(int index, string name, int targetMap, string? clientData) : ID
     private void Connect(Action<string> onAlert, Action onCharacterScreen)
     {
         var client = PlayerIO.Authenticate(World.GameId, "public", new Dictionary<string, string> { ["userId"] = "stress-" + name }, null);
+        client.Multiplayer.UseSecureConnections = true; // as the game client
         var connection = client.Multiplayer.CreateJoinRoom(World.RoomId, World.RoomType, true, null, null);
         MessageTransport? transport = null;
         transport = new MessageTransport("Player.IO world", chunk =>
@@ -431,6 +432,7 @@ sealed class Operator : IDisposable
     {
         _key = key;
         var client = PlayerIO.Authenticate(World.GameId, "public", new Dictionary<string, string> { ["userId"] = "ops-stress" }, null);
+        client.Multiplayer.UseSecureConnections = true; // commands carry the operator key
         _connection = client.Multiplayer.CreateJoinRoom(World.RoomId, World.RoomType, true, null, new Dictionary<string, string> { ["ops"] = "1" });
         _connection.OnMessage += (_, message) =>
         {

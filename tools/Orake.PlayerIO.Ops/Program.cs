@@ -25,6 +25,7 @@ if (string.IsNullOrEmpty(key) || args.Length == 0)
 }
 
 var client = PlayerIO.Authenticate(GameId, "public", new Dictionary<string, string> { ["userId"] = "ops" }, null);
+client.Multiplayer.UseSecureConnections = true; // commands carry the operator key
 var connection = client.Multiplayer.CreateJoinRoom(RoomId, RoomType, true, null, new Dictionary<string, string> { ["ops"] = "1" });
 var replies = new System.Collections.Concurrent.BlockingCollection<Message>();
 connection.OnMessage += (_, message) =>

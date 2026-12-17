@@ -19,6 +19,7 @@ public static class PlayerIOConnector
     {
         // The game logs in with its own accounts; Player.IO only needs some id for the connection.
         var client = PlayerIO.Authenticate(GameId, "public", new Dictionary<string, string> { ["userId"] = "guest-" + Guid.NewGuid().ToString("N")[..12] }, null);
+        client.Multiplayer.UseSecureConnections = true; // the game's login sends the account password
         var connection = client.Multiplayer.CreateJoinRoom(RoomId, RoomType, true, null, null);
         MessageTransport? transport = null;
         transport = new MessageTransport(
