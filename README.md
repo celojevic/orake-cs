@@ -18,7 +18,7 @@ with the VB6 programs and read the original data folders unchanged.
 | Client (drawing, input, windows) | `src/Orake.Client` ([KNI](https://github.com/kniEngine/kni)) | Ported |
 | Desktop client | `src/Orake.Client.Desktop` | Ported |
 | Browser client | `src/Orake.Client.Web` | Plays; no touch controls yet |
-| DevSuite (editors) | – | Not ported |
+| DevSuite (editors) | `src/Orake.Client` (`--devsuite`) | Every editor; not yet used for real content work |
 
 The Player.IO sample is a demo, not a continuation of the original game:
 

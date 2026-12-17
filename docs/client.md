@@ -21,8 +21,8 @@ It is the base for a new front end (KNI or another renderer), and for bots and l
   `IClientContentCache`, the content records. A cache without content support makes the client ask for all content
   again at login. The default `InMemoryClientCache` keeps everything for the life of the process.
 - `Editors` holds the DevSuite's editor packets, which the VB6 game client never had: opening each editor (the server
-  checks the access level), saving content records, recipes, the current map and events, and editing the news. The
-  editor windows themselves aren't ported yet.
+  checks the access level), saving content records, recipes, the current map and events, and editing the news. The editor windows are in
+  the game client's DevSuite mode (below).
 
 The client's packet layouts were written from the VB6 *client* source, independently of the server port, and the
 `Client*Tests` run it against the real game server, so they also check the server's layouts. That found these
@@ -85,7 +85,21 @@ and can be tested anywhere. For testing:
   same on screen and `/drawcalls frame` logs one frame. In the browser these are `?perf`, `?profile-draws`
   (browser console) and the same chat commands.
 
-### Browser client
+### DevSuite
+
+`--devsuite` (`?devsuite` in the browser) runs the client as VB6 `DevSuite.exe`: the game with a menu bar of
+Editors, Miscellaneous, Client tools and Other commands. The editors are the VB6 forms (`src/Orake.Client/DevSuite`):
+`Forms/*.Designer.cs` is each `.frm` layout converted to pixels, `Forms/*.cs` its code, and `VbControls.cs` the VB6
+controls with VB6's event rules (setting a value in code raises Change/Click, as VB6 did). The server checks the
+access level before an editor opens.
+
+- Map, Item, NPC, Resource, Shop, Spell, Quest, Animation, Event, Recipe, News and Pet editors, the map properties and
+  the Other commands panel. Map report, guild admin, video and deathmatch are the game client's own windows.
+- The map editor paints the map we stand on: Send saves it, Cancel asks the server for it again, and walking off the
+  map asks whether to save first.
+- `--open-window editor:item:5` opens an editor at a record (with `--screenshot`, to check a form).
+- Places where VB6 was plainly broken were fixed and say so in the code, e.g. the item editor's second search box
+  searched the wrong list, the event editor put the spells in the class list, and sound tiles lost their sound.
 
 `src/Orake.Client.Web` runs the same client in the browser (KNI's Blazor WebAssembly platform, drawing with WebGL).
 Browsers can't open TCP sockets, so it connects to the game server's WebSocket endpoint (`WebSocket:Enabled` in the
