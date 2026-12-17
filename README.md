@@ -1,11 +1,11 @@
 # Orake (C#)
 
-A C# / .NET 8 port of Orake Classic, a VB6 online RPG: the main server, the game server and the client, for the
-desktop and the browser. The servers stay wire- and file-compatible with the VB6 programs and read the original
-data folders unchanged.
+A C# / .NET 8 port of [Orake Classic](https://github.com/GodKingToro/orake-classic), a VB6 online RPG: the main
+server, the game server and the client, for the desktop and the browser. The servers stay wire- and file-compatible
+with the VB6 programs and read the original data folders unchanged.
 
-**Try it:** a free sample runs at [goonby.itch.io/orake](https://goonby.itch.io/orake), in the browser, with the
-server hosted on [Player.IO](https://playerio.com). Register a new account to play.
+**Try it:** a free sample runs in the browser at [goonby.itch.io/orake](https://goonby.itch.io/orake) (page password:
+`gooby`), with the server hosted on [Player.IO](https://playerio.com). Register a new account to play.
 
 ## Status
 
