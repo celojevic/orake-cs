@@ -353,6 +353,8 @@ Kept on purpose, because they decide game balance (flag them if they should chan
 - Moving: the move packet carries the tile being left, then the player steps (as VB6 did). VB6's "stepped on a warp"
   check after a move tested for zero offsets right after setting them, so it never fired; it isn't ported, since the
   server's CheckForMap does the job.
+- The character window's "XP TNL" showed the level's total experience, which never went down as you earned more
+  (experience rolls over on a level-up). It shows what's left to the next level.
 - InGame reset the logout timer of player 1 (the handler's unused `Index` argument) instead of our own.
 - Bad packets (out-of-range slots and indexes, truncated data) are ignored instead of crashing or applying half.
 - Chat bubbles: ClearChatBubble clears NPC bubbles only (VB6 could clear a player's bubble with the same number).

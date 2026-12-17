@@ -119,6 +119,16 @@ public sealed class CharacterWindow(Hud hud) : HudWindow(hud, GuiWindowId.Charac
         _ => 200,
     };
 
+    /// <summary>
+    /// The experience still needed for the next level. Experience rolls over on a level-up, so the server sends the
+    /// experience within the level and the level's total; VB6 showed the total here, which never went down.
+    /// </summary>
+    public static string XpToNextLevelLine(int exp, int levelExp)
+    {
+        var left = Math.Max(0, levelExp - exp);
+        return "XP TNL: " + (left == 0 ? "0" : FormatThousands(left));
+    }
+
     /// <summary>VB6 <c>Round((100 / StatTNL) * StatExp)</c> (0 while the experience to the next level isn't known).</summary>
     public static int ProgressPercent(int exp, int toNextLevel) =>
         toNextLevel == 0 ? 0 : (int)Math.Round(100.0 / toNextLevel * exp, MidpointRounding.ToEven);
@@ -373,7 +383,7 @@ public sealed class CharacterWindow(Hud hud) : HudWindow(hud, GuiWindowId.Charac
             StatName(skill),
             "Bonus: +" + (State.Me?.EquipmentStats[skill] ?? 0).ToString(CultureInfo.InvariantCulture),
             "Current XP: " + FormatThousands(combat.StatExp[skill]),
-            "XP TNL: " + FormatThousands(combat.StatToNextLevel[skill]),
+            XpToNextLevelLine(combat.StatExp[skill], combat.StatToNextLevel[skill]),
             "Max Level: " + MaxStat(skill).ToString(CultureInfo.InvariantCulture),
         ];
         var maxLength = lines.Max(R.TextWidth);
