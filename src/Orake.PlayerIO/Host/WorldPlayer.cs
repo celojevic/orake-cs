@@ -62,8 +62,8 @@ public sealed class RoomTransport : IPacketTransport
             return false;
         }
 
-        _output.Add(framedPacket);
-        return true;
+        // False when the player is too far behind: the connection then closes (PacketConnection.Send).
+        return _output.Add(framedPacket);
     }
 
     /// <summary>Sends the next message of what is queued, if anything is.</summary>

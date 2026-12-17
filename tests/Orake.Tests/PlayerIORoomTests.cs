@@ -44,4 +44,22 @@ public sealed class PlayerIORoomTests
         Assert.Equal(large.Concat(new byte[] { 7, 7, 7 }), messages.SelectMany(m => m));
         Assert.Equal(0, output.PendingBytes);
     }
+
+    [Fact]
+    public void AQueueThatOnlyGrowsIsCutOff()
+    {
+        // A client that keeps asking for more than can be sent (maps, say) must not fill the room's memory.
+        var output = new PacedOutput();
+        var packet = new byte[64 * 1024];
+        for (var i = 0; i < 1000; i++)
+        {
+            output.Add(packet);
+        }
+
+        Assert.True(output.PendingBytes <= 4 * 1024 * 1024, $"{output.PendingBytes} bytes are queued.");
+
+        // Once cut off, the queue is gone and stays closed: the player is being disconnected.
+        Assert.False(output.Add([1]));
+        Assert.Null(output.Next());
+    }
 }
