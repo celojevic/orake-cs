@@ -40,7 +40,7 @@ public partial class Index
         {
             var js = (IJSInProcessRuntime)Js;
             var defaults = QueryArguments(js.Invoke<string>("orakeDefaultOptions"));
-            var options = ClientOptions.Parse([.. defaults, .. QueryArguments(new Uri(Navigation.Uri).Query)]);
+            var options = ClientOptions.Parse([.. defaults, .. QueryArguments(new Uri(Navigation.Uri).Query)], ignoreUnknown: true);
             options.DataDirectory = DataDirectory;
 
             // The game files come from the host that served the page, or with ?playerio from Player.IO's GameFS.

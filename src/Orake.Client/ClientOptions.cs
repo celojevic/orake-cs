@@ -76,7 +76,11 @@ public sealed class ClientOptions
     /// <summary>Don't wait for the display's refresh (<c>--no-vsync</c>), to see how fast the client can go.</summary>
     public bool NoVsync { get; set; }
 
-    public static ClientOptions Parse(string[] args)
+    /// <param name="ignoreUnknown">
+    /// Skip options this client doesn't know, with their value: for the browser client, whose options come from the
+    /// page's query string, where the host may add its own (itch.io adds <c>?v=</c>).
+    /// </param>
+    public static ClientOptions Parse(string[] args, bool ignoreUnknown = false)
     {
         var options = new ClientOptions();
         for (var i = 0; i < args.Length; i++)
@@ -105,7 +109,18 @@ public sealed class ClientOptions
                     var xy = Next().Split(',');
                     options.Hover = new Microsoft.Xna.Framework.Point(int.Parse(xy[0]), int.Parse(xy[1]));
                     break;
-                default: throw new ArgumentException($"Unknown option {args[i]}.");
+                default:
+                    if (!ignoreUnknown)
+                    {
+                        throw new ArgumentException($"Unknown option {args[i]}.");
+                    }
+
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        i++;
+                    }
+
+                    break;
             }
         }
 
