@@ -11,8 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        id: dotnet
         with:
           dotnet-version: 8.0.x
+      - name: Use .NET 8 and its WebAssembly tools (the browser client needs them)
+        run: |
+          dotnet new globaljson --sdk-version ${{ steps.dotnet.outputs.dotnet-version }}
+          dotnet workload install wasm-tools
       - name: Build
         run: dotnet build Orake.sln -c Release
       - name: Test
