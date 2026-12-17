@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stress test for the Player.IO world room: many bot players on many maps. See Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Orake.Client\Orake.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="PlayerIOClient">
+      <HintPath>$(PlayerIOClientLibrary)</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <Import Project="..\PlayerIOSdk.targets" />
+
+</Project>
