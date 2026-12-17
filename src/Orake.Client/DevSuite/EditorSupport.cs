@@ -42,6 +42,17 @@ public sealed class ChangedRecords<T>(DataRevision kind, Func<int, T> record, in
         _originals.Clear();
     }
 
+    /// <summary>Sends every changed record with <paramref name="send"/> (the event editor, which has no data revision).</summary>
+    public void Save(Action<int> send)
+    {
+        foreach (var index in _originals.Keys)
+        {
+            send(index);
+        }
+
+        _originals.Clear();
+    }
+
     /// <summary>VB6 <c>*EditorCancel</c>: every touched record goes back to what it was.</summary>
     public void Cancel()
     {
