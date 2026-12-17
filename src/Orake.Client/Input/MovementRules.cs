@@ -40,7 +40,7 @@ public static class MovementRules
     /// reports a blocked step (with <see cref="StepCheck.SendDir"/> when we turned), or at the map edge asks for the
     /// neighbouring map when there is one. <paramref name="walkThroughPlayers"/> is VB6's Alt-without-Shift.
     /// </summary>
-    public static StepCheck CheckStep(ClientState state, Direction direction, bool walkThroughPlayers, Action? thresholdCrossed = null)
+    public static StepCheck CheckStep(ClientState state, Direction direction, bool walkThroughPlayers, Action? thresholdCrossed = null, bool collisionDisabled = false)
     {
         if (state.Me is not { } me)
         {
@@ -63,7 +63,7 @@ public static class MovementRules
             return new StepCheck(false, false, neighbour > 0);
         }
 
-        if (CheckDirection(state, direction, walkThroughPlayers, thresholdCrossed))
+        if (!collisionDisabled && CheckDirection(state, direction, walkThroughPlayers, thresholdCrossed))
         {
             return new StepCheck(false, previous != direction, false);
         }

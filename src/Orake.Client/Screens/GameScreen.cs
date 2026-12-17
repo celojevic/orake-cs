@@ -21,7 +21,16 @@ public sealed class GameScreen : IScreen
         context.Effects = Effects;
         context.Client.Events.MapLoaded += Map.OnMapLoaded;
         context.Client.Events.MapMusic += context.Sound.PlayMusic;
+        if (context.Options.DevSuite)
+        {
+            DevSuite = new DevSuite.DevSuiteHost(context, Hud);
+            Orake.Client.DevSuite.Forms.Editors.Register(DevSuite);
+            context.DevSuite = DevSuite;
+        }
     }
+
+    /// <summary>The DevSuite's menus and forms when running as the DevSuite.</summary>
+    public DevSuite.DevSuiteHost? DevSuite { get; }
 
     public MapRenderer Map { get; }
 
@@ -35,6 +44,7 @@ public sealed class GameScreen : IScreen
     {
         var elapsed = time.ElapsedGameTime.TotalMilliseconds;
         var state = _context.State;
+        DevSuite?.Update(elapsed);
         Hud.Update(elapsed);
         if (!state.GettingMap && state.Me is not null)
         {
@@ -116,7 +126,11 @@ public sealed class GameScreen : IScreen
         using (p.Section("Bars")) Entities.DrawBars();
         using (p.Section("Hovers")) Entities.DrawHovers();
         using (p.Section("Thunder")) Effects.DrawThunder();
-        using (p.Section("Names")) Entities.DrawNames();
+        if (!_context.HideNames)
+        {
+            using (p.Section("Names")) Entities.DrawNames();
+        }
+
         using (p.Section("Chat bubbles")) Entities.DrawChatBubbles();
         using (p.Section("Action messages")) Entities.DrawActionMessages();
         using (p.Section("Night")) Map.DrawNight();
@@ -125,8 +139,18 @@ public sealed class GameScreen : IScreen
         using (p.Section("Minimap")) Map.DrawMinimap();
         using (p.Section("Target")) Entities.DrawTarget();
         using (p.Section("Death screen")) Effects.DrawDeath();
+        if (DevSuite is not null)
+        {
+            using (p.Section("DevSuite marks")) DevSuite.DrawOverWorld(r);
+        }
+
         using (p.Section("HUD")) Hud.Draw();
         using (p.Section("Fade and flash")) Effects.DrawFadeAndFlash();
+        if (DevSuite is not null)
+        {
+            using (p.Section("DevSuite")) DevSuite.Draw(r);
+        }
+
         using (p.Section("Cursor")) Hud.DrawCursor();
         r.End();
     }

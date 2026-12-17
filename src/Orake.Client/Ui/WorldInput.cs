@@ -256,7 +256,7 @@ public sealed class WorldInput(Hud hud)
         }
 
         var world = Context.Client.World;
-        var check = MovementRules.CheckStep(state, direction, _altDown && !_shiftDown, () => Threshold = !Threshold);
+        var check = MovementRules.CheckStep(state, direction, _altDown && !_shiftDown, () => Threshold = !Threshold, Context.CollisionDisabled);
         if (check.SendDir)
         {
             world.SendPlayerDir();

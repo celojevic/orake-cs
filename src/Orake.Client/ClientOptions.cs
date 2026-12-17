@@ -64,6 +64,12 @@ public sealed class ClientOptions
     /// </summary>
     public Microsoft.Xna.Framework.Point? Hover { get; set; }
 
+    /// <summary>
+    /// Run as the DevSuite (<c>--devsuite</c>, VB6 <c>DevSuite.exe</c>): the game with the Editors, Miscellaneous and
+    /// Client tools menus. It runs at 1280x720 unless a size is given, as the editor forms are up to 1129x705.
+    /// </summary>
+    public bool DevSuite { get; set; }
+
     /// <summary>No sound or music at all (<c>--mute</c>), for automated test runs.</summary>
     public bool Mute { get; set; }
 
@@ -104,6 +110,7 @@ public sealed class ClientOptions
                 case "--perf": options.Perf = true; break;
                 case "--profile-draws": options.ProfileDraws = true; break;
                 case "--mute": options.Mute = true; break;
+                case "--devsuite": options.DevSuite = true; break;
                 case "--no-vsync": options.NoVsync = true; break;
                 case "--hover":
                     var xy = Next().Split(',');
@@ -122,6 +129,11 @@ public sealed class ClientOptions
 
                     break;
             }
+        }
+
+        if (options.DevSuite && !options.SizeGiven)
+        {
+            (options.Width, options.Height, options.SizeGiven) = (1280, 720, true);
         }
 
         return options;

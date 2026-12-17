@@ -50,6 +50,15 @@ public sealed class ClientContext
     /// <summary>The world's entity renderer (name display, crawl key), set by the game screen.</summary>
     public EntityRenderer? Entities { get; set; }
 
+    /// <summary>The DevSuite's menus and editor forms (<see cref="ClientOptions.DevSuite"/>), set by the game screen.</summary>
+    public DevSuite.DevSuiteHost? DevSuite { get; set; }
+
+    /// <summary>DevSuite client tool: player and NPC names aren't drawn (VB6 <c>hideNames</c>).</summary>
+    public bool HideNames { get; set; }
+
+    /// <summary>DevSuite client tool: our steps aren't checked against the map (VB6 <c>CollisionDisabled</c>).</summary>
+    public bool CollisionDisabled { get; set; }
+
     /// <summary>Whole-screen effects (overlay), set by the game screen.</summary>
     public ScreenEffects? Effects { get; set; }
 
