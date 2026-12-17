@@ -38,14 +38,17 @@ public sealed class RoomTransport : IPacketTransport
     public const int MaxMessageBytes = 8 * 1024;
 
     private readonly WorldPlayer _player;
+    private readonly RoomStats _stats;
     private readonly Queue<byte[]> _pending = new();
+    private int _pendingBytes;
     private byte[]? _partial;
     private int _partialOffset;
     private bool _closed;
 
-    public RoomTransport(WorldPlayer player)
+    public RoomTransport(WorldPlayer player, RoomStats stats)
     {
         _player = player;
+        _stats = stats;
         RemoteIp = player.IPAddress?.ToString() ?? "0.0.0.0";
     }
 
@@ -65,6 +68,7 @@ public sealed class RoomTransport : IPacketTransport
         }
 
         _pending.Enqueue(framedPacket);
+        _pendingBytes += framedPacket.Length;
         return true;
     }
 
@@ -93,14 +97,19 @@ public sealed class RoomTransport : IPacketTransport
             var count = (int)Math.Min(_partial.Length - _partialOffset, MaxMessageBytes - message.Length);
             message.Write(_partial, _partialOffset, count);
             _partialOffset += count;
+            _pendingBytes -= count;
             if (_partialOffset == _partial.Length)
             {
                 _partial = null;
             }
         }
 
+        _stats.Sent((int)message.Length);
         _player.Send(WorldPlayer.StreamMessage, message.ToArray());
     }
+
+    /// <summary>Bytes queued and not yet sent.</summary>
+    public int PendingBytes => _pendingBytes;
 
     public bool HasPending => _partial is not null || _pending.Count > 0;
 

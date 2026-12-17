@@ -17,6 +17,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
 {
     private readonly object _sync = new();
     private readonly RoomScheduler _scheduler = new();
+    private readonly RoomStats _stats = new();
     private readonly List<WorldPlayer> _waiting = new();
     private RoomLog _log = new(null);
     private ILogger _logger = null!;
@@ -93,7 +94,9 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 Join(player);
                 break;
             case WorldPlayer.StreamMessage:
-                Receive(player, message.GetByteArray(0));
+                var data = message.GetByteArray(0);
+                _stats.Received(data.Length);
+                Receive(player, data);
                 break;
             case "ops":
                 Operate(player, message);
@@ -106,6 +109,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
     {
         lock (_sync)
         {
+            var started = RoomStats.Now;
             try
             {
                 action();
@@ -117,22 +121,30 @@ public sealed class WorldRoom : Game<WorldPlayer>
 
             _services?.GameLoop.Drain();
             _services?.PendingSaves.NotifyIfIdle();
+            _stats.Event(RoomStats.Elapsed(started));
         }
     }
 
     private void Tick()
     {
+        var started = RoomStats.Now;
         _scheduler.BeginEvent();
         _scheduler.ResumeWaiting();
         foreach (var player in Players)
         {
-            player.Transport?.Flush();
+            if (player.Transport is { } transport)
+            {
+                _stats.Backlog(transport.PendingBytes);
+                transport.Flush();
+            }
         }
 
         if (_ready)
         {
             _services!.GameLoop.RunTick();
         }
+
+        _stats.Tick(started, RoomStats.Elapsed(started));
     }
 
     private async Task Start()
@@ -181,7 +193,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
         var services = _services!;
         services.GameLoop.Run(async () =>
         {
-            player.Transport = new RoomTransport(player);
+            player.Transport = new RoomTransport(player, _stats);
             var session = await services.ClientListener.ConnectAsync(player.Transport);
             if (session is null)
             {
@@ -270,6 +282,29 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 // After importing an account's files: claim its characters' names, as creating them would have.
                 Register(player, message.GetString(2));
                 break;
+            case "stats":
+                {
+                    var playing = _services?.ClientSessions.Playing.ToList() ?? [];
+                    player.Send("ops", command, _stats.Report(_services?.ClientSessions.Count ?? 0, playing.Count, playing.Select(p => p.Map).Distinct().Count()));
+                    break;
+                }
+
+            case "warp":
+                {
+                    // warp <character> <map> <x> <y>: for the stress test, which spreads its bots over many maps.
+                    var name = message.GetString(2);
+                    var session = _services?.ClientSessions.Playing.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+                    if (session is null)
+                    {
+                        player.Send("ops", command, name, "not playing");
+                        break;
+                    }
+
+                    _services!.WorldFeature.Warp(session, message.GetInt(3), message.GetInt(4), message.GetInt(5));
+                    player.Send("ops", command, name, $"on map {session.Map}");
+                    break;
+                }
+
             case "status":
                 player.Send("ops", command, $"ready={_ready} players={_services?.ClientSessions.Count ?? 0} stored={_files?.StoredCount ?? 0} saves={_services?.PendingSaves.Count ?? 0}");
                 break;
