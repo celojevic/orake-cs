@@ -149,6 +149,70 @@ public sealed partial class EntityRenderer
         _myLastY = me.Y;
     }
 
+    /// <summary>
+    /// Until disposed, the moving players, pets and NPCs hold the offsets to draw them at (see
+    /// <see cref="EntityRules.DrawnOffset"/>), so everything drawn from them (sprites, names, bars, the camera) moves
+    /// every frame. Disposing puts the walk timer's offsets back; the game logic never sees the drawn ones.
+    /// </summary>
+    public IDisposable SmoothMovement()
+    {
+        var fraction = _walkClock / EntityRules.WalkIntervalMs;
+        var saved = new List<(Action<int, int> Set, int X, int Y)>();
+
+        void Smooth(MovementType moving, int pixels, int x, int y, Action<int, int> set)
+        {
+            if (moving == 0 || (x == 0 && y == 0))
+            {
+                return;
+            }
+
+            saved.Add((set, x, y));
+            set(EntityRules.DrawnOffset(x, pixels, fraction), EntityRules.DrawnOffset(y, pixels, fraction));
+        }
+
+        for (var i = 1; i <= PlayerHighIndex; i++)
+        {
+            var player = State.Players[i];
+            if (!player.IsPlaying)
+            {
+                continue;
+            }
+
+            Smooth(player.Moving, EntityRules.PlayerStepPixels(player.Moving), player.XOffset, player.YOffset,
+                (x, y) => { player.XOffset = x; player.YOffset = y; });
+            var pet = player.Pet;
+            if (pet.Alive && pet.Moving == MovementType.Walking)
+            {
+                Smooth(pet.Moving, EntityRules.PetStepPixels, pet.XOffset, pet.YOffset, (x, y) => { pet.XOffset = x; pet.YOffset = y; });
+            }
+        }
+
+        var npcs = State.MapNpcs;
+        for (var i = 1; i <= npcs.HighIndex; i++)
+        {
+            var npc = npcs[i];
+            if (npc.Moving == MovementType.Walking)
+            {
+                Smooth(npc.Moving, EntityRules.NpcStepPixels, npc.XOffset, npc.YOffset, (x, y) => { npc.XOffset = x; npc.YOffset = y; });
+            }
+        }
+
+        return new Restore(saved);
+    }
+
+    private sealed class Restore(List<(Action<int, int> Set, int X, int Y)> saved) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var (set, x, y) in saved)
+            {
+                set(x, y);
+            }
+
+            saved.Clear();
+        }
+    }
+
     /// <summary>One tick of the VB6 walk timer.</summary>
     private void ProcessMovements()
     {

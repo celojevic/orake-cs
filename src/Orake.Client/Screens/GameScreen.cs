@@ -61,7 +61,20 @@ public sealed class GameScreen : IScreen
             return;
         }
 
+        // Everyone walking is drawn (and the camera follows them) part of the way into their next walk tick, so
+        // movement is smooth at any frame rate; the walk timer's own offsets are back once drawing is done.
         var camera = _context.Camera;
+        using (Entities.SmoothMovement())
+        {
+            camera.Update(state);
+            DrawWorld(state, r, camera);
+        }
+
+        camera.Update(state);
+    }
+
+    private void DrawWorld(Orake.Client.Core.State.ClientState state, Orake.Client.Graphics.Renderer r, Camera camera)
+    {
         var p = r.Profiler;
         r.Begin();
         using (p.Section("Panorama")) Map.DrawPanorama();

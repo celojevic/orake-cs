@@ -114,6 +114,17 @@ public static class EntityRules
         return true;
     }
 
+    /// <summary>
+    /// Where to draw an entity stepping into its tile (not VB6): its offset moved on by the part of the next walk tick
+    /// that has already passed (<paramref name="fraction"/>, 0 to 1), never past the tile. The walk tick moves it only
+    /// 32 times a second, so drawing just the offset shows no movement in half of the frames at 60 fps.
+    /// </summary>
+    public static int DrawnOffset(int offset, int pixels, double fraction)
+    {
+        var ahead = (int)Math.Round(pixels * Math.Clamp(fraction, 0, 1));
+        return offset > 0 ? Math.Max(0, offset - ahead) : Math.Min(0, offset + ahead);
+    }
+
     /// <summary>VB6 <c>isAnimated</c>: sprites that play their first two frames all the time.</summary>
     public static bool IsAnimated(int sprite) => sprite is 28 or 30 or 31 or 32 or 33 or 35 or 137 or 213 or 282 or 284;
 
