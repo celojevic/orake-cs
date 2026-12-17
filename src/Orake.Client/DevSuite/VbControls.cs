@@ -248,10 +248,20 @@ public sealed class VbFrame(VbControl? parent, int x, int y, int width, int heig
 {
     public string Caption { get; set; } = string.Empty;
 
+    /// <summary>A click on the frame stops here, so it doesn't reach a control the frame covers.</summary>
+    public override void Update(VbForm form, InputState input, double elapsedMs)
+    {
+        if (!input.MouseHandled && input.MouseIn(Screen) && (input.LeftClicked || input.RightClicked || input.ScrollDelta != 0))
+        {
+            input.MouseHandled = true;
+        }
+    }
+
     public override void Draw(Renderer r, InputState input)
     {
         var top = Screen.Y + (LineHeight(r) / 2);
         var box = new Rectangle(Screen.X, top, Screen.Width, Screen.Bottom - top);
+        r.Fill(Screen, Face); // VB6 frames are opaque: one drawn over another control hides it
         r.Outline(box, Shadow);
         r.Outline(new Rectangle(box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2), Light);
         if (Caption.Length > 0)

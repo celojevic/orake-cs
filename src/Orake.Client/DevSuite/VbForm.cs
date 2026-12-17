@@ -116,7 +116,38 @@ public abstract class VbForm
     protected T Add<T>(T control) where T : VbControl
     {
         _controls.Add(control);
+        _zOrder = null;
         return control;
+    }
+
+    private List<VbControl>? _zOrder;
+
+    /// <summary>
+    /// The controls from the bottom up. A .frm lists the topmost control first among its siblings (a frame written
+    /// before an overlapping sibling covers it), and every control lies over its container.
+    /// </summary>
+    private List<VbControl> ZOrder
+    {
+        get
+        {
+            if (_zOrder is null)
+            {
+                var children = _controls.ToLookup(c => c.Parent);
+                _zOrder = new List<VbControl>(_controls.Count);
+                void Visit(VbControl? parent)
+                {
+                    foreach (var child in children[parent].Reverse())
+                    {
+                        _zOrder.Add(child);
+                        Visit(child);
+                    }
+                }
+
+                Visit(null);
+            }
+
+            return _zOrder;
+        }
     }
 
     /// <summary>Makes the option buttons in <paramref name="options"/> clear each other.</summary>
@@ -249,9 +280,10 @@ public abstract class VbForm
             Focus(null);
         }
 
-        for (var i = _controls.Count - 1; i >= 0; i--)
+        var order = ZOrder;
+        for (var i = order.Count - 1; i >= 0; i--)
         {
-            var c = _controls[i];
+            var c = order[i];
             if (c.IsShown)
             {
                 c.Update(this, input, elapsedMs);
@@ -298,7 +330,7 @@ public abstract class VbForm
         r.Fill(close, VbControl.Face);
         r.Outline(close, VbControl.DarkShadow);
         r.RenderText(r.Fonts.Default, "x", close.X + ((close.Width - r.TextWidth("x")) / 2), close.Y + ((close.Height - r.Fonts.Default.LineHeight) / 2), Color.Black);
-        foreach (var c in _controls)
+        foreach (var c in ZOrder)
         {
             if (c.IsShown)
             {
