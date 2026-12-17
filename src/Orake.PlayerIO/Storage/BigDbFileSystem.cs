@@ -1,7 +1,5 @@
-using Microsoft.Extensions.Logging;
 using Orake.Storage.LegacyFiles;
 using Orake.PlayerIO.Host;
-using PlayerIO.GameLibrary;
 
 namespace Orake.PlayerIO.Storage;
 
@@ -25,26 +23,21 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
     /// <summary>Marks a content path deleted in the index.</summary>
     private const string Deleted = "-";
 
-    private readonly BigDB _db;
+    private readonly IRoomDb _db;
     private readonly ContentArchive _content;
     private readonly RoomScheduler _scheduler;
-    private readonly Action<Action> _onRoom;
-    private readonly ILogger _logger;
     private readonly HashSet<string> _stored = new(StringComparer.Ordinal);
     private readonly HashSet<string> _deletedContent = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DatabaseObject> _objects = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IRoomDbObject> _objects = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task> _tails = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DatabaseObject> _indexes = new(StringComparer.Ordinal);
-    private DatabaseObject? _folders;
+    private readonly Dictionary<string, IRoomDbObject> _indexes = new(StringComparer.Ordinal);
+    private IRoomDbObject? _folders;
 
-    /// <param name="onRoom">Runs a BigDB callback the way the room runs its events (locked, then drained).</param>
-    public BigDbFileSystem(BigDB db, ContentArchive content, RoomScheduler scheduler, Action<Action> onRoom, ILogger logger)
+    public BigDbFileSystem(IRoomDb db, ContentArchive content, RoomScheduler scheduler)
     {
         _db = db;
         _content = content;
         _scheduler = scheduler;
-        _onRoom = onRoom;
-        _logger = logger;
     }
 
     public int StoredCount => _stored.Count;
@@ -232,39 +225,11 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
         return await operation();
     }
 
-    // ----- BigDB calls as tasks. Callbacks come back through the room so game code stays on one thread. -----
+    private Task<IRoomDbObject> LoadOrCreateAsync(string table, string key) => _db.LoadOrCreateAsync(table, key);
 
-    private Task<DatabaseObject> LoadOrCreateAsync(string table, string key)
-    {
-        var result = new TaskCompletionSource<DatabaseObject>();
-        _db.LoadOrCreate(table, key, o => _onRoom(() => result.TrySetResult(o)), e => _onRoom(() => result.TrySetException(Fail("load", table, key, e))));
-        return result.Task;
-    }
+    private Task<IRoomDbObject?[]> LoadKeysAsync(string table, string[] keys) => _db.LoadKeysAsync(table, keys);
 
-    private Task<DatabaseObject[]> LoadKeysAsync(string table, string[] keys)
-    {
-        var result = new TaskCompletionSource<DatabaseObject[]>();
-        _db.LoadKeys(table, keys, o => _onRoom(() => result.TrySetResult(o)), e => _onRoom(() => result.TrySetException(Fail("load", table, string.Join(",", keys), e))));
-        return result.Task;
-    }
+    private Task SaveAsync(IRoomDbObject o) => _db.SaveAsync(o);
 
-    private Task SaveAsync(DatabaseObject o)
-    {
-        var result = new TaskCompletionSource<bool>();
-        o.Save(false, true, () => _onRoom(() => result.TrySetResult(true)), e => _onRoom(() => result.TrySetException(Fail("save", o.Table, o.Key, e))));
-        return result.Task;
-    }
-
-    private Task DeleteKeyAsync(string key)
-    {
-        var result = new TaskCompletionSource<bool>();
-        _db.DeleteKeys(FilesTable, new[] { key }, () => _onRoom(() => result.TrySetResult(true)), e => _onRoom(() => result.TrySetException(Fail("delete", FilesTable, key, e))));
-        return result.Task;
-    }
-
-    private Exception Fail(string what, string table, string key, PlayerIOError error)
-    {
-        _logger.LogError(null, "BigDB {What} of {Table}/{Key} failed: {Error}", what, table, key, error.Message);
-        return new InvalidOperationException($"BigDB {what} of {table}/{key} failed: {error.Message}");
-    }
+    private Task DeleteKeyAsync(string key) => _db.DeleteAsync(FilesTable, key);
 }

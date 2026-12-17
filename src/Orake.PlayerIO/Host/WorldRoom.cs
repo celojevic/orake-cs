@@ -151,7 +151,8 @@ public sealed class WorldRoom : Game<WorldPlayer>
     {
         var started = GameLoop.Now;
         var content = new ContentArchive(ContentArchiveData.Bytes());
-        _files = new BigDbFileSystem(PlayerIO.BigDB, content, _scheduler, OnRoom, _log.CreateLogger("Orake.PlayerIO.BigDbFileSystem"));
+        var db = new BigDbStore(PlayerIO.BigDB, OnRoom, _log.CreateLogger("Orake.PlayerIO.BigDbFileSystem"));
+        _files = new BigDbFileSystem(db, content, _scheduler);
         _opsKey = await LoadOpsKeyAsync();
         await _files.LoadIndexAsync();
         _logger.LogInformation("{Content} content files, {Stored} files in BigDB", content.Count, _files.StoredCount);
