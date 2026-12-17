@@ -18,10 +18,21 @@ public sealed class LoginRaceTests : IAsyncLifetime
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "orake-tests", Guid.NewGuid().ToString("N"));
     private IHost _server = null!;
     private SlowAccountStore _accounts = null!;
+    private SlowNameRegistry _names = null!;
     private int _port;
 
     public async Task InitializeAsync()
     {
+        Directory.CreateDirectory(_dataDirectory);
+        await File.WriteAllTextAsync(Path.Combine(_dataDirectory, "classes.ini"), """
+            [CLASS1]
+            Name=Warrior
+            MaleSprite=7,8
+            FemaleSprite=9
+            Attack=5
+            Endurance=5
+            """);
+
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -38,9 +49,13 @@ public sealed class LoginRaceTests : IAsyncLifetime
         builder.Services.AddSingleton<LegacyFileAccountStore>();
         builder.Services.AddSingleton(sp => new SlowAccountStore(sp.GetRequiredService<LegacyFileAccountStore>()));
         builder.Services.AddSingleton<IAccountStore>(sp => sp.GetRequiredService<SlowAccountStore>());
+        builder.Services.AddSingleton<LegacyCharacterNameRegistry>();
+        builder.Services.AddSingleton(sp => new SlowNameRegistry(sp.GetRequiredService<LegacyCharacterNameRegistry>()));
+        builder.Services.AddSingleton<ICharacterNameRegistry>(sp => sp.GetRequiredService<SlowNameRegistry>());
         _server = builder.Build();
         await _server.StartAsync();
         _accounts = _server.Services.GetRequiredService<SlowAccountStore>();
+        _names = _server.Services.GetRequiredService<SlowNameRegistry>();
         _port = await _server.Services.GetRequiredService<ClientListener>().ListeningPort.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
@@ -79,6 +94,68 @@ public sealed class LoginRaceTests : IAsyncLifetime
 
         var loggedIn = await loop.InvokeAsync(() => sessions.All.Count(s => s.Login == "dave"));
         Assert.Equal(1, loggedIn);
+    }
+
+    [Fact]
+    public async Task OnlyOneOfTwoCharactersCreatedAtTheSameMomentGetsTheName()
+    {
+        using var first = await GameplayTests.TestClient.ConnectAsync(_port);
+        using var second = await GameplayTests.TestClient.ConnectAsync(_port);
+        await ReachNewCharacterScreenAsync(first, "erin");
+        await ReachNewCharacterScreenAsync(second, "finn");
+
+        // Both names pass the "is it taken" check, and the first is still being added to the list of names when
+        // the second character is made.
+        _names.HoldChecks();
+        _names.HoldAdds();
+        await first.SendAsync(AddChar("Twin"));
+        await second.SendAsync(AddChar("twin"));
+
+        // Each client hears how it went: in the game, or told the name is in use.
+        var outcomes = new[] { OutcomeAsync(first), OutcomeAsync(second) };
+        await GameplayTests.Eventually(() => _names.ChecksWaiting >= 2 || outcomes.Any(o => o.IsCompleted), settled => settled);
+        _names.ReleaseChecks();
+        await GameplayTests.Eventually(() => _names.AddsWaiting >= 2 || outcomes.Any(o => o.IsCompleted), settled => settled);
+        _names.ReleaseAdds();
+        Assert.Equal(["Sorry, but that name is in use!", "in game"], (await Task.WhenAll(outcomes)).Order(StringComparer.Ordinal));
+
+        static async Task<string> OutcomeAsync(GameplayTests.TestClient client)
+        {
+            var packet = await client.ReceiveEitherAsync(ServerPacket.AlertMsg, ServerPacket.LoginOk, TimeSpan.FromSeconds(3));
+            return packet.Id == ServerPacket.LoginOk ? "in game" : packet.ReadString();
+        }
+    }
+
+    private static async Task ReachNewCharacterScreenAsync(GameplayTests.TestClient client, string login)
+    {
+        var newAccount = PacketWriter.ForMessage(ClientPacket.NewAccount);
+        newAccount.WriteString(login);
+        newAccount.WriteString("secret");
+        newAccount.WriteString("a@b.c");
+        newAccount.WriteString("00-11");
+        newAccount.WriteString("HD1");
+        await client.SendAsync(newAccount);
+        await client.ReceiveUntilAsync(ServerPacket.CharData);
+
+        var newChar = PacketWriter.ForMessage(ClientPacket.RequestNewChar);
+        newChar.WriteInt32(1);
+        await client.SendAsync(newChar);
+        await client.ReceiveUntilAsync(ServerPacket.NewCharClasses);
+    }
+
+    private static PacketWriter AddChar(string name)
+    {
+        var p = PacketWriter.ForMessage(ClientPacket.AddChar);
+        p.WriteString(name);
+        p.WriteInt32((int)Sex.Male);
+        p.WriteInt32(1);
+        p.WriteInt32(0);
+        for (var i = 0; i < 9; i++)
+        {
+            p.WriteInt16(0);
+        }
+
+        return p;
     }
 
     private static PacketWriter Login(string login, string password)
@@ -126,5 +203,51 @@ public sealed class LoginRaceTests : IAsyncLifetime
         public Task SaveBanksAsync(string login, PlayerBanks banks, CancellationToken cancellationToken = default) => inner.SaveBanksAsync(login, banks, cancellationToken);
 
         public Task SaveBankTabAsync(string login, int tab, Bank bank, CancellationToken cancellationToken = default) => inner.SaveBankTabAsync(login, tab, bank, cancellationToken);
+    }
+
+    /// <summary>The list of character names, with checks that can be held back like a slow database's.</summary>
+    private sealed class SlowNameRegistry(ICharacterNameRegistry inner) : ICharacterNameRegistry
+    {
+        private TaskCompletionSource? _checks;
+        private int _checksWaiting;
+        private TaskCompletionSource? _adds;
+        private int _addsWaiting;
+
+        public int ChecksWaiting => Volatile.Read(ref _checksWaiting);
+
+        public void HoldChecks() => _checks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleaseChecks() => _checks?.TrySetResult();
+
+        public int AddsWaiting => Volatile.Read(ref _addsWaiting);
+
+        public void HoldAdds() => _adds = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleaseAdds() => _adds?.TrySetResult();
+
+        public async Task<bool> IsTakenAsync(string name, CancellationToken cancellationToken = default)
+        {
+            var taken = await inner.IsTakenAsync(name, cancellationToken);
+            if (_checks is { } gate)
+            {
+                Interlocked.Increment(ref _checksWaiting);
+                await gate.Task;
+            }
+
+            return taken;
+        }
+
+        public async Task AddAsync(string name, CancellationToken cancellationToken = default)
+        {
+            if (_adds is { } gate)
+            {
+                Interlocked.Increment(ref _addsWaiting);
+                await gate.Task;
+            }
+
+            await inner.AddAsync(name, cancellationToken);
+        }
+
+        public Task RemoveAsync(string name, CancellationToken cancellationToken = default) => inner.RemoveAsync(name, cancellationToken);
     }
 }

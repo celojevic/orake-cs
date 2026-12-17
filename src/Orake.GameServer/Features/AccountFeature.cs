@@ -21,6 +21,7 @@ public sealed class AccountFeature : IGameFeature
     private const string BannedMessage = "You have been banned from Orake Classic and can no longer play.";
     private const string AlreadyConnectedMessage = "You are already connected to the game!";
     private const string BadCredentialsMessage = "Incorrect password or username.";
+    private const string NameInUseMessage = "Sorry, but that name is in use!";
     private const string InvalidNameMessage = "Invalid name. Only letters, numbers, spaces, and underscores are allowed in names.";
     private const string AccountLengthMessage = "Your account name must be between 3 and 12 characters long. Your password must be between 3 and 20 characters long.";
 
@@ -92,6 +93,9 @@ public sealed class AccountFeature : IGameFeature
     /// <summary>VB6 <c>isAlphaNumeric</c>: letters, digits, spaces and underscores; empty is not allowed.</summary>
     public static bool IsValidName(string name) =>
         name.Length > 0 && name.All(c => c == ' ' || c == '_' || c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9');
+
+    /// <summary>Character names being checked and added to the list of names right now (see HandleAddCharAsync).</summary>
+    private readonly HashSet<string> _namesBeingTaken = new(StringComparer.OrdinalIgnoreCase);
 
     private void Alert(ClientSession session, string message, bool close = false) => _clients.AlertMsg(session, message, close);
 
@@ -450,28 +454,45 @@ public sealed class AccountFeature : IGameFeature
             return;
         }
 
-        var nameTaken = await _names.IsTakenAsync(name)
-            || _sessions.Playing.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (!_sessions.IsCurrent(session) || session.IsPlaying)
+        // Other connections' packets are handled while this one waits for the list of names, so the name is held
+        // from the check until it is in the list: two characters made at the same moment can't both get it.
+        var held = name.Trim();
+        if (!_namesBeingTaken.Add(held))
         {
+            Alert(session, NameInUseMessage);
             return;
         }
 
-        if (nameTaken)
+        try
         {
-            Alert(session, "Sorry, but that name is in use!");
-            return;
+            var nameTaken = await _names.IsTakenAsync(name)
+                || _sessions.Playing.Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (!_sessions.IsCurrent(session) || session.IsPlaying)
+            {
+                return;
+            }
+
+            if (nameTaken)
+            {
+                Alert(session, NameInUseMessage);
+                return;
+            }
+
+            var playerClass = _content.Classes[classNum];
+            var sprites = sex == (int)Sex.Male ? playerClass.MaleSprites : playerClass.FemaleSprites;
+            if (spriteChoice >= sprites.Length)
+            {
+                return; // VB6 crashed here (subscript out of range).
+            }
+
+            CreateCharacter(session, character, name, (byte)sex, classNum, sprites[spriteChoice]);
+            await _names.AddAsync(name);
+        }
+        finally
+        {
+            _namesBeingTaken.Remove(held);
         }
 
-        var playerClass = _content.Classes[classNum];
-        var sprites = sex == (int)Sex.Male ? playerClass.MaleSprites : playerClass.FemaleSprites;
-        if (spriteChoice >= sprites.Length)
-        {
-            return; // VB6 crashed here (subscript out of range).
-        }
-
-        CreateCharacter(session, character, name, (byte)sex, classNum, sprites[spriteChoice]);
-        await _names.AddAsync(name);
         _persistence.SaveAccount(session);
         _logger.LogInformation("{Login} created character {Name}", session.Login, name);
 

@@ -259,7 +259,14 @@ public sealed class GameplayTests : IAsyncLifetime
         public Task SendAsync(PacketWriter packet) => _stream.WriteAsync(FrameDecoder.Frame(packet.WrittenSpan)).AsTask();
 
         /// <summary>Skips packets until one with this id (and matching the optional filter) arrives.</summary>
-        public async Task<Received> ReceiveUntilAsync(ServerPacket id, Func<PacketReader, bool>? filter = null, TimeSpan? within = null)
+        public Task<Received> ReceiveUntilAsync(ServerPacket id, Func<PacketReader, bool>? filter = null, TimeSpan? within = null) =>
+            ReceiveAsync(id, null, filter, within);
+
+        /// <summary>Skips packets until one with either id arrives.</summary>
+        public Task<Received> ReceiveEitherAsync(ServerPacket id, ServerPacket orInstead, TimeSpan? within = null) =>
+            ReceiveAsync(id, orInstead, null, within);
+
+        private async Task<Received> ReceiveAsync(ServerPacket id, ServerPacket? orInstead, Func<PacketReader, bool>? filter, TimeSpan? within)
         {
             using var timeout = new CancellationTokenSource(within ?? TimeSpan.FromSeconds(10));
             var header = new byte[4];
@@ -269,7 +276,13 @@ public sealed class GameplayTests : IAsyncLifetime
                 var payload = new byte[BitConverter.ToInt32(header)];
                 await _stream.ReadExactlyAsync(payload, timeout.Token);
                 var reader = new PacketReader(payload);
-                if ((ServerPacket)reader.ReadInt32() != id)
+                var received = (ServerPacket)reader.ReadInt32();
+                if (received == orInstead)
+                {
+                    return new Received(received, payload[4..]);
+                }
+
+                if (received != id)
                 {
                     continue;
                 }
