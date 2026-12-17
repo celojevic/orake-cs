@@ -37,10 +37,10 @@ public sealed class ClientCombatTests : IAsyncLifetime
 
     public Task DisposeAsync() => _server.DisposeAsync().AsTask();
 
-    private static void PrepareData(string dataDirectory)
+    private static async Task PrepareData(string dataDirectory)
     {
         var stores = new LegacyGameContentStores(new LegacyFileLayout(dataDirectory));
-        Task.WaitAll(
+        await Task.WhenAll(
             stores.Npcs.SaveAsync(Rat, new NpcDefinition { Name = "Rat".PadRight(20), Hp = 1, Behaviour = 1, Level = 1, SpawnSecs = 3600, Sprite = 4 }),
             stores.Npcs.SaveAsync(Dummy, new NpcDefinition { Name = "Dummy".PadRight(20), Hp = 1000, Behaviour = 1, Level = 1, Damage = 1, SpawnSecs = 3600 }),
             stores.Npcs.SaveAsync(Sheep, new NpcDefinition { Name = "Sheep".PadRight(20), Hp = 10, Behaviour = 2, Level = 1, SpawnSecs = 3600 }),
@@ -57,7 +57,7 @@ public sealed class ClientCombatTests : IAsyncLifetime
         PlaceNpc(town, SheepSlot, Sheep, 3, 3, (2, 3), (5, 3), (3, 2), (4, 2), (3, 4), (4, 4));
         town.Tiles[20, 15].Type = (byte)TileType.Resource;
         town.Tiles[20, 15].Data1 = Tree;
-        stores.Maps.SaveAsync(77, town).GetAwaiter().GetResult();
+        await stores.Maps.SaveAsync(77, town);
 
         static void PlaceNpc(MapDefinition map, int slot, int npc, int x, int y, params (int X, int Y)[] walls)
         {

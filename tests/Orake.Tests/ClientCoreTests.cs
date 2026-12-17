@@ -121,7 +121,18 @@ internal sealed class ClientTestServer : IAsyncDisposable
 
     public string DataDirectory => _dataDirectory;
 
-    public async Task StartAsync(Action<string>? prepareData = null)
+    public Task StartAsync(Action<string>? prepareData = null) =>
+        StartAsync(directory =>
+        {
+            prepareData?.Invoke(directory);
+            return Task.CompletedTask;
+        });
+
+    /// <summary>
+    /// <paramref name="prepareData"/> is awaited, never waited on: xUnit runs tests on as many threads as there are
+    /// cores, so on a two-core machine two blocked setups would hold the very threads their saves need to finish.
+    /// </summary>
+    public async Task StartAsync(Func<string, Task> prepareData)
     {
         Directory.CreateDirectory(_dataDirectory);
         await File.WriteAllTextAsync(Path.Combine(_dataDirectory, "classes.ini"), """
@@ -132,7 +143,7 @@ internal sealed class ClientTestServer : IAsyncDisposable
             Attack=5
             Endurance=5
             """);
-        prepareData?.Invoke(_dataDirectory);
+        await prepareData(_dataDirectory);
 
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();

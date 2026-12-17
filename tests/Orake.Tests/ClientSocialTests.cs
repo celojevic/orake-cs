@@ -21,12 +21,12 @@ public sealed class ClientSocialTests : IAsyncLifetime
 
     private readonly ClientTestServer _server = new();
 
-    public Task InitializeAsync() => _server.StartAsync(dataDirectory =>
+    public Task InitializeAsync() => _server.StartAsync(async dataDirectory =>
     {
         var stores = new LegacyGameContentStores(new LegacyFileLayout(dataDirectory));
-        stores.Items.SaveAsync(Gold, new ItemDefinition { Name = "Gold".PadRight(20), Type = (byte)ItemType.Currency }).GetAwaiter().GetResult();
-        stores.Maps.SaveAsync(77, new MapDefinition { Name = "Town".PadRight(20) }).GetAwaiter().GetResult();
-        stores.Maps.SaveAsync(78, new MapDefinition { Name = "Field".PadRight(20) }).GetAwaiter().GetResult();
+        await stores.Items.SaveAsync(Gold, new ItemDefinition { Name = "Gold".PadRight(20), Type = (byte)ItemType.Currency });
+        await stores.Maps.SaveAsync(77, new MapDefinition { Name = "Town".PadRight(20) });
+        await stores.Maps.SaveAsync(78, new MapDefinition { Name = "Field".PadRight(20) });
     });
 
     public Task DisposeAsync() => _server.DisposeAsync().AsTask();
