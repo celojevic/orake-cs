@@ -48,7 +48,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
     {
         var login = account.LoginName;
         var data = Vb6Binary.Write(account);
-        return Saving(login, () => WriteAccountAsync(login, data, cancellationToken), cancellationToken);
+        return Newest(login, banks: false, data, data, job => WriteAccountAsync(login, job.First, cancellationToken), cancellationToken);
     }
 
     private async Task WriteAccountAsync(string login, byte[] data, CancellationToken cancellationToken)
@@ -70,7 +70,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
     {
         var regular = Vb6Binary.Write(banks.Tabs[1], banks.Tabs[3]);
         var member = Vb6Binary.Write(banks.Tabs[2], banks.Tabs[4]);
-        return Saving(login, () => WriteBanksAsync(login, regular, member, cancellationToken), cancellationToken);
+        return Newest(login, banks: true, regular, member, job => WriteBanksAsync(login, job.First, job.Second, cancellationToken), cancellationToken);
     }
 
     private async Task WriteBanksAsync(string login, byte[] regular, byte[] member, CancellationToken cancellationToken)
@@ -87,7 +87,8 @@ public sealed class LegacyFileAccountStore : IAccountStore
         }
 
         var tabData = Vb6Binary.Write(bank);
-        return Saving(login, () => WriteBankTabAsync(login, tab, tabData, cancellationToken), cancellationToken);
+        // It changes part of the bank files: a whole save of the banks asked for after it must be written after it.
+        return Saving(login, () => WriteBankTabAsync(login, tab, tabData, cancellationToken), cancellationToken, pending => pending.Banks = null);
     }
 
     private async Task WriteBankTabAsync(string login, int tab, byte[] tabData, CancellationToken cancellationToken)
@@ -109,7 +110,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
     /// it is written, so that a load of that login waits for it: a player back in before their last save has landed
     /// would otherwise get the data from before it.
     /// </summary>
-    private Task Saving(string login, Func<Task> write, CancellationToken cancellationToken)
+    private Task Saving(string login, Func<Task> write, CancellationToken cancellationToken, Action<LoginSaves>? queued = null)
     {
         try
         {
@@ -130,6 +131,7 @@ public sealed class LegacyFileAccountStore : IAccountStore
             }
 
             pending.Count++;
+            queued?.Invoke(pending);
         }
 
         var save = InTurnAsync(pending, write, cancellationToken);
@@ -157,6 +159,76 @@ public sealed class LegacyFileAccountStore : IAccountStore
             }
 
             pending.Done.TrySetResult(true);
+        }
+    }
+
+    /// <summary>
+    /// A save of the whole account, or of the whole banks. While one of a login waits for its turn (the storage is
+    /// slow, saves pile up), a newer one takes its place instead of waiting behind it: only the newest is written,
+    /// where the older would have been, and both callers hear how that went. One that is being written is left alone.
+    /// </summary>
+    private Task Newest(string login, bool banks, byte[] first, byte[] second, Func<QueuedSave, Task> write, CancellationToken cancellationToken)
+    {
+        string? key;
+        try
+        {
+            key = LegacyFileLayout.SafeName(login);
+        }
+        catch (ArgumentException)
+        {
+            key = null; // the save fails on the name itself
+        }
+
+        lock (_saving)
+        {
+            if (key is not null
+                && _saving.TryGetValue(key, out var pending)
+                && (banks ? pending.Banks : pending.Account) is { Task: { } waiting } queuedSave)
+            {
+                queuedSave.First = first;
+                queuedSave.Second = second;
+                return waiting;
+            }
+        }
+
+        var job = new QueuedSave { First = first, Second = second };
+        LoginSaves? mine = null;
+        var save = Saving(login, Started, cancellationToken, pending =>
+        {
+            mine = pending;
+            if (banks)
+            {
+                pending.Banks = job;
+            }
+            else
+            {
+                pending.Account = job;
+            }
+        });
+        lock (_saving)
+        {
+            job.Task = save;
+        }
+
+        return save;
+
+        Task Started()
+        {
+            // Its turn: from here on a newer save waits behind it.
+            lock (_saving)
+            {
+                if (mine is not null && mine.Account == job)
+                {
+                    mine.Account = null;
+                }
+
+                if (mine is not null && mine.Banks == job)
+                {
+                    mine.Banks = null;
+                }
+            }
+
+            return write(job);
         }
     }
 
@@ -192,9 +264,25 @@ public sealed class LegacyFileAccountStore : IAccountStore
         }
     }
 
+    /// <summary>A save that may still wait for its turn: what it will write (the newest asked for) and its task.</summary>
+    private sealed class QueuedSave
+    {
+        public byte[] First = new byte[0];
+
+        public byte[] Second = new byte[0];
+
+        public Task? Task;
+    }
+
     private sealed class LoginSaves
     {
         public int Count;
+
+        /// <summary>The save of the account that waits for its turn, if one does.</summary>
+        public QueuedSave? Account;
+
+        /// <summary>The save of the banks that waits for its turn with no bank tab saved after it, if one does.</summary>
+        public QueuedSave? Banks;
 
         /// <summary>One save of the login at a time, in the order they were asked for.</summary>
         public SemaphoreSlim Turn { get; } = new(1, 1);
