@@ -47,8 +47,9 @@ public sealed class TextBox
 
         _blink += elapsedMs;
         input.KeyboardCaptured = true;
-        foreach (var c in input.TypedText)
+        while (input.TypedTaken < input.TypedText.Count)
         {
+            var c = input.TypedText[input.TypedTaken++];
             switch (c)
             {
                 case '\b':
@@ -63,8 +64,10 @@ public sealed class TextBox
                     Submitted?.Invoke();
                     break;
                 case '\t':
+                    // The typing after the Tab is for the box it moves to (updated after this one, or next frame).
+                    input.TabTaken = true;
                     TabPressed?.Invoke();
-                    break;
+                    return;
                 default:
                     if (!char.IsControl(c) && Text.Length < MaxLength)
                     {
@@ -75,8 +78,9 @@ public sealed class TextBox
             }
         }
 
-        if (input.Pressed(Keys.Tab) && !input.TypedText.Contains('\t'))
+        if (!input.TabTaken && input.Pressed(Keys.Tab) && !input.TypedText.Contains('\t'))
         {
+            input.TabTaken = true;
             TabPressed?.Invoke();
         }
     }

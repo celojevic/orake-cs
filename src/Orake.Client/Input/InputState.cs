@@ -23,6 +23,15 @@ public sealed class InputState
     /// <summary>Characters typed this frame (printable characters, plus '\b' for backspace and '\r' for enter).</summary>
     public IReadOnlyList<char> TypedText { get; private set; } = [];
 
+    /// <summary>
+    /// How much of <see cref="TypedText"/> a text box has taken this frame. A box takes the typing up to a Tab and
+    /// leaves the rest for the box the Tab moves to, so the same keys never reach two boxes.
+    /// </summary>
+    public int TypedTaken { get; set; }
+
+    /// <summary>A text box has acted on this frame's Tab already.</summary>
+    public bool TabTaken { get; set; }
+
     /// <summary>Keys that went down or auto-repeated this frame (from the OS key repeat).</summary>
     public IReadOnlyList<Keys> RepeatedKeys { get; private set; } = [];
 
@@ -61,6 +70,8 @@ public sealed class InputState
         _repeatPending.Clear();
         MouseHandled = false;
         KeyboardCaptured = false;
+        TypedTaken = 0;
+        TabTaken = false;
     }
 
     public bool Down(Keys key) => _keys.IsKeyDown(key);
