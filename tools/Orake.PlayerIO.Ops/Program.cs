@@ -3,6 +3,7 @@
 //
 //   dotnet run --project tools/Orake.PlayerIO.Ops -- <command>
 //     status                        players, files in BigDB, pending saves
+//     stats                         how hard the room works: event and tick times, traffic (since the last stats)
 //     log [lines] [wait seconds]    the room's recent log, optionally after staying in the room a while
 //     put <local file> <data path>  store one file of the data folder (e.g. accounts/name.bin)
 //     import-account <data folder> <login>
@@ -19,7 +20,7 @@ const string RoomId = "world";
 var key = Environment.GetEnvironmentVariable("ORAKE_OPS_KEY");
 if (string.IsNullOrEmpty(key) || args.Length == 0)
 {
-    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | log [lines] [wait seconds] | put <file> <path> | import-account <data folder> <login>");
+    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | stats | log [lines] [wait seconds] | put <file> <path> | import-account <data folder> <login>");
     return 2;
 }
 
@@ -40,7 +41,8 @@ try
     switch (args[0])
     {
         case "status":
-            Console.WriteLine(Ask("status"));
+        case "stats":
+            Console.WriteLine(Ask(args[0]));
             break;
         case "log":
             if (args.Length > 2)
