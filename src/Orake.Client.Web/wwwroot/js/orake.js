@@ -32,6 +32,12 @@ window.orakeFiles = {
     }
 };
 
+// The page's own options (its orake-options meta tag), before the query string's.
+window.orakeDefaultOptions = function () {
+    var meta = document.querySelector('meta[name="orake-options"]');
+    return meta ? meta.content : '';
+};
+
 // KNI's Blazor game loop: one game tick per animation frame.
 function tickJS() {
     window.theInstance.invokeMethod('TickDotNet');

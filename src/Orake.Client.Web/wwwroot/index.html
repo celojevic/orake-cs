@@ -6,7 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Orake Classic</title>
     <link rel="icon" href="data:," />
-    <base href="/" />
+    <!-- Relative, so the game also runs from a sub-folder (itch.io serves it from one). -->
+    <base href="./" />
+    <!-- Options used before the query string's, written like it (tools/package-itch.ps1 sets "playerio"). -->
+    <meta name="orake-options" content="" />
     <style>
         html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
         #canvasHolder { position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000; }

@@ -12,7 +12,8 @@ namespace Orake.Client.Web.Pages;
 /// <para>
 /// Options come from the query string, named like the desktop command line without the dashes:
 /// <c>?login=name&amp;password=pass&amp;character=1&amp;ws=ws://host:8467/game</c>. Without <c>ws</c>, the client
-/// connects to port 8467 on the host that served the page.
+/// connects to port 8467 on the host that served the page. The page can set options of its own the same way, in its
+/// <c>orake-options</c> meta tag (the itch.io package sets <c>playerio</c>).
 /// </para>
 /// </summary>
 public partial class Index
@@ -38,7 +39,8 @@ public partial class Index
         try
         {
             var js = (IJSInProcessRuntime)Js;
-            var options = ClientOptions.Parse(QueryArguments(new Uri(Navigation.Uri)));
+            var defaults = QueryArguments(js.Invoke<string>("orakeDefaultOptions"));
+            var options = ClientOptions.Parse([.. defaults, .. QueryArguments(new Uri(Navigation.Uri).Query)]);
             options.DataDirectory = DataDirectory;
 
             // The game files come from the host that served the page, or with ?playerio from Player.IO's GameFS.
@@ -112,10 +114,10 @@ public partial class Index
     }
 
     /// <summary><c>?login=a&amp;character=1</c> as <c>--login a --character 1</c>.</summary>
-    private static string[] QueryArguments(Uri uri)
+    private static string[] QueryArguments(string query)
     {
         var args = new List<string>();
-        foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var equals = pair.IndexOf('=');
             var key = Uri.UnescapeDataString(equals < 0 ? pair : pair[..equals]);
