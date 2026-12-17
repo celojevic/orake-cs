@@ -15,5 +15,6 @@ public static class Editors
         host.RegisterEditor(EditorKind.Pet, () => new PetEditorForm(host));
         host.RegisterEditor(EditorKind.Spell, () => new SpellEditorForm(host));
         host.RegisterEditor(EditorKind.Npc, () => new NpcEditorForm(host));
+        host.RegisterEditor(EditorKind.Item, () => new ItemEditorForm(host));
     }
 }
