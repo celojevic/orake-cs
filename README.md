@@ -7,18 +7,20 @@ with the VB6 programs and read the original data folders unchanged.
 **Try it:** a free sample runs in the browser at [goonby.itch.io/orake](https://goonby.itch.io/orake) (page password:
 `gooby`), with the server hosted on [Player.IO](https://playerio.com). Register a new account to play.
 
-## Status
+## Projects
 
-| Part | Project | Status |
-|---|---|---|
-| Main server | `src/Orake.MainServer` | Ported |
-| Game server | `src/Orake.GameServer` | Ported |
-| Game server on Player.IO | `src/Orake.PlayerIO` | Runs the sample |
-| Client (networking and state) | `src/Orake.Client.Core` | Ported |
-| Client (drawing, input, windows) | `src/Orake.Client` ([KNI](https://github.com/kniEngine/kni)) | Ported |
-| Desktop client | `src/Orake.Client.Desktop` | Ported |
-| Browser client | `src/Orake.Client.Web` | Plays; no touch controls yet |
-| DevSuite (editors) | `src/Orake.Client` (`--devsuite`) | Every editor; each tested on desktop and in the browser by editing and saving real game data |
+| Part | Project |
+|---|---|
+| Main server | `src/Orake.MainServer` |
+| Game server | `src/Orake.GameServer` |
+| Game server on Player.IO | `src/Orake.PlayerIO` |
+| Client (networking and state) | `src/Orake.Client.Core` |
+| Client (drawing, input, windows) | `src/Orake.Client` ([KNI](https://github.com/kniEngine/kni)) |
+| Desktop client | `src/Orake.Client.Desktop` |
+| Browser client | `src/Orake.Client.Web` |
+| DevSuite (editors) | `src/Orake.Client` (`--devsuite`) |
+
+The browser client has no touch controls yet.
 
 The Player.IO sample is a demo, not a continuation of the original game:
 
