@@ -15,8 +15,6 @@ public sealed class PlayerIOConnector
     public const string RoomId = "world";
 
     private readonly IJSInProcessRuntime _js;
-    private TaskCompletionSource<IPacketTransport>? _connecting;
-    private MessageTransport? _transport;
 
     public PlayerIOConnector(IJSInProcessRuntime js)
     {
@@ -34,24 +32,43 @@ public sealed class PlayerIOConnector
 
     public Task<IPacketTransport> ConnectAsync(CancellationToken cancellationToken)
     {
-        _connecting = new TaskCompletionSource<IPacketTransport>();
-        _transport = new MessageTransport(
-            "Player.IO world",
-            chunk => _js.Invoke<bool>("orakePlayerIO.send", chunk),
-            () => _js.InvokeVoid("orakePlayerIO.disconnect"));
-        _js.InvokeVoid("orakePlayerIO.connect", RoomType, RoomId, DotNetObjectReference.Create(this));
-        return _connecting.Task;
+        var room = new RoomConnection(_js);
+        room.Id = _js.Invoke<int>("orakePlayerIO.connect", RoomType, RoomId, DotNetObjectReference.Create(room));
+        return room.Connecting;
     }
 
-    [JSInvokable]
-    public void Connected() => _connecting?.TrySetResult(_transport!);
+    /// <summary>
+    /// One connection to the room, with its own callbacks: after a logout, the old connection's "disconnected" comes
+    /// late, when the next connection is already up, and must not close that one.
+    /// </summary>
+    public sealed class RoomConnection
+    {
+        private readonly TaskCompletionSource<IPacketTransport> _connecting = new();
+        private readonly MessageTransport _transport;
 
-    [JSInvokable]
-    public void Failed(string message) => _connecting?.TrySetException(new IOException(message));
+        internal RoomConnection(IJSInProcessRuntime js)
+        {
+            _transport = new MessageTransport(
+                "Player.IO world",
+                chunk => js.Invoke<bool>("orakePlayerIO.send", Id, chunk),
+                () => js.InvokeVoid("orakePlayerIO.disconnect", Id));
+        }
 
-    [JSInvokable]
-    public void Receive(byte[] chunk) => _transport?.Receive(chunk);
+        /// <summary>The connection's id in orake.js.</summary>
+        internal int Id { get; set; }
 
-    [JSInvokable]
-    public void Disconnected() => _transport?.Disconnected();
+        internal Task<IPacketTransport> Connecting => _connecting.Task;
+
+        [JSInvokable]
+        public void Connected() => _connecting.TrySetResult(_transport);
+
+        [JSInvokable]
+        public void Failed(string message) => _connecting.TrySetException(new IOException(message));
+
+        [JSInvokable]
+        public void Receive(byte[] chunk) => _transport.Receive(chunk);
+
+        [JSInvokable]
+        public void Disconnected() => _transport.Disconnected();
+    }
 }

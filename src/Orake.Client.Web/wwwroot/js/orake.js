@@ -92,7 +92,6 @@ window.addEventListener('wheel', function (event) {
 // In the room, "p" messages carry the game stream's bytes either way, and "join" tells the room the client listens.
 window.orakePlayerIO = {
     client: null,
-    connection: null,
     // Logs in; the login carries where each GameFS file is served from now (the CDN, and the newest version's name).
     login: function (gameId) {
         var secure = location.protocol === 'https:';
@@ -112,34 +111,45 @@ window.orakePlayerIO = {
     fileUrl: function (path) {
         return encodeURI(window.orakePlayerIO.client.gameFS.getUrl(path, true));
     },
+    // Each connection has an id, so a late callback or close of an old one (after a logout) can't touch the next.
+    connections: {},
+    nextId: 1,
     connect: function (roomType, roomId, listener) {
-        var client = window.orakePlayerIO.client;
-        client.multiplayer.createJoinRoom(roomId, roomType, true, null, null, function (connection) {
-            window.orakePlayerIO.connection = connection;
+        var self = window.orakePlayerIO;
+        var id = self.nextId++;
+        self.connections[id] = null;
+        self.client.multiplayer.createJoinRoom(roomId, roomType, true, null, null, function (connection) {
+            if (!(id in self.connections)) {
+                connection.disconnect(); // closed before it was up
+                return;
+            }
+            self.connections[id] = connection;
             connection.addMessageCallback('p', function (message) {
                 listener.invokeMethod('Receive', new Uint8Array(message.getByteArray(0)));
             });
             connection.addDisconnectCallback(function () {
-                window.orakePlayerIO.connection = null;
+                delete self.connections[id];
                 listener.invokeMethod('Disconnected');
             });
             connection.send('join');
             listener.invokeMethod('Connected');
         }, function (error) {
+            delete self.connections[id];
             listener.invokeMethod('Failed', String(error && error.message || error));
         });
+        return id;
     },
-    send: function (bytes) {
-        var connection = window.orakePlayerIO.connection;
+    send: function (id, bytes) {
+        var connection = window.orakePlayerIO.connections[id];
         if (!connection) {
             return false;
         }
         connection.send('p', bytes);
         return true;
     },
-    disconnect: function () {
-        var connection = window.orakePlayerIO.connection;
-        window.orakePlayerIO.connection = null;
+    disconnect: function (id) {
+        var connection = window.orakePlayerIO.connections[id];
+        delete window.orakePlayerIO.connections[id];
         if (connection) {
             connection.disconnect();
         }
