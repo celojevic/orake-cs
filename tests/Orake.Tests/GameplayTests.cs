@@ -106,7 +106,14 @@ public sealed class GameplayTests : IAsyncLifetime
         var saved = await Eventually(() =>
         {
             var path = Path.Combine(_dataDirectory, "accounts", "alice.bin");
-            return File.Exists(path) ? Vb6Binary.Read<Account>(File.ReadAllBytes(path)) : null;
+            try
+            {
+                return File.Exists(path) ? Vb6Binary.Read<Account>(File.ReadAllBytes(path)) : null;
+            }
+            catch (IOException)
+            {
+                return null; // the server is swapping the new file in right now: look again
+            }
         }, a => a?.Characters[1].X == 15);
         Assert.Equal("Hero", saved!.Characters[1].Name.Trim());
         Assert.Equal(7, saved.Characters[1].Sprite);
