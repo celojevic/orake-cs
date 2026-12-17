@@ -45,7 +45,7 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
         [DataRevision.Resource] = ContentKind.Of<ResourceDefinition>("resources", "resource"),
         [DataRevision.Animation] = ContentKind.Of<AnimationDefinition>("animations", "animation"),
         [DataRevision.Quest] = ContentKind.Of<QuestDefinition>("quests", "quest"),
-        [DataRevision.Recipe] = ContentKind.Of<RecipeDefinition>("recipes", "recipe"),
+        [DataRevision.Recipe] = ContentKind.FileLayout("recipes", "recipe"),
         [DataRevision.Pet] = ContentKind.Of<PetDefinition>("pets", "pet"),
     };
 
@@ -208,5 +208,8 @@ public sealed class FileClientCache : IClientCache, IClientContentCache
             new(folder, prefix,
                 memory => Vb6Binary.Write(Vb6MemoryReader.Read<T>(memory)),
                 file => Vb6MemoryWriter.Write(Vb6Binary.Read<T>(file)));
+
+        /// <summary>A kind the core hands over in the file layout already (recipes, which have no raw memory form).</summary>
+        public static ContentKind FileLayout(string folder, string prefix) => new(folder, prefix, data => data, file => file);
     }
 }

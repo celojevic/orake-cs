@@ -37,6 +37,38 @@ internal static class ContentRecords
     }
 
     /// <summary>
+    /// Caches a record that arrived in a layout of its own, in the VB6 file layout (recipes: their name is a
+    /// variable-length string, which has no raw memory form).
+    /// </summary>
+    public static void SaveFileLayout<T>(GameClient client, DataRevision kind, int index, T record) where T : IVb6Record =>
+        (client.Cache as IClientContentCache)?.SaveContent(kind, index, Vb6Binary.Write(record));
+
+    /// <summary>Loads the records cached with <see cref="SaveFileLayout"/>; see <see cref="LoadCached"/>.</summary>
+    public static void LoadCachedFileLayout<T>(GameClient client, DataRevision kind, T[] records) where T : IVb6Record, new()
+    {
+        if (client.Cache is not IClientContentCache cache)
+        {
+            client.State.DataRevisions[(int)kind] = -1;
+            return;
+        }
+
+        for (var i = 1; i < records.Length; i++)
+        {
+            if (cache.TryLoadContent(kind, i, out var data))
+            {
+                try
+                {
+                    records[i] = Vb6Binary.Read<T>(data);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IndexOutOfRangeException or EndOfStreamException)
+                {
+                    client.Log($"Ignoring unreadable cached {kind} {i}: {ex.Message}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Loads the cached records of a kind (VB6 <c>LoadNpcs</c> etc. at startup). Without a content cache the kind's
     /// data revision is reset, so the server sends all of its records again.
     /// </summary>

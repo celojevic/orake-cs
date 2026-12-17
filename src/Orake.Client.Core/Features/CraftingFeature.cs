@@ -29,9 +29,14 @@ public sealed class CraftingFeature(GameClient client) : ClientFeature(client)
 
     public override void Register()
     {
-        // Recipes have their own wire layout rather than the raw VB6 record, so they aren't kept in the content cache:
-        // ask for all of them again on every login.
-        State.DataRevisions[(int)DataRevision.Recipe] = -1;
+        // Recipes have their own wire layout rather than the raw VB6 record, but are cached like the other content
+        // (VB6 SaveRecipe), so the server sends them only when their revision changes.
+        ContentRecords.LoadCachedFileLayout(Client, DataRevision.Recipe, Items.Recipes);
+        for (var i = 1; i < Items.Recipes.Length; i++)
+        {
+            Items.HasRecipe[i] = Items.Recipes[i].Name.Trim('\0', ' ').Length > 0;
+        }
+
         Handle(ServerPacket.UpdateRecipe, HandleUpdateRecipe);
         Handle(ServerPacket.PossibleRecipes, HandlePossibleRecipes);
     }
@@ -115,6 +120,7 @@ public sealed class CraftingFeature(GameClient client) : ClientFeature(client)
 
         Items.Recipes[index] = recipe;
         Items.HasRecipe[index] = true;
+        ContentRecords.SaveFileLayout(Client, DataRevision.Recipe, index, recipe);
         RecipeUpdated?.Invoke(index);
     }
 
