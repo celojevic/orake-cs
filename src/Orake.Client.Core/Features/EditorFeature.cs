@@ -127,6 +127,18 @@ public sealed class EditorFeature(GameClient client) : ClientFeature(client)
     }
 
     /// <summary>
+    /// VB6 <c>MapEditorCancel</c>: asks for the map again (<c>CNeedMap</c> 1), which undoes the edits made to
+    /// <see cref="Core.State.ClientState.Map"/> in place.
+    /// </summary>
+    public void SendCancelMap()
+    {
+        var p = Packet(ClientPacket.NeedMap, 8);
+        p.WriteByte(1);
+        Send(p);
+        State.GettingMap = true;
+    }
+
+    /// <summary>
     /// VB6 <c>SendMap</c>: saves the map we stand on (<see cref="Core.State.ClientState.Map"/>). The server warps
     /// everyone on the map in place, so the saved map comes back with the next revision.
     /// </summary>

@@ -149,6 +149,28 @@ public sealed class ClientEditorsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CancellingTheMapEditorLoadsTheMapAgain()
+    {
+        using var dev = await _server.ConnectAsync();
+        await ClientTestServer.CreateAndEnterAsync(dev, "dev", "Dev");
+        await SetAccessAsync("Dev", AccessLevel.Mapper);
+        var original = dev.State.Map;
+        var tileset = original.Tiles[2, 3].Layers[1].Tileset;
+        var name = original.Name;
+        original.Tiles[2, 3].Layers[1].Tileset = tileset + 7;
+        original.Name = VbString.ToFixed("Not Saved", GameConstants.NameLength);
+        var loaded = 0;
+        dev.Events.MapLoaded += () => loaded++;
+
+        dev.Editors.SendCancelMap();
+
+        await dev.WaitUntilAsync(() => loaded == 1 && !dev.State.GettingMap);
+        Assert.NotSame(original, dev.State.Map);
+        Assert.Equal(tileset, dev.State.Map.Tiles[2, 3].Layers[1].Tileset);
+        Assert.Equal(name, dev.State.Map.Name);
+    }
+
+    [Fact]
     public async Task ASavedEventReachesTheOtherPlayers()
     {
         using var dev = await _server.ConnectAsync();
