@@ -90,6 +90,25 @@ public sealed class LoginDataTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LoggingOutAndStraightBackInReachesTheCharacterScreen()
+    {
+        using (var first = await _server.ConnectAsync())
+        {
+            await ClientTestServer.CreateAndEnterAsync(first, "erin", "Erin");
+            Assert.True(first.Session.Logout());
+        }
+
+        using var again = await _server.ConnectAsync();
+        string? alert = null;
+        again.Events.Alert += m => alert = m;
+        var characterScreen = false;
+        again.Events.CharacterScreen += () => characterScreen = true;
+        again.Login.SendLogin("erin", "secret");
+        await again.WaitUntilAsync(() => characterScreen || alert is not null);
+        Assert.Null(alert);
+    }
+
+    [Fact]
     public void ABundleUnpacksToThePacketsPutIn()
     {
         var packets = new[] { new byte[] { 1, 0, 0, 0, 7 }, new byte[] { 2, 0, 0, 0 }, Enumerable.Repeat((byte)9, 5000).ToArray() };

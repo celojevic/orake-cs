@@ -7,7 +7,7 @@ namespace Orake.Client.Ui.Windows;
 /// <summary>
 /// The top-left status panel and the top-right buttons (VB6 <c>GUI_BARS</c>: <c>DrawGUIBars</c>, <c>Bars_MouseDown</c>,
 /// <c>DrawMapNameAndTime</c>, and the "elastic" bar widths of <c>SetBarWidth</c>): name, level, HP, MP, stamina, the rage
-/// (special attack) bar, the shop and world map buttons, the minimap toggle, the map name and the game clock.
+/// (special attack) bar, the logout (VB6: shop) and world map buttons, the minimap toggle, the map name and the game clock.
 /// </summary>
 public sealed class BarsWindow(Hud hud) : HudWindow(hud, GuiWindowId.Bars)
 {
@@ -119,9 +119,14 @@ public sealed class BarsWindow(Hud hud) : HudWindow(hud, GuiWindowId.Bars)
         var (shopX, mapX, rageX) = ButtonsX();
         var (shopW, shopH) = ButtonSize(27);
 
-        // VB6 tested the shop button's right edge as shopButtonX - 5 + width; kept.
-        var shopHover = Mouse.X >= shopX && Mouse.X <= shopX - 5 + shopW && Mouse.Y >= y + 50 && Mouse.Y <= y + 50 + shopH;
-        R.RenderTexture(shopHover ? TextureSet.ButtonHover : TextureSet.Button, 27, shopX, y + 50, 0, 0, shopW, shopH, shopW, shopH);
+        // VB6 had a shop button here that opened the game's website, which is gone. The logout button takes its
+        // place, as stacked text (the colours of the right-click menu's text buttons).
+        var logoutHover = MouseOver(shopX, y + 50, shopW, shopH);
+        var logoutColour = logoutHover ? VbColors.Cyan : VbColors.Yellow;
+        foreach (var (line, row) in new[] { ("Log", 0), ("Out", 1) })
+        {
+            R.RenderText(line, shopX + (shopW / 2) - (R.TextWidth(line) / 2), y + 52 + (row * 15), logoutColour);
+        }
         var (mapW, mapH) = ButtonSize(37);
         var mapHover = MouseOver(mapX, y + 50, mapW, mapH);
         R.RenderTexture(mapHover ? TextureSet.ButtonHover : TextureSet.Button, 37, mapX, y + 50, 0, 0, mapW, mapH, mapW, mapH);
@@ -134,7 +139,7 @@ public sealed class BarsWindow(Hud hud) : HudWindow(hud, GuiWindowId.Bars)
         R.RenderText(rage, rageX + (BarWidth / 2) - (R.TextWidth(rage) / 2), y + 50, VbColors.White);
     }
 
-    /// <summary>VB6 <c>Bars_MouseDown</c>: the shop and world map buttons, the rage bar (special attack) and the minimap toggle.</summary>
+    /// <summary>VB6 <c>Bars_MouseDown</c>: the logout (VB6: shop) and world map buttons, the rage bar (special attack) and the minimap toggle.</summary>
     public override void MouseDown(MouseButton button)
     {
         const int y = 50;
@@ -143,7 +148,8 @@ public sealed class BarsWindow(Hud hud) : HudWindow(hud, GuiWindowId.Bars)
         var (mapW, mapH) = ButtonSize(37);
         if (MouseOver(shopX, y, shopW, shopH))
         {
-            Hud.OpenUrl(WebsiteUrl);
+            // VB6 frmMain's close box asked this before logoutGame.
+            Hud.Window<DialogueWindow>()?.Show("Quit Game", "Are you sure you want to quit game?", DialogueType.Quit, true);
         }
 
         if (MouseOver(mapX, y, mapW, mapH))

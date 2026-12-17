@@ -116,6 +116,9 @@ public sealed class SessionFeature(GameClient client) : ClientFeature(client)
         Send(p);
     }
 
+    /// <summary>We chose to log out (<see cref="Logout"/>); the connection closes right after.</summary>
+    public event Action? LoggedOut;
+
     /// <summary>
     /// VB6 <c>logoutGame</c>: refused while the ten second combat timer runs; otherwise tells the server (Quit) and
     /// closes the connection. Returns whether we logged out.
@@ -130,6 +133,7 @@ public sealed class SessionFeature(GameClient client) : ClientFeature(client)
 
         State.InGame = false;
         SendQuit();
+        LoggedOut?.Invoke();
         Client.Disconnect();
         return true;
     }

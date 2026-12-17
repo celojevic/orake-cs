@@ -95,6 +95,13 @@ public sealed class MenuScreen : IScreen
     }
 
     /// <summary>Logs in automatically on start (from the command line).</summary>
+    /// <summary>After logging out of the game: log in again with the same account, to choose a character.</summary>
+    public void ReturnToCharacters()
+    {
+        Show(Panel.Login);
+        _ = LoginAsync();
+    }
+
     public void AutoLogin()
     {
         if (!string.IsNullOrEmpty(_context.Options.Login) && !string.IsNullOrEmpty(_context.Options.Password))

@@ -126,8 +126,20 @@ public sealed class OrakeGame : Game
                 }
             }
         };
+        var loggingOut = false;
+        _client.Session.LoggedOut += () => loggingOut = true;
         events.Disconnected += () =>
         {
+            if (loggingOut)
+            {
+                // Not VB6 (which went back to the login screen): log in again with the same account, which ends on
+                // the character screen.
+                loggingOut = false;
+                _screen = _menu;
+                _menu.ReturnToCharacters();
+                return;
+            }
+
             if (_screen == _game)
             {
                 _messages.Show("You have lost connection to the server!");
@@ -135,11 +147,14 @@ public sealed class OrakeGame : Game
 
             _screen = _menu;
         };
+        var characterChosen = false;
         events.CharacterScreen += () =>
         {
             _characterScreenAt = _clock;
-            if (_options.Character is { } slot && _options.Login is not null)
+            // --character picks the character on the first visit only, so logging out stops at the character screen.
+            if (!characterChosen && _options.Character is { } slot && _options.Login is not null)
             {
+                characterChosen = true;
                 _client.Login.SendRequestUseChar(slot);
             }
         };
