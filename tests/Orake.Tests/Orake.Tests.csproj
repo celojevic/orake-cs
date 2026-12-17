@@ -30,6 +30,7 @@
        Player.IO's library are compiled into the tests from source. -->
   <ItemGroup>
     <Compile Include="..\..\src\Orake.PlayerIO\Host\PacedOutput.cs" Link="PlayerIO\PacedOutput.cs" />
+    <Compile Include="..\..\src\Orake.PlayerIO\Host\PlayerInbox.cs" Link="PlayerIO\PlayerInbox.cs" />
   </ItemGroup>
 
   <ItemGroup>

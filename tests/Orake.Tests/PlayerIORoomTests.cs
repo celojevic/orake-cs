@@ -1,3 +1,6 @@
+using Orake.Common.Game;
+using Orake.Common.Networking;
+using Orake.GameServer.Networking;
 using Orake.PlayerIO.Host;
 
 namespace Orake.Tests;
@@ -61,5 +64,59 @@ public sealed class PlayerIORoomTests
         // Once cut off, the queue is gone and stays closed: the player is being disconnected.
         Assert.False(output.Add([1]));
         Assert.Null(output.Next());
+    }
+
+    [Fact]
+    public void PacketsWaitForTheSessionAndThenComeOutInOrder()
+    {
+        var inbox = new PlayerInbox { Joined = true };
+        var stream = Frame(1, 10).Concat(Frame(2, 300)).ToArray();
+
+        // Messages cut the stream anywhere.
+        inbox.Append(stream[..7]);
+        inbox.Append(stream[7..]);
+        Assert.False(inbox.TryRead(out _));
+
+        inbox.Session = Session();
+        Assert.True(inbox.TryRead(out var first));
+        Assert.Equal(Enumerable.Repeat((byte)1, 10), first);
+        Assert.True(inbox.TryRead(out var second));
+        Assert.Equal(Enumerable.Repeat((byte)2, 300), second);
+        Assert.False(inbox.TryRead(out _));
+
+        inbox.Append(Frame(3, 5));
+        Assert.True(inbox.TryRead(out var third));
+        Assert.Equal(Enumerable.Repeat((byte)3, 5), third);
+    }
+
+    private static byte[] Frame(byte fill, int length) => FrameDecoder.Frame(Enumerable.Repeat(fill, length).ToArray());
+
+    /// <summary>A session as the room opens it: connected, not logged in. With an access level, in the game with it.</summary>
+    private static ClientSession Session(AccessLevel? playingWithAccess = null)
+    {
+        var session = new ClientSession(new PacketConnection(1, new NoTransport(), () => ClientListener.MaxClientPacketLength));
+        if (playingWithAccess is { } access)
+        {
+            session.Account = new Account { Login = "staff".PadRight(12), Access = (byte)access };
+            session.CurrentCharacter = 1;
+            session.InGame = true;
+        }
+
+        return session;
+    }
+
+    private sealed class NoTransport : IPacketTransport
+    {
+        public string RemoteAddress => "test";
+
+        public string RemoteIp => "test";
+
+        public ValueTask<int> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken) => new(0);
+
+        public bool Send(byte[] framedPacket) => true;
+
+        public void Dispose()
+        {
+        }
     }
 }

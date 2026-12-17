@@ -1,0 +1,35 @@
+using Orake.Common.Networking;
+using Orake.GameServer.Networking;
+
+namespace Orake.PlayerIO.Host;
+
+/// <summary>
+/// What one player sends: the stream data of its messages goes in, and the packets come out for its game session.
+/// Until the session is open (the room is still loading the world, or checking the address) the data waits here.
+/// </summary>
+public sealed class PlayerInbox
+{
+    private readonly FrameDecoder _decoder = new(() => FrameDecoder.DefaultMaxFrameLength);
+
+    /// <summary>The client said it listens (the "join" message), so it gets a game session.</summary>
+    public bool Joined { get; set; }
+
+    /// <summary>The player's game session, once it is open.</summary>
+    public ClientSession? Session { get; set; }
+
+    /// <summary>Takes the stream data of one message.</summary>
+    public void Append(byte[] data) => _decoder.Append(data);
+
+    /// <summary>The next whole packet for the session; false when there is none yet, or no session to take it.</summary>
+    /// <exception cref="InvalidDataException">The stream is not the game's: the player should be dropped.</exception>
+    public bool TryRead(out byte[] payload)
+    {
+        if (Session is null)
+        {
+            payload = new byte[0];
+            return false;
+        }
+
+        return _decoder.TryReadFrame(out payload);
+    }
+}

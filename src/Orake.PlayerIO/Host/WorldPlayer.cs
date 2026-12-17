@@ -13,15 +13,20 @@ public sealed class WorldPlayer : BasePlayer
     /// <summary>Sent by a game client once it handles messages: the room then opens its game session.</summary>
     public const string JoinMessage = "join";
 
-    public bool Joined { get; set; }
+    /// <summary>What the client sends, on its way to the game session.</summary>
+    public PlayerInbox Inbox { get; } = new();
 
-    /// <summary>Large enough for in-game mappers' map saves; the session applies the per-player limit.</summary>
-    public FrameDecoder Decoder { get; } = new(() => FrameDecoder.DefaultMaxFrameLength);
+    public bool Joined
+    {
+        get => Inbox.Joined;
+        set => Inbox.Joined = value;
+    }
 
-    public ClientSession? Session { get; set; }
-
-    /// <summary>Packets that arrived before the session was ready.</summary>
-    public List<byte[]> Early { get; } = new();
+    public ClientSession? Session
+    {
+        get => Inbox.Session;
+        set => Inbox.Session = value;
+    }
 
     public bool HasLeft { get; set; }
 

@@ -206,13 +206,9 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 return;
             }
 
+            // What the client sent while the session was being opened is handled now.
             player.Session = session;
-            foreach (var payload in player.Early)
-            {
-                Dispatch(session, payload);
-            }
-
-            player.Early.Clear();
+            Deliver(player);
         });
     }
 
@@ -220,24 +216,37 @@ public sealed class WorldRoom : Game<WorldPlayer>
     {
         try
         {
-            player.Decoder.Append(data);
-            while (player.Decoder.TryReadFrame(out var payload))
+            player.Inbox.Append(data);
+        }
+        catch (InvalidDataException ex)
+        {
+            Drop(player, ex);
+            return;
+        }
+
+        Deliver(player);
+    }
+
+    /// <summary>Hands the packets that have arrived to the player's session, if it is open.</summary>
+    private void Deliver(WorldPlayer player)
+    {
+        try
+        {
+            while (player.Inbox.TryRead(out var payload))
             {
-                if (player.Session is { } session)
-                {
-                    Dispatch(session, payload);
-                }
-                else
-                {
-                    player.Early.Add(payload);
-                }
+                Dispatch(player.Inbox.Session!, payload);
             }
         }
         catch (InvalidDataException ex)
         {
-            _logger.LogWarning("Dropping {User}: {Reason}", player.ConnectUserId, ex.Message);
-            player.Disconnect();
+            Drop(player, ex);
         }
+    }
+
+    private void Drop(WorldPlayer player, InvalidDataException reason)
+    {
+        _logger.LogWarning("Dropping {User}: {Reason}", player.ConnectUserId, reason.Message);
+        player.Disconnect();
     }
 
     private void Dispatch(GameServer.Networking.ClientSession session, byte[] payload)
