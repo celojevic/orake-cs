@@ -13,5 +13,6 @@ public static class Editors
         host.RegisterEditor(EditorKind.Resource, () => new ResourceEditorForm(host));
         host.RegisterEditor(EditorKind.Recipe, () => new RecipeEditorForm(host));
         host.RegisterEditor(EditorKind.Pet, () => new PetEditorForm(host));
+        host.RegisterEditor(EditorKind.Spell, () => new SpellEditorForm(host));
     }
 }
