@@ -48,6 +48,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
         OnRoom(() =>
         {
             _logger.LogInformation("Room closing");
+            _scheduler.Close(); // saves waiting to be tried again are tried now
             _services?.GameLoop.Stop();
         });
     }

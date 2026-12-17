@@ -16,6 +16,7 @@ public sealed class RoomScheduler
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<Delayed> _delayed = new();
     private Queue<TaskCompletionSource<bool>> _waiting = new();
+    private bool _closed;
 
     public bool ShouldYield => _event.ElapsedMilliseconds >= BudgetMs;
 
@@ -29,13 +30,33 @@ public sealed class RoomScheduler
 
     /// <summary>
     /// Completes in the first event at least this long from now. The room has no other way to wait: its timer events
-    /// (every 25 ms) are what resume the work.
+    /// (every 25 ms) are what resume the work. Once the room is closing it completes at once.
     /// </summary>
     public Task DelayAsync(int milliseconds)
     {
+        if (_closed)
+        {
+            return Task.CompletedTask;
+        }
+
         var resume = new TaskCompletionSource<bool>();
         _delayed.Add(new Delayed(_clock.ElapsedMilliseconds + milliseconds, resume));
         return resume.Task;
+    }
+
+    /// <summary>
+    /// The room is closing. Nothing says its timer runs from here on, so delays end now and later ones don't wait:
+    /// what was pausing before another try (a save BigDB refused) tries at once.
+    /// </summary>
+    public void Close()
+    {
+        _closed = true;
+        var delayed = _delayed.ToArray();
+        _delayed.Clear();
+        foreach (var delay in delayed)
+        {
+            delay.Resume.TrySetResult(true);
+        }
     }
 
     /// <summary>Called as each room event starts.</summary>

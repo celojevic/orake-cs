@@ -125,6 +125,52 @@ public sealed class BigDbFileSystemTests
         Assert.Equal(new byte[] { 3 }, await (await ReopenAsync()).ReadAllBytesAsync("accounts/bob.bin"));
     }
 
+    // Once the room has closed, nothing says its timer still runs: a pause would never end, and the last player's
+    // save would be lost with it. So the further tries come at once.
+
+    [Fact]
+    public async Task ASaveRefusedAfterTheRoomClosedIsTriedAgainAtOnce()
+    {
+        var files = await ReopenAsync();
+        await files.WriteAllBytesAsync("accounts/bob.bin", [1]);
+
+        _scheduler.Close();
+        _db.FailSaves = 2;
+        await files.WriteAllBytesAsync("accounts/bob.bin", [2]).WaitAsync(TimeSpan.FromSeconds(1)); // no timer ticks
+
+        Assert.Equal(new byte[] { 2 }, await (await ReopenAsync()).ReadAllBytesAsync("accounts/bob.bin"));
+    }
+
+    [Fact]
+    public async Task ASaveWaitingToBeTriedAgainIsTriedWhenTheRoomCloses()
+    {
+        var files = await ReopenAsync();
+        files.RetryDelaysMs = [60000, 60000, 60000];
+        await files.WriteAllBytesAsync("accounts/bob.bin", [1]);
+
+        _db.FailSaves = 1;
+        var save = files.WriteAllBytesAsync("accounts/bob.bin", [2]);
+        Assert.False(save.IsCompleted);
+        _scheduler.Close();
+        await save.WaitAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(new byte[] { 2 }, await (await ReopenAsync()).ReadAllBytesAsync("accounts/bob.bin"));
+    }
+
+    [Fact]
+    public async Task ASaveKeptBeingRefusedAfterTheRoomClosedStillFailsAfterAFewTries()
+    {
+        var files = await ReopenAsync();
+        await files.WriteAllBytesAsync("accounts/bob.bin", [1]);
+        var savesBefore = _db.Saves;
+
+        _scheduler.Close();
+        _db.FailSaves = 100;
+        var save = files.WriteAllBytesAsync("accounts/bob.bin", [2]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => save.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.Equal(4, _db.Saves - savesBefore);
+    }
+
     /// <summary>
     /// Answers the waiting calls until the work is done: those for files in the order they were made, then the others
     /// newest first.
