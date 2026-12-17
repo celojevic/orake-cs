@@ -1,9 +1,11 @@
 namespace Orake.PlayerIO.Host;
 
 /// <summary>
-/// What waits to be sent to one player: framed packets go in, and come out as messages of at most
-/// <see cref="MaxMessageBytes"/>, one per room tick, cutting packets where a message is full (the stream is put
-/// together again on the other side).
+/// What waits to be sent to one player: framed packets go in, and come out as messages, at most
+/// <see cref="MaxMessageBytes"/> per room tick, cutting packets where that is reached (the stream is put together
+/// again on the other side). The tick sends (<see cref="Next"/>), and so does the end of every room event in
+/// between (<see cref="NextNow"/>) with what the tick left of its allowance: an answer doesn't wait for the next
+/// tick when nothing else is on its way.
 /// </summary>
 public sealed class PacedOutput
 {
@@ -21,6 +23,7 @@ public sealed class PacedOutput
     private byte[]? _partial;
     private int _partialOffset;
     private bool _overflowed;
+    private int _allowance = MaxMessageBytes;
 
     /// <summary>Bytes queued and not yet sent.</summary>
     public int PendingBytes => _pendingBytes;
@@ -47,21 +50,38 @@ public sealed class PacedOutput
         return true;
     }
 
-    /// <summary>The next message: up to <see cref="MaxMessageBytes"/> of what is queued, or null when nothing is.</summary>
+    /// <summary>
+    /// Between ticks: a message of what is queued, as far as this tick's <see cref="MaxMessageBytes"/> are not used
+    /// up, or null.
+    /// </summary>
+    public byte[]? NextNow() => Take();
+
+    /// <summary>
+    /// A tick: the next message, up to <see cref="MaxMessageBytes"/> of what is queued, or null when nothing is.
+    /// What it doesn't use of that may leave until the next tick (<see cref="NextNow"/>).
+    /// </summary>
     public byte[]? Next()
     {
-        if (!HasPending)
+        _allowance = MaxMessageBytes;
+        return Take();
+    }
+
+    private byte[]? Take()
+    {
+        if (!HasPending || _allowance == 0)
         {
             return null;
         }
 
-        if (_partial is null && _pending.Count == 1 && _pendingBytes <= MaxMessageBytes)
+        if (_partial is null && _pending.Count == 1 && _pendingBytes <= _allowance)
         {
+            _allowance -= _pendingBytes;
             _pendingBytes = 0;
             return _pending.Dequeue(); // one whole packet: it is the message
         }
 
-        var message = new byte[Math.Min(_pendingBytes, MaxMessageBytes)];
+        var message = new byte[Math.Min(_pendingBytes, _allowance)];
+        _allowance -= message.Length;
         var length = 0;
         while (length < message.Length)
         {

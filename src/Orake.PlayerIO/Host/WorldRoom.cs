@@ -130,7 +130,30 @@ public sealed class WorldRoom : Game<WorldPlayer>
 
             _services?.GameLoop.Drain();
             _services?.PendingSaves.NotifyIfIdle();
+            FlushNow();
             _stats.Event(RoomStats.Elapsed(started));
+        }
+    }
+
+    /// <summary>
+    /// What the event queued for the players leaves now, not at the next tick, as far as each player's allowance for
+    /// this tick goes (see <see cref="PacedOutput"/>).
+    /// </summary>
+    private void FlushNow()
+    {
+        try
+        {
+            foreach (var player in Players)
+            {
+                if (player.Transport is { HasPending: true } transport)
+                {
+                    transport.FlushNow();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error sending after a room event");
         }
     }
 

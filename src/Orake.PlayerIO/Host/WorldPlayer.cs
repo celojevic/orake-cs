@@ -77,10 +77,15 @@ public sealed class RoomTransport : IPacketTransport
         return _output.Add(framedPacket);
     }
 
-    /// <summary>Sends the next message of what is queued, if anything is.</summary>
-    public void Flush()
+    /// <summary>The room's tick: sends the next message of what is queued, if anything is.</summary>
+    public void Flush() => SendMessage(_player.HasLeft ? null : _output.Next());
+
+    /// <summary>The end of a room event: sends what is queued as far as this tick's allowance isn't used up.</summary>
+    public void FlushNow() => SendMessage(_player.HasLeft || _closed ? null : _output.NextNow());
+
+    private void SendMessage(byte[]? message)
     {
-        if (_player.HasLeft || _output.Next() is not { } message)
+        if (message is null)
         {
             return;
         }

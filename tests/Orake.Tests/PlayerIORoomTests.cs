@@ -48,6 +48,73 @@ public sealed class PlayerIORoomTests
         Assert.Equal(0, output.PendingBytes);
     }
 
+    // What the game answers to a message should not wait for the next tick (up to 25 ms) when the player's
+    // allowance for this tick isn't used up: it leaves when the room event ends (NextNow). A tick (Next) starts a new
+    // allowance, so a player still gets no more than MaxMessageBytes per tick.
+
+    [Fact]
+    public void WhatIsQueuedLeavesAtTheEventsEndWhenTheTicksAllowanceIsNotUsedUp()
+    {
+        var output = new PacedOutput();
+        Assert.Null(output.Next()); // a tick with nothing to send
+        output.Add([1, 2, 3]);
+        Assert.Equal(new byte[] { 1, 2, 3 }, output.NextNow());
+        Assert.False(output.HasPending);
+        Assert.Null(output.NextNow());
+        Assert.Null(output.Next());
+    }
+
+    [Fact]
+    public void TheTickAndTheEventsAfterItShareOneAllowance()
+    {
+        var output = new PacedOutput();
+        output.Add(new byte[3000]);
+        Assert.Equal(3000, output.Next()!.Length); // the tick
+
+        // Two events later in the same tick: what is left of the allowance goes, the rest waits.
+        output.Add(Counting(4000));
+        Assert.Equal(4000, output.NextNow()!.Length);
+        output.Add(Counting(4000));
+        var rest = output.NextNow()!;
+        Assert.Equal(PacedOutput.MaxMessageBytes - 7000, rest.Length);
+        Assert.Null(output.NextNow());
+        Assert.Equal(4000 - rest.Length, output.PendingBytes);
+
+        // The next tick: a new allowance, and the packet that was cut goes on where it stopped.
+        var tail = output.Next()!;
+        Assert.Equal(Counting(4000), rest.Concat(tail));
+        Assert.False(output.HasPending);
+    }
+
+    [Fact]
+    public void NothingLeavesBetweenTicksOnceATickSentAFullMessage()
+    {
+        var output = new PacedOutput();
+        output.Add(new byte[3 * PacedOutput.MaxMessageBytes]);
+        Assert.Equal(PacedOutput.MaxMessageBytes, output.Next()!.Length);
+        Assert.Null(output.NextNow());
+        Assert.Null(output.NextNow());
+        Assert.Equal(PacedOutput.MaxMessageBytes, output.Next()!.Length);
+        Assert.Null(output.NextNow());
+    }
+
+    [Fact]
+    public void EventsBetweenTwoTicksNeverSendMoreThanOneAllowance()
+    {
+        var output = new PacedOutput();
+        output.Next();
+        var sent = 0;
+        for (var i = 0; i < 50; i++)
+        {
+            output.Add(new byte[1000]);
+            sent += output.NextNow()?.Length ?? 0;
+        }
+
+        Assert.Equal(PacedOutput.MaxMessageBytes, sent);
+    }
+
+    private static byte[] Counting(int length) => Enumerable.Range(0, length).Select(i => (byte)i).ToArray();
+
     [Fact]
     public void AQueueThatOnlyGrowsIsCutOff()
     {
