@@ -95,4 +95,46 @@ public sealed class RoomMessagesTests
         Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["", "status"]), []));
         Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["secret", "status"]), []));
     }
+
+    // The room reads its key from the database as it starts. A tool that connects to a new room asks before that.
+
+    [Fact]
+    public void AnOperatorRequestBeforeTheKeyIsKnownWaitsForIt()
+    {
+        var door = new OpsDoor();
+        var held = new List<OpsRequest>();
+        var early = OpsRequest.Parse(["secret", "status"]);
+        var wrong = OpsRequest.Parse(["guess", "status"]);
+        Assert.Equal(OpsDoor.Hold, door.Admit(early, held));
+        Assert.Equal(OpsDoor.Hold, door.Admit(wrong, held)); // nobody can tell yet
+        Assert.Equal([early, wrong], held);
+
+        // Once the key is known the room asks again for each: the key decides as ever.
+        door.KeyLoaded("secret");
+        Assert.Equal(OpsDoor.Run, door.Admit(early, []));
+        Assert.Equal(OpsDoor.Refuse, door.Admit(wrong, []));
+    }
+
+    [Fact]
+    public void OnlyAFewOperatorRequestsWaitForTheKey()
+    {
+        var door = new OpsDoor();
+        var held = new List<OpsRequest>();
+        for (var i = 0; i < OpsDoor.MaxHeld; i++)
+        {
+            Assert.Equal(OpsDoor.Hold, door.Admit(OpsRequest.Parse(["secret", "status"]), held));
+        }
+
+        Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["secret", "status"]), held));
+        Assert.Equal(OpsDoor.MaxHeld, held.Count);
+        Assert.InRange(OpsDoor.MaxHeld, 1, 8);
+    }
+
+    [Fact]
+    public void AMalformedOperatorMessageBeforeTheKeyIsKnownIsRefusedAtOnce()
+    {
+        var held = new List<OpsRequest>();
+        Assert.Equal(OpsDoor.Refuse, new OpsDoor().Admit(null, held));
+        Assert.Empty(held);
+    }
 }

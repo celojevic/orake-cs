@@ -109,16 +109,52 @@ public sealed class OpsDoor
     /// <summary>Run the request: it gave the key.</summary>
     public const int Run = 0;
 
+    /// <summary>The request was added to those that wait for the key.</summary>
+    public const int Hold = 1;
+
+    /// <summary>How many requests of one connection wait for the key.</summary>
+    public const int MaxHeld = 4;
+
     /// <summary>Refuse the message and disconnect its sender.</summary>
     public const int Refuse = 2;
 
+    private bool _loaded;
     private string? _key;
 
-    /// <summary>The room has read its operator key from the database; null or empty when it has none.</summary>
-    public void KeyLoaded(string? key) => _key = key;
+    /// <summary>
+    /// The room has read its operator key from the database; null or empty when it has none. The room then asks
+    /// again for the requests that waited.
+    /// </summary>
+    public void KeyLoaded(string? key)
+    {
+        _loaded = true;
+        _key = key;
+    }
 
+    /// <summary>
+    /// Until the room knows its key (it reads it as it starts) a request waits, a few per connection, instead of
+    /// being refused: a tool that connects to a new room asks that early.
+    /// </summary>
     /// <param name="request">The message as a request, null when it was malformed.</param>
     /// <param name="held">The requests of this connection that wait for the key.</param>
-    public int Admit(OpsRequest? request, List<OpsRequest> held) =>
-        string.IsNullOrEmpty(_key) || request is null || request.Key != _key ? Refuse : Run;
+    public int Admit(OpsRequest? request, List<OpsRequest> held)
+    {
+        if (request is null)
+        {
+            return Refuse;
+        }
+
+        if (!_loaded)
+        {
+            if (held.Count >= MaxHeld)
+            {
+                return Refuse;
+            }
+
+            held.Add(request);
+            return Hold;
+        }
+
+        return string.IsNullOrEmpty(_key) || request.Key != _key ? Refuse : Run;
+    }
 }

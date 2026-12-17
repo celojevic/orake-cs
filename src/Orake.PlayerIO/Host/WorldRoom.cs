@@ -194,6 +194,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
         var db = new BigDbStore(PlayerIO.BigDB, OnRoom, _log.CreateLogger("Orake.PlayerIO.BigDbFileSystem"));
         _files = new BigDbFileSystem(db, content, _scheduler);
         _ops.KeyLoaded(await LoadOpsKeyAsync());
+        RunHeldOps();
         await _files.LoadIndexAsync();
         _logger.LogInformation("{Content} content files, {Stored} files in BigDB", content.Count, _files.StoredCount);
 
@@ -309,13 +310,37 @@ public sealed class WorldRoom : Game<WorldPlayer>
         Operate(player, OpsRequest.Parse(args));
     }
 
-    private void Operate(WorldPlayer player, OpsRequest? request)
+    /// <summary>The operator requests that came before the room knew its key: run now, or refused, as the key says.</summary>
+    private void RunHeldOps()
     {
-        if (_ops.Admit(request, player.HeldOps) != OpsDoor.Run || request is null)
+        foreach (var player in Players.Where(p => p.HeldOps.Count > 0 && !p.HasLeft).ToList())
+        {
+            var held = player.HeldOps.ToArray();
+            player.HeldOps.Clear();
+            foreach (var request in held)
+            {
+                if (!Operate(player, request))
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <returns>False when the request was refused and its sender disconnected.</returns>
+    private bool Operate(WorldPlayer player, OpsRequest? request)
+    {
+        var admit = _ops.Admit(request, player.HeldOps);
+        if (admit == OpsDoor.Hold)
+        {
+            return true;
+        }
+
+        if (admit != OpsDoor.Run || request is null)
         {
             _logger.LogWarning("Refused operator message from {User}", player.ConnectUserId);
             player.Disconnect();
-            return;
+            return false;
         }
 
         player.Idle.OperatorKeyAccepted();
@@ -374,6 +399,8 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 player.Send("ops", command, "unknown command");
                 break;
         }
+
+        return true;
     }
 
     private void Register(WorldPlayer player, string login)
