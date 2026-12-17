@@ -11,7 +11,6 @@ namespace Orake.Storage.LegacyFiles;
 public sealed class LegacyFileAccountStore : IAccountStore
 {
     private readonly LegacyFileLayout _layout;
-    private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly Dictionary<string, LoginSaves> _saving = new(StringComparer.OrdinalIgnoreCase);
 
     public LegacyFileAccountStore(LegacyFileLayout layout)
@@ -49,21 +48,13 @@ public sealed class LegacyFileAccountStore : IAccountStore
     {
         var login = account.LoginName;
         var data = Vb6Binary.Write(account);
-        return Saving(login, WriteAccountAsync(login, data, cancellationToken));
+        return Saving(login, () => WriteAccountAsync(login, data, cancellationToken), cancellationToken);
     }
 
     private async Task WriteAccountAsync(string login, byte[] data, CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(cancellationToken);
-        try
-        {
-            await _layout.Files.WriteAllBytesAsync(_layout.AccountFile(login), data, cancellationToken);
-            await _layout.Files.WriteAllBytesAsync(_layout.AccountBackupFile(login), data, cancellationToken);
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        await _layout.Files.WriteAllBytesAsync(_layout.AccountFile(login), data, cancellationToken);
+        await _layout.Files.WriteAllBytesAsync(_layout.AccountBackupFile(login), data, cancellationToken);
     }
 
     public async Task<PlayerBanks> LoadBanksAsync(string login, CancellationToken cancellationToken = default)
@@ -79,21 +70,13 @@ public sealed class LegacyFileAccountStore : IAccountStore
     {
         var regular = Vb6Binary.Write(banks.Tabs[1], banks.Tabs[3]);
         var member = Vb6Binary.Write(banks.Tabs[2], banks.Tabs[4]);
-        return Saving(login, WriteBanksAsync(login, regular, member, cancellationToken));
+        return Saving(login, () => WriteBanksAsync(login, regular, member, cancellationToken), cancellationToken);
     }
 
     private async Task WriteBanksAsync(string login, byte[] regular, byte[] member, CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(cancellationToken);
-        try
-        {
-            await _layout.Files.WriteAllBytesAsync(_layout.BankFile(login), regular, cancellationToken);
-            await _layout.Files.WriteAllBytesAsync(_layout.MemberBankFile(login), member, cancellationToken);
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        await _layout.Files.WriteAllBytesAsync(_layout.BankFile(login), regular, cancellationToken);
+        await _layout.Files.WriteAllBytesAsync(_layout.MemberBankFile(login), member, cancellationToken);
     }
 
     public Task SaveBankTabAsync(string login, int tab, Bank bank, CancellationToken cancellationToken = default)
@@ -104,49 +87,37 @@ public sealed class LegacyFileAccountStore : IAccountStore
         }
 
         var tabData = Vb6Binary.Write(bank);
-        return Saving(login, WriteBankTabAsync(login, tab, tabData, cancellationToken));
+        return Saving(login, () => WriteBankTabAsync(login, tab, tabData, cancellationToken), cancellationToken);
     }
 
     private async Task WriteBankTabAsync(string login, int tab, byte[] tabData, CancellationToken cancellationToken)
     {
-        await _lock.WaitAsync(cancellationToken);
-        try
-        {
-            var isMember = PlayerBanks.IsMemberTab(tab);
-            var path = isMember ? _layout.MemberBankFile(login) : _layout.BankFile(login);
-            var first = new Bank();
-            var second = new Bank();
-            await ReadPairAsync(path, first, second, cancellationToken);
+        var isMember = PlayerBanks.IsMemberTab(tab);
+        var path = isMember ? _layout.MemberBankFile(login) : _layout.BankFile(login);
+        var first = new Bank();
+        var second = new Bank();
+        await ReadPairAsync(path, first, second, cancellationToken);
 
-            // Tabs 1/2 are the first record in their file, tabs 3/4 the second.
-            byte[] data = tab <= 2 ? [.. tabData, .. Vb6Binary.Write(second)] : [.. Vb6Binary.Write(first), .. tabData];
-            await _layout.Files.WriteAllBytesAsync(path, data, cancellationToken);
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        // Tabs 1/2 are the first record in their file, tabs 3/4 the second.
+        byte[] data = tab <= 2 ? [.. tabData, .. Vb6Binary.Write(second)] : [.. Vb6Binary.Write(first), .. tabData];
+        await _layout.Files.WriteAllBytesAsync(path, data, cancellationToken);
     }
 
     /// <summary>
-    /// Notes a save of a login that is queued or being written, so that a load of that login waits for it: a write
-    /// can take a while (a database instead of the disk), and a player back in before their last save has landed
+    /// Runs a save of a login after the saves of that login asked for before it; saves of other logins don't wait
+    /// for it (one may take long: a database that refused it and is asked again). The save is noted from now until
+    /// it is written, so that a load of that login waits for it: a player back in before their last save has landed
     /// would otherwise get the data from before it.
     /// </summary>
-    private Task Saving(string login, Task save)
+    private Task Saving(string login, Func<Task> write, CancellationToken cancellationToken)
     {
-        if (save.IsCompleted)
-        {
-            return save;
-        }
-
         try
         {
             login = LegacyFileLayout.SafeName(login);
         }
         catch (ArgumentException)
         {
-            return save; // no such file can exist: the save fails on the name itself
+            return write(); // no such file can exist: the save fails on the name itself
         }
 
         LoginSaves pending;
@@ -161,7 +132,19 @@ public sealed class LegacyFileAccountStore : IAccountStore
             pending.Count++;
         }
 
-        save.ContinueWith(_ =>
+        var save = InTurnAsync(pending, write, cancellationToken);
+        if (save.IsCompleted)
+        {
+            Finished();
+        }
+        else
+        {
+            save.ContinueWith(_ => Finished());
+        }
+
+        return save;
+
+        void Finished()
         {
             lock (_saving)
             {
@@ -174,8 +157,20 @@ public sealed class LegacyFileAccountStore : IAccountStore
             }
 
             pending.Done.TrySetResult(true);
-        });
-        return save;
+        }
+    }
+
+    private static async Task InTurnAsync(LoginSaves pending, Func<Task> write, CancellationToken cancellationToken)
+    {
+        await pending.Turn.WaitAsync(cancellationToken);
+        try
+        {
+            await write();
+        }
+        finally
+        {
+            pending.Turn.Release();
+        }
     }
 
     /// <summary>Completes once no save of this login is queued or being written. A save's failure is its caller's to see.</summary>
@@ -200,6 +195,9 @@ public sealed class LegacyFileAccountStore : IAccountStore
     private sealed class LoginSaves
     {
         public int Count;
+
+        /// <summary>One save of the login at a time, in the order they were asked for.</summary>
+        public SemaphoreSlim Turn { get; } = new(1, 1);
 
         public TaskCompletionSource<bool> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

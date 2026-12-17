@@ -74,6 +74,23 @@ public sealed class AccountStoreOrderingTests
         Assert.Equal(1, (await _store.LoadAsync("bob"))!.Access);
     }
 
+    [Fact]
+    public async Task OneLoginsSlowSaveDoesNotHoldUpAnotherLogin()
+    {
+        // Amy's save is stuck (a database that refused it and is being asked again).
+        _files.HoldWrites(onlyOf: "amy");
+        var stuck = _store.SaveAsync(new Account { Login = "amy".PadRight(12) });
+
+        var save = _store.SaveAsync(new Account { Login = "bob".PadRight(12), Access = 2 });
+        await save.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(2, (await _store.LoadAsync("bob").WaitAsync(TimeSpan.FromSeconds(2)))!.Access);
+        await _store.SaveBanksAsync("bob", new PlayerBanks()).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(stuck.IsCompleted);
+
+        _files.ReleaseWrites();
+        await stuck;
+    }
+
     /// <summary>Files in memory whose writes can be held back, like writes that wait for a database.</summary>
     private sealed class SlowFiles : ILegacyFileSystem
     {
@@ -82,7 +99,17 @@ public sealed class AccountStoreOrderingTests
 
         public bool FailWrites { get; set; }
 
-        public void HoldWrites() => _writes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        private string? _heldOnly;
+
+        /// <summary>Every path written, in the order the writes landed.</summary>
+        public List<string> Written { get; } = new();
+
+        /// <param name="onlyOf">Hold only the files with this in their path.</param>
+        public void HoldWrites(string? onlyOf = null)
+        {
+            _heldOnly = onlyOf;
+            _writes = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
 
         public void ReleaseWrites() => _writes.TrySetResult();
 
@@ -104,7 +131,11 @@ public sealed class AccountStoreOrderingTests
 
         public async Task WriteAllBytesAsync(string path, byte[] data, CancellationToken cancellationToken = default)
         {
-            await _writes.Task;
+            if (_heldOnly is null || path.Contains(_heldOnly, StringComparison.OrdinalIgnoreCase))
+            {
+                await _writes.Task;
+            }
+
             if (FailWrites)
             {
                 throw new IOException("The storage is away.");
@@ -113,6 +144,7 @@ public sealed class AccountStoreOrderingTests
             lock (_files)
             {
                 _files[path] = data;
+                Written.Add(path.Replace('\\', '/'));
             }
         }
 
