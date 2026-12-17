@@ -8,7 +8,23 @@ public sealed class BigDbFileSystemTests
 {
     private readonly MemoryDb _db = new();
 
-    private BigDbFileSystem Open() => new(_db, new ContentArchive([]), new RoomScheduler());
+    private readonly RoomScheduler _scheduler = new();
+
+    private BigDbFileSystem Open() => new(_db, new ContentArchive([]), _scheduler) { RetryDelaysMs = [1, 2, 3] };
+
+    /// <summary>Runs the room's timer ticks (which resume what waits in the scheduler) until the work is done.</summary>
+    private async Task TickUntilDoneAsync(Task work)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!work.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            _scheduler.BeginEvent();
+            _scheduler.ResumeWaiting();
+            await Task.Delay(1);
+        }
+
+        Assert.True(work.IsCompleted, "The work did not finish.");
+    }
 
     /// <summary>The file system as a new room finds it: only what reached the database is there.</summary>
     private async Task<BigDbFileSystem> ReopenAsync()
@@ -74,6 +90,39 @@ public sealed class BigDbFileSystemTests
         var later = await ReopenAsync();
         Assert.True(later.Exists("reports/a.txt"), "a.txt is not in the index.");
         Assert.True(later.Exists("reports/b.txt"), "b.txt is not in the index.");
+    }
+
+    [Fact]
+    public async Task ASaveBigDbRefusedIsTriedAgain()
+    {
+        var files = await ReopenAsync();
+        await files.WriteAllBytesAsync("accounts/bob.bin", [1]);
+
+        _db.FailSaves = 2;
+        var save = files.WriteAllBytesAsync("accounts/bob.bin", [2]);
+        await TickUntilDoneAsync(save);
+        await save;
+
+        Assert.Equal(new byte[] { 2 }, await (await ReopenAsync()).ReadAllBytesAsync("accounts/bob.bin"));
+    }
+
+    [Fact]
+    public async Task ASaveBigDbKeepsRefusingFailsAfterAFewTries()
+    {
+        var files = await ReopenAsync();
+        await files.WriteAllBytesAsync("accounts/bob.bin", [1]);
+        var savesBefore = _db.Saves;
+
+        _db.FailSaves = 100;
+        var save = files.WriteAllBytesAsync("accounts/bob.bin", [2]);
+        await TickUntilDoneAsync(save);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => save);
+        Assert.Equal(4, _db.Saves - savesBefore); // the save and three more tries
+
+        // The next save of the file is not held up, and stores the newest data.
+        _db.FailSaves = 0;
+        await files.WriteAllBytesAsync("accounts/bob.bin", [3]);
+        Assert.Equal(new byte[] { 3 }, await (await ReopenAsync()).ReadAllBytesAsync("accounts/bob.bin"));
     }
 
     /// <summary>

@@ -13,6 +13,8 @@ public sealed class RoomScheduler
     private const long BudgetMs = 120;
 
     private readonly Stopwatch _event = Stopwatch.StartNew();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly List<Delayed> _delayed = new();
     private Queue<TaskCompletionSource<bool>> _waiting = new();
 
     public bool ShouldYield => _event.ElapsedMilliseconds >= BudgetMs;
@@ -25,12 +27,38 @@ public sealed class RoomScheduler
         return resume.Task;
     }
 
+    /// <summary>
+    /// Completes in the first event at least this long from now. The room has no other way to wait: its timer events
+    /// (every 25 ms) are what resume the work.
+    /// </summary>
+    public Task DelayAsync(int milliseconds)
+    {
+        var resume = new TaskCompletionSource<bool>();
+        _delayed.Add(new Delayed(_clock.ElapsedMilliseconds + milliseconds, resume));
+        return resume.Task;
+    }
+
     /// <summary>Called as each room event starts.</summary>
     public void BeginEvent() => _event.Restart();
 
     /// <summary>Continues work that yielded before this event, until the budget is used again.</summary>
     public void ResumeWaiting()
     {
+        // Delays that are over join the queue in the order they were asked for.
+        var now = _clock.ElapsedMilliseconds;
+        for (var i = 0; i < _delayed.Count;)
+        {
+            if (_delayed[i].DueMs <= now)
+            {
+                _waiting.Enqueue(_delayed[i].Resume);
+                _delayed.RemoveAt(i);
+            }
+            else
+            {
+                i++;
+            }
+        }
+
         var waiting = _waiting;
         _waiting = new Queue<TaskCompletionSource<bool>>();
         while (waiting.Count > 0)
@@ -49,5 +77,18 @@ public sealed class RoomScheduler
 
             waiting.Dequeue().TrySetResult(true);
         }
+    }
+
+    private sealed class Delayed
+    {
+        public Delayed(long dueMs, TaskCompletionSource<bool> resume)
+        {
+            DueMs = dueMs;
+            Resume = resume;
+        }
+
+        public long DueMs { get; }
+
+        public TaskCompletionSource<bool> Resume { get; }
     }
 }

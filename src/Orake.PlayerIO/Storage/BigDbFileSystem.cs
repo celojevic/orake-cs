@@ -45,6 +45,12 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
 
     public int StoredCount => _stored.Count;
 
+    /// <summary>
+    /// How long to wait before saving an object again when BigDB refused it, one entry per further try; after the
+    /// last the save fails.
+    /// </summary>
+    public int[] RetryDelaysMs { get; set; } = { 500, 2000, 5000 };
+
     public async Task LoadIndexAsync()
     {
         _folders = await LoadOrCreateAsync(IndexTable, FoldersKey);
@@ -243,7 +249,31 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
 
     private Task<IRoomDbObject?[]> LoadKeysAsync(string table, string[] keys) => _db.LoadKeysAsync(table, keys);
 
-    private Task SaveAsync(IRoomDbObject o) => _db.SaveAsync(o);
+    /// <summary>
+    /// Saves an object, trying again after a pause when BigDB refuses it: a save that is given up is a player's
+    /// progress lost. The caller holds the object's place in line meanwhile, so what is saved is still the newest.
+    /// </summary>
+    private async Task SaveAsync(IRoomDbObject o)
+    {
+        var delays = RetryDelaysMs;
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await _db.SaveAsync(o);
+                return;
+            }
+            catch (Exception)
+            {
+                if (attempt >= delays.Length)
+                {
+                    throw;
+                }
+            }
+
+            await _scheduler.DelayAsync(delays[attempt]);
+        }
+    }
 
     private Task DeleteKeyAsync(string key) => _db.DeleteAsync(FilesTable, key);
 }
