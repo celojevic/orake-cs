@@ -47,6 +47,9 @@ public sealed class MenuScreen : IScreen
     private int _spriteChoice;
     private bool _deleteArmed;
 
+    /// <summary>VB6 <c>ParallaxX</c> on the menu: how far the background has scrolled left, 0 to -800.</summary>
+    private double _parallaxX;
+
     public MenuScreen(ClientContext context, MessageBox messages)
     {
         _context = context;
@@ -104,6 +107,7 @@ public sealed class MenuScreen : IScreen
     {
         var input = _context.Input;
         var elapsed = time.ElapsedGameTime.TotalMilliseconds;
+        _parallaxX = StepParallax(_parallaxX, elapsed);
         foreach (var box in Boxes())
         {
             box.Update(input, elapsed);
@@ -141,8 +145,8 @@ public sealed class MenuScreen : IScreen
         r.Device.Clear(new Color(20, 24, 32));
         r.Begin();
 
-        // VB6 Render_Menu: the background (GUI 33) and the frame (GUI 31).
-        r.Gui(33, 0, 0);
+        // VB6 Render_Menu: the background (GUI 33) scrolling left, twice side by side, and the frame (GUI 31).
+        Background(0, 0, BackgroundWidth, 600);
         r.Gui(31, 0, 0);
         if (!r.Textures.HasArt)
         {
@@ -154,7 +158,7 @@ public sealed class MenuScreen : IScreen
         // left edge copied from stretches of the frame next to the plaque.
         if (r.Textures.HasArt)
         {
-            r.RenderTexture(TextureSet.Gui, 33, 9, 12, 9, 12, 134, 42, 134, 42);
+            Background(9, 12, 134, 42);
             r.RenderTexture(TextureSet.Gui, 31, 9, 12, 150, 12, 134, 6, 134, 6);
             r.RenderTexture(TextureSet.Gui, 31, 0, 12, 0, 60, 18, 42, 18, 42);
         }
@@ -437,6 +441,33 @@ public sealed class MenuScreen : IScreen
         }
 
         return 1;
+    }
+
+    /// <summary>
+    /// VB6 <c>MenuLoop</c> moved the background 1 pixel left every pass, wrapping at -800. A pass ended in
+    /// <c>Sleep 1</c>, which lasts one Windows timer tick (15.625 ms; VB6 never raised the timer resolution), so the
+    /// background moved 64 pixels a second.
+    /// </summary>
+    public static double StepParallax(double parallaxX, double elapsedMs)
+    {
+        var x = parallaxX - elapsedMs / ParallaxStepMs;
+        return x <= -BackgroundWidth ? x % BackgroundWidth : x;
+    }
+
+    private const double ParallaxStepMs = 15.625;
+    private const int BackgroundWidth = 800;
+
+    /// <summary>Draws the scrolled background into a part of the screen (wrapping around its right edge).</summary>
+    private void Background(int x, int y, int width, int height)
+    {
+        var r = _context.Renderer;
+        var from = (((x - (int)_parallaxX) % BackgroundWidth) + BackgroundWidth) % BackgroundWidth;
+        var first = Math.Min(width, BackgroundWidth - from);
+        r.RenderTexture(TextureSet.Gui, 33, x, y, from, y, first, height, first, height);
+        if (first < width)
+        {
+            r.RenderTexture(TextureSet.Gui, 33, x + first, y, 0, y, width - first, height, width - first, height);
+        }
     }
 
     private string ClassName(int index) =>
