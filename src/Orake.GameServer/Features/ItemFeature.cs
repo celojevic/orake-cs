@@ -28,6 +28,7 @@ public sealed class ItemFeature : IGameFeature
     private readonly PlayerStats _stats;
     private readonly PlayerPersistence _persistence;
     private readonly ICharacterNameRegistry _names;
+    private readonly CharacterNameHolds _nameHolds;
     private readonly ILogger<ItemFeature> _logger;
 
     public ItemFeature(
@@ -41,6 +42,7 @@ public sealed class ItemFeature : IGameFeature
         PlayerStats stats,
         PlayerPersistence persistence,
         ICharacterNameRegistry names,
+        CharacterNameHolds nameHolds,
         ILogger<ItemFeature> logger)
     {
         _options = options.Value;
@@ -53,6 +55,7 @@ public sealed class ItemFeature : IGameFeature
         _stats = stats;
         _persistence = persistence;
         _names = names;
+        _nameHolds = nameHolds;
         _logger = logger;
     }
 
@@ -793,28 +796,46 @@ public sealed class ItemFeature : IGameFeature
             return;
         }
 
-        var taken = await _names.IsTakenAsync(newName) || _sessions.Playing.Any(s => string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase));
-        if (!_sessions.IsCurrent(session) || !session.IsPlaying || session.TempInvSlot == 0)
-        {
-            return;
-        }
-
-        if (taken)
+        // Held from the check until it is in the list of names: a character made, or another rename, at this moment
+        // can't get the same name (see CharacterNameHolds).
+        if (!_nameHolds.TryHold(newName))
         {
             _packets.PlayerMsg(session, "Sorry, but that name is in use!", ChatColor.BrightRed);
             return;
         }
 
-        var c = session.Character!;
-        _inventory.Take(session, c.Inventory[session.TempInvSlot].ItemNum, 1);
-        session.TempInvSlot = 0;
-        var oldName = session.Name;
-        if (oldName.Length > 0)
+        Character c;
+        string oldName;
+        try
         {
-            await _names.RemoveAsync(oldName);
+            var taken = await _names.IsTakenAsync(newName) || _sessions.Playing.Any(s => string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase));
+            if (!_sessions.IsCurrent(session) || !session.IsPlaying || session.TempInvSlot == 0)
+            {
+                return;
+            }
+
+            if (taken)
+            {
+                _packets.PlayerMsg(session, "Sorry, but that name is in use!", ChatColor.BrightRed);
+                return;
+            }
+
+            c = session.Character!;
+            _inventory.Take(session, c.Inventory[session.TempInvSlot].ItemNum, 1);
+            session.TempInvSlot = 0;
+            oldName = session.Name;
+            if (oldName.Length > 0)
+            {
+                await _names.RemoveAsync(oldName);
+            }
+
+            await _names.AddAsync(newName);
+        }
+        finally
+        {
+            _nameHolds.Release(newName);
         }
 
-        await _names.AddAsync(newName);
         if (!_sessions.IsCurrent(session))
         {
             return;

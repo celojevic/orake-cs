@@ -131,6 +131,7 @@ public static class GameServerSetup
         });
         services.AddSingleton<IAccountStore, LegacyFileAccountStore>();
         services.AddSingleton<ICharacterNameRegistry, LegacyCharacterNameRegistry>();
+        services.AddSingleton<CharacterNameHolds>();
         services.AddSingleton<IGuildStore, LegacyFileGuildStore>();
         services.AddSingleton<ISecurityList, LegacySecurityList>();
         services.AddSingleton<IMuteList, LegacyMuteList>();

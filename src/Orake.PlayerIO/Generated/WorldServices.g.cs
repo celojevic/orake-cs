@@ -15,6 +15,7 @@ public sealed partial class WorldServices
     private global::Orake.Common.Storage.IBanList? _banList;
     private global::Orake.Common.Storage.IBlockedIpList? _blockedIpList;
     private global::Orake.Common.Storage.IBossKillCounter? _bossKillCounter;
+    private global::Orake.GameServer.World.CharacterNameHolds? _characterNameHolds;
     private global::Orake.Common.Storage.ICharacterNameRegistry? _characterNameRegistry;
     private global::Orake.GameServer.Features.ChatFeature? _chatFeature;
     private global::Orake.GameServer.Networking.ClientListener? _clientListener;
@@ -89,7 +90,7 @@ public sealed partial class WorldServices
     private global::Orake.GameServer.World.WorldClock? _worldClock;
     private global::Orake.GameServer.Features.WorldFeature? _worldFeature;
 
-    public global::Orake.GameServer.Features.AccountFeature AccountFeature => _accountFeature ??= new global::Orake.GameServer.Features.AccountFeature(_options, ClientSessions, ClientListener, Authenticator, AccountStore, CharacterNameRegistry, SecurityList, MainServerLink, GameContent, GameWorld, GamePackets, PlayerStats, PlayerPersistence, WorldFeature, new global::Microsoft.Extensions.Logging.Logger<global::Orake.GameServer.Features.AccountFeature>(_loggers));
+    public global::Orake.GameServer.Features.AccountFeature AccountFeature => _accountFeature ??= new global::Orake.GameServer.Features.AccountFeature(_options, ClientSessions, ClientListener, Authenticator, AccountStore, CharacterNameRegistry, CharacterNameHolds, SecurityList, MainServerLink, GameContent, GameWorld, GamePackets, PlayerStats, PlayerPersistence, WorldFeature, new global::Microsoft.Extensions.Logging.Logger<global::Orake.GameServer.Features.AccountFeature>(_loggers));
 
     public global::Orake.Common.Storage.IAccountStore AccountStore => _accountStore ??= new global::Orake.Storage.LegacyFiles.LegacyFileAccountStore(LegacyFileLayout);
 
@@ -106,6 +107,8 @@ public sealed partial class WorldServices
     public global::Orake.Common.Storage.IBlockedIpList BlockedIpList => _blockedIpList ??= new global::Orake.Storage.LegacyFiles.LegacyBlockedIpList(LegacyFileLayout);
 
     public global::Orake.Common.Storage.IBossKillCounter BossKillCounter => _bossKillCounter ??= new global::Orake.Storage.LegacyFiles.LegacyBossKillCounter(LegacyFileLayout);
+
+    public global::Orake.GameServer.World.CharacterNameHolds CharacterNameHolds => _characterNameHolds ??= new global::Orake.GameServer.World.CharacterNameHolds();
 
     public global::Orake.Common.Storage.ICharacterNameRegistry CharacterNameRegistry => _characterNameRegistry ??= new global::Orake.Storage.LegacyFiles.LegacyCharacterNameRegistry(LegacyFileLayout);
 
@@ -167,7 +170,7 @@ public sealed partial class WorldServices
 
     public global::Orake.GameServer.World.Inventory Inventory => _inventory ??= new global::Orake.GameServer.World.Inventory(GameContent, ClientSessions, GamePackets, MapItemService, _loggers);
 
-    public global::Orake.GameServer.Features.ItemFeature ItemFeature => _itemFeature ??= new global::Orake.GameServer.Features.ItemFeature(_options, ClientSessions, GameContent, GameWorld, GamePackets, Inventory, Progression, PlayerStats, PlayerPersistence, CharacterNameRegistry, new global::Microsoft.Extensions.Logging.Logger<global::Orake.GameServer.Features.ItemFeature>(_loggers));
+    public global::Orake.GameServer.Features.ItemFeature ItemFeature => _itemFeature ??= new global::Orake.GameServer.Features.ItemFeature(_options, ClientSessions, GameContent, GameWorld, GamePackets, Inventory, Progression, PlayerStats, PlayerPersistence, CharacterNameRegistry, CharacterNameHolds, new global::Microsoft.Extensions.Logging.Logger<global::Orake.GameServer.Features.ItemFeature>(_loggers));
 
     public global::Orake.Storage.LegacyFiles.LegacyFileLayout LegacyFileLayout => _legacyFileLayout ??= _layout;
 

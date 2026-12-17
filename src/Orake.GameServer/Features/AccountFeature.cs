@@ -31,6 +31,7 @@ public sealed class AccountFeature : IGameFeature
     private readonly IAuthenticator _auth;
     private readonly IAccountStore _accounts;
     private readonly ICharacterNameRegistry _names;
+    private readonly CharacterNameHolds _nameHolds;
     private readonly ISecurityList _security;
     private readonly MainServerLink _mainServer;
     private readonly GameContent _content;
@@ -49,6 +50,7 @@ public sealed class AccountFeature : IGameFeature
         IAuthenticator auth,
         IAccountStore accounts,
         ICharacterNameRegistry names,
+        CharacterNameHolds nameHolds,
         ISecurityList security,
         MainServerLink mainServer,
         GameContent content,
@@ -65,6 +67,7 @@ public sealed class AccountFeature : IGameFeature
         _auth = auth;
         _accounts = accounts;
         _names = names;
+        _nameHolds = nameHolds;
         _security = security;
         _mainServer = mainServer;
         _content = content;
@@ -93,9 +96,6 @@ public sealed class AccountFeature : IGameFeature
     /// <summary>VB6 <c>isAlphaNumeric</c>: letters, digits, spaces and underscores; empty is not allowed.</summary>
     public static bool IsValidName(string name) =>
         name.Length > 0 && name.All(c => c == ' ' || c == '_' || c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9');
-
-    /// <summary>Character names being checked and added to the list of names right now (see HandleAddCharAsync).</summary>
-    private readonly HashSet<string> _namesBeingTaken = new(StringComparer.OrdinalIgnoreCase);
 
     private void Alert(ClientSession session, string message, bool close = false) => _clients.AlertMsg(session, message, close);
 
@@ -456,8 +456,7 @@ public sealed class AccountFeature : IGameFeature
 
         // Other connections' packets are handled while this one waits for the list of names, so the name is held
         // from the check until it is in the list: two characters made at the same moment can't both get it.
-        var held = name.Trim();
-        if (!_namesBeingTaken.Add(held))
+        if (!_nameHolds.TryHold(name))
         {
             Alert(session, NameInUseMessage);
             return;
@@ -490,7 +489,7 @@ public sealed class AccountFeature : IGameFeature
         }
         finally
         {
-            _namesBeingTaken.Remove(held);
+            _nameHolds.Release(name);
         }
 
         _persistence.SaveAccount(session);

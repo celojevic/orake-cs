@@ -126,6 +126,53 @@ public sealed class LoginRaceTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ARenameAndANewCharacterAtTheSameMomentCantBothGetTheName()
+    {
+        // One player in the game, about to rename (the name change item asked for the new name); one making a character.
+        using var renaming = await GameplayTests.TestClient.ConnectAsync(_port);
+        using var creating = await GameplayTests.TestClient.ConnectAsync(_port);
+        await ReachNewCharacterScreenAsync(renaming, "gina");
+        await renaming.SendAsync(AddChar("Before"));
+        await renaming.ReceiveUntilAsync(ServerPacket.LoginOk);
+        await ReachNewCharacterScreenAsync(creating, "hugo");
+        var sessions = _server.Services.GetRequiredService<ClientSessions>();
+        var loop = _server.Services.GetRequiredService<GameLoop>();
+        await loop.InvokeAsync(() => sessions.Playing.Single(s => s.Name == "Before").TempInvSlot = 1);
+
+        _names.HoldChecks();
+        _names.HoldAdds();
+        var changeName = PacketWriter.ForMessage(ClientPacket.ChangeName);
+        changeName.WriteString("Twin");
+        await renaming.SendAsync(changeName);
+        await creating.SendAsync(AddChar("twin"));
+
+        var outcomes = new[] { RenameOutcomeAsync(renaming), CreateOutcomeAsync(creating) };
+        await GameplayTests.Eventually(() => _names.ChecksWaiting >= 2 || outcomes.Any(o => o.IsCompleted), settled => settled);
+        _names.ReleaseChecks();
+        await GameplayTests.Eventually(() => _names.AddsWaiting >= 2 || outcomes.Any(o => o.IsCompleted), settled => settled);
+        _names.ReleaseAdds();
+        Assert.Single(await Task.WhenAll(outcomes), outcome => outcome == "Sorry, but that name is in use!");
+
+        static async Task<string> RenameOutcomeAsync(GameplayTests.TestClient client)
+        {
+            while (true)
+            {
+                var text = (await client.ReceiveEitherAsync(ServerPacket.PlayerMsg, ServerPacket.PlayerMsg, TimeSpan.FromSeconds(3))).ReadString();
+                if (text.StartsWith("Your new name", StringComparison.Ordinal) || text.StartsWith("Sorry", StringComparison.Ordinal))
+                {
+                    return text;
+                }
+            }
+        }
+
+        static async Task<string> CreateOutcomeAsync(GameplayTests.TestClient client)
+        {
+            var packet = await client.ReceiveEitherAsync(ServerPacket.AlertMsg, ServerPacket.LoginOk, TimeSpan.FromSeconds(3));
+            return packet.Id == ServerPacket.LoginOk ? "in game" : packet.ReadString();
+        }
+    }
+
     private static async Task ReachNewCharacterScreenAsync(GameplayTests.TestClient client, string login)
     {
         var newAccount = PacketWriter.ForMessage(ClientPacket.NewAccount);
