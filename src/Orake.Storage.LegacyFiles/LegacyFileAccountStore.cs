@@ -12,18 +12,24 @@ public sealed class LegacyFileAccountStore : IAccountStore
 {
     private readonly LegacyFileLayout _layout;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly Dictionary<string, LoginSaves> _saving = new(StringComparer.OrdinalIgnoreCase);
 
     public LegacyFileAccountStore(LegacyFileLayout layout)
     {
         _layout = layout;
     }
 
-    public Task<bool> ExistsAsync(string login, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_layout.Files.Exists(_layout.AccountFile(login)));
+    public async Task<bool> ExistsAsync(string login, CancellationToken cancellationToken = default)
+    {
+        var path = _layout.AccountFile(login);
+        await SavesOfAsync(login);
+        return _layout.Files.Exists(path);
+    }
 
     public async Task<Account?> LoadAsync(string login, CancellationToken cancellationToken = default)
     {
         var path = _layout.AccountFile(login);
+        await SavesOfAsync(login);
         if (!_layout.Files.Exists(path))
         {
             return null;
@@ -39,10 +45,15 @@ public sealed class LegacyFileAccountStore : IAccountStore
         };
     }
 
-    public async Task SaveAsync(Account account, CancellationToken cancellationToken = default)
+    public Task SaveAsync(Account account, CancellationToken cancellationToken = default)
     {
         var login = account.LoginName;
         var data = Vb6Binary.Write(account);
+        return Saving(login, WriteAccountAsync(login, data, cancellationToken));
+    }
+
+    private async Task WriteAccountAsync(string login, byte[] data, CancellationToken cancellationToken)
+    {
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -57,16 +68,22 @@ public sealed class LegacyFileAccountStore : IAccountStore
 
     public async Task<PlayerBanks> LoadBanksAsync(string login, CancellationToken cancellationToken = default)
     {
+        await SavesOfAsync(login);
         var banks = new PlayerBanks();
         await ReadPairAsync(_layout.BankFile(login), banks.Tabs[1], banks.Tabs[3], cancellationToken);
         await ReadPairAsync(_layout.MemberBankFile(login), banks.Tabs[2], banks.Tabs[4], cancellationToken);
         return banks;
     }
 
-    public async Task SaveBanksAsync(string login, PlayerBanks banks, CancellationToken cancellationToken = default)
+    public Task SaveBanksAsync(string login, PlayerBanks banks, CancellationToken cancellationToken = default)
     {
         var regular = Vb6Binary.Write(banks.Tabs[1], banks.Tabs[3]);
         var member = Vb6Binary.Write(banks.Tabs[2], banks.Tabs[4]);
+        return Saving(login, WriteBanksAsync(login, regular, member, cancellationToken));
+    }
+
+    private async Task WriteBanksAsync(string login, byte[] regular, byte[] member, CancellationToken cancellationToken)
+    {
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -79,14 +96,19 @@ public sealed class LegacyFileAccountStore : IAccountStore
         }
     }
 
-    public async Task SaveBankTabAsync(string login, int tab, Bank bank, CancellationToken cancellationToken = default)
+    public Task SaveBankTabAsync(string login, int tab, Bank bank, CancellationToken cancellationToken = default)
     {
         if (tab is < 1 or > GameConstants.MaxBankTabs)
         {
-            throw new ArgumentOutOfRangeException(nameof(tab), tab, "Bank tab must be 1-4.");
+            return Task.FromException(new ArgumentOutOfRangeException(nameof(tab), tab, "Bank tab must be 1-4."));
         }
 
         var tabData = Vb6Binary.Write(bank);
+        return Saving(login, WriteBankTabAsync(login, tab, tabData, cancellationToken));
+    }
+
+    private async Task WriteBankTabAsync(string login, int tab, byte[] tabData, CancellationToken cancellationToken)
+    {
         await _lock.WaitAsync(cancellationToken);
         try
         {
@@ -104,6 +126,82 @@ public sealed class LegacyFileAccountStore : IAccountStore
         {
             _lock.Release();
         }
+    }
+
+    /// <summary>
+    /// Notes a save of a login that is queued or being written, so that a load of that login waits for it: a write
+    /// can take a while (a database instead of the disk), and a player back in before their last save has landed
+    /// would otherwise get the data from before it.
+    /// </summary>
+    private Task Saving(string login, Task save)
+    {
+        if (save.IsCompleted)
+        {
+            return save;
+        }
+
+        try
+        {
+            login = LegacyFileLayout.SafeName(login);
+        }
+        catch (ArgumentException)
+        {
+            return save; // no such file can exist: the save fails on the name itself
+        }
+
+        LoginSaves pending;
+        lock (_saving)
+        {
+            if (!_saving.TryGetValue(login, out pending!))
+            {
+                pending = new LoginSaves();
+                _saving[login] = pending;
+            }
+
+            pending.Count++;
+        }
+
+        save.ContinueWith(_ =>
+        {
+            lock (_saving)
+            {
+                if (--pending.Count > 0)
+                {
+                    return;
+                }
+
+                _saving.Remove(login);
+            }
+
+            pending.Done.TrySetResult(true);
+        });
+        return save;
+    }
+
+    /// <summary>Completes once no save of this login is queued or being written. A save's failure is its caller's to see.</summary>
+    private async Task SavesOfAsync(string login)
+    {
+        login = LegacyFileLayout.SafeName(login);
+        while (true)
+        {
+            LoginSaves? pending;
+            lock (_saving)
+            {
+                if (!_saving.TryGetValue(login, out pending))
+                {
+                    return;
+                }
+            }
+
+            await pending.Done.Task;
+        }
+    }
+
+    private sealed class LoginSaves
+    {
+        public int Count;
+
+        public TaskCompletionSource<bool> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private async Task ReadPairAsync(string path, Bank first, Bank second, CancellationToken cancellationToken)
