@@ -22,4 +22,8 @@
     <ProjectReference Include="..\Orake.Client.Core\Orake.Client.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Orake.Tests" />
+  </ItemGroup>
+
 </Project>
