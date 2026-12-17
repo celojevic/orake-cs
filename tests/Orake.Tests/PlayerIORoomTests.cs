@@ -97,6 +97,29 @@ public sealed class PlayerIORoomTests
         Assert.Throws<InvalidDataException>(() => inbox.Append(Frame(1, 10)));
     }
 
+    [Fact]
+    public void OnlyALittleMayWaitForTheSession()
+    {
+        // The world can take a while to load in a new room. A login sent meanwhile waits; a flood does not.
+        var inbox = new PlayerInbox { Joined = true };
+        inbox.Append(Frame(1, 200));
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                inbox.Append(Frame(2, 900));
+            }
+        });
+
+        // With a session open, packets are taken as they come and nothing piles up.
+        var open = new PlayerInbox { Joined = true, Session = Session() };
+        for (var i = 0; i < 1000; i++)
+        {
+            open.Append(Frame(2, 900));
+            Assert.True(open.TryRead(out _));
+        }
+    }
+
     private static byte[] Frame(byte fill, int length) => FrameDecoder.Frame(Enumerable.Repeat(fill, length).ToArray());
 
     /// <summary>A session as the room opens it: connected, not logged in. With an access level, in the game with it.</summary>

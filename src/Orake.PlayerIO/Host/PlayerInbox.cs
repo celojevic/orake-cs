@@ -9,7 +9,14 @@ namespace Orake.PlayerIO.Host;
 /// </summary>
 public sealed class PlayerInbox
 {
+    /// <summary>
+    /// The most that may wait for the session to open: room for a login sent early (and sent again), not for a flood
+    /// while a new room loads the world.
+    /// </summary>
+    public const int MaxHeldBytes = 64 * 1024;
+
     private readonly FrameDecoder _decoder = new(() => FrameDecoder.DefaultMaxFrameLength);
+    private int _held;
 
     /// <summary>The client said it listens (the "join" message), so it gets a game session.</summary>
     public bool Joined { get; set; }
@@ -25,6 +32,11 @@ public sealed class PlayerInbox
         {
             // No session will ever take it, so it would pile up here.
             throw new InvalidDataException("Game data from a connection that has not joined the game.");
+        }
+
+        if (Session is null && (_held += data.Length) > MaxHeldBytes)
+        {
+            throw new InvalidDataException("Too much sent before the game session opened.");
         }
 
         _decoder.Append(data);
