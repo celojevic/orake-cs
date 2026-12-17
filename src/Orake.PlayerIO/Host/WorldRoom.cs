@@ -19,6 +19,8 @@ public sealed class WorldRoom : Game<WorldPlayer>
     private readonly RoomScheduler _scheduler = new();
     private readonly RoomStats _stats = new();
     private readonly List<WorldPlayer> _waiting = new();
+    private readonly System.Diagnostics.Stopwatch _uptime = System.Diagnostics.Stopwatch.StartNew();
+    private long _nextIdleCheckMs;
     private RoomLog _log = new(null);
     private ILogger _logger = null!;
     private WorldServices? _services;
@@ -54,9 +56,8 @@ public sealed class WorldRoom : Game<WorldPlayer>
     /// Nothing happens until the client says <see cref="WorldPlayer.JoinMessage"/>: by then it listens for messages,
     /// so the server's first packets aren't lost. Operator tools never join the game.
     /// </summary>
-    public override void UserJoined(WorldPlayer player)
-    {
-    }
+    public override void UserJoined(WorldPlayer player) =>
+        OnRoom(() => player.Idle.Overdue(_uptime.ElapsedMilliseconds, joined: false, loggedIn: false)); // its time starts
 
     private void Join(WorldPlayer player)
     {
@@ -151,7 +152,38 @@ public sealed class WorldRoom : Game<WorldPlayer>
             _services!.GameLoop.RunTick();
         }
 
+        DropIdle();
+
         _stats.Tick(started, RoomStats.Elapsed(started));
+    }
+
+    /// <summary>About once a second: disconnects the connections that sat here too long without becoming players.</summary>
+    private void DropIdle()
+    {
+        var now = _uptime.ElapsedMilliseconds;
+        if (now < _nextIdleCheckMs)
+        {
+            return;
+        }
+
+        _nextIdleCheckMs = now + 1000;
+        List<WorldPlayer>? idle = null;
+        foreach (var player in Players)
+        {
+            if (!player.HasLeft && player.Idle.Overdue(now, player.Joined, player.Session?.IsLoggedIn == true) is { } reason)
+            {
+                _logger.LogWarning("Dropping {User}: {Reason}", player.ConnectUserId, reason);
+                (idle ??= new List<WorldPlayer>()).Add(player);
+            }
+        }
+
+        if (idle is not null)
+        {
+            foreach (var player in idle)
+            {
+                player.Disconnect();
+            }
+        }
     }
 
     private async Task Start()
@@ -281,6 +313,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
             return;
         }
 
+        player.Idle.OperatorKeyAccepted();
         var command = request.Command;
         switch (command)
         {

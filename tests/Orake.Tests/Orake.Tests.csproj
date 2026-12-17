@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Orake.PlayerIO\Host\PacedOutput.cs" Link="PlayerIO\PacedOutput.cs" />
     <Compile Include="..\..\src\Orake.PlayerIO\Host\PlayerInbox.cs" Link="PlayerIO\PlayerInbox.cs" />
+    <Compile Include="..\..\src\Orake.PlayerIO\Host\IdleWatch.cs" Link="PlayerIO\IdleWatch.cs" />
     <Compile Include="..\..\src\Orake.PlayerIO\Host\RoomMessages.cs" Link="PlayerIO\RoomMessages.cs" />
     <Compile Include="..\..\src\Orake.PlayerIO\Host\RoomScheduler.cs" Link="PlayerIO\RoomScheduler.cs" />
     <Compile Include="..\..\src\Orake.PlayerIO\Storage\BigDbFileSystem.cs" Link="PlayerIO\BigDbFileSystem.cs" />

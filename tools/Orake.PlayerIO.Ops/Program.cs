@@ -48,6 +48,8 @@ try
             if (args.Length > 2)
             {
                 // Stay in the room meanwhile, so it doesn't close (and lose its log) when the last player leaves.
+                // The room drops a connection that hasn't shown the operator key in its first half minute.
+                Ask("status");
                 Thread.Sleep(TimeSpan.FromSeconds(double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture)));
             }
 

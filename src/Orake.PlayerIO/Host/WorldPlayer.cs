@@ -28,6 +28,9 @@ public sealed class WorldPlayer : BasePlayer
         set => Inbox.Session = value;
     }
 
+    /// <summary>Drops the connection if it never becomes a player.</summary>
+    public IdleWatch Idle { get; } = new();
+
     public bool HasLeft { get; set; }
 
     public RoomTransport? Transport { get; set; }
