@@ -8,5 +8,7 @@ public static class Editors
     public static void Register(DevSuiteHost host)
     {
         host.RegisterEditor(EditorKind.Shop, () => new ShopEditorForm(host));
+        host.RegisterEditor(EditorKind.News, () => new NewsEditorForm(host));
+        host.RegisterEditor(EditorKind.Animation, () => new AnimationEditorForm(host));
     }
 }

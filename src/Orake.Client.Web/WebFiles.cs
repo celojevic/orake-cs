@@ -55,6 +55,22 @@ public sealed class WebFiles : IClientFiles
     /// </summary>
     public void Preload(string relativePath, byte[] bytes) => _preloaded[relativePath.Replace('\\', '/')] = bytes;
 
+    public IReadOnlyList<string> List(string directory)
+    {
+        var prefix = Normalize(directory).TrimEnd('/') + "/";
+        if (!prefix.StartsWith(_dataPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        var relative = prefix[_dataPrefix.Length..];
+        return _served.Keys
+            .Where(k => k.StartsWith(relative, StringComparison.OrdinalIgnoreCase) && k.IndexOf('/', relative.Length) < 0)
+            .Select(k => k[relative.Length..])
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public bool Exists(string path)
     {
         var key = Normalize(path);

@@ -27,6 +27,9 @@ public interface IClientFiles
     /// </summary>
     bool IsReady(string path) => true;
 
+    /// <summary>The names of the files in a folder (not its subfolders), sorted (VB6 <c>Dir</c>, for the editors' lists).</summary>
+    IReadOnlyList<string> List(string directory) => [];
+
     /// <summary>Starts downloading the file in the background, if it isn't ready; <see cref="IsReady"/> says when it is.</summary>
     void Fetch(string path)
     {
@@ -52,6 +55,11 @@ public sealed class DiskFiles : IClientFiles
     }
 
     public Uri MediaUri(string path) => new(Path.GetFullPath(path));
+
+    public IReadOnlyList<string> List(string directory) =>
+        Directory.Exists(directory)
+            ? Directory.GetFiles(directory).Select(Path.GetFileName).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList()
+            : [];
 }
 
 /// <summary>The services that differ between the desktop and the browser. A host replaces them before the game starts.</summary>

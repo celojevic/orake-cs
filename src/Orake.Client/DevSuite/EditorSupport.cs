@@ -133,3 +133,49 @@ public static class Vb
         list.SetItem(index - 1, Str(index) + ": " + name);
     }
 }
+
+/// <summary>Editor previews (VB6 <c>Editor*_Draw*</c>) and file lists (VB6 <c>PopulateLists</c>).</summary>
+public static class EditorArt
+{
+    /// <summary>
+    /// Draws part of a texture at (<paramref name="dx"/>, <paramref name="dy"/>) in a picture box, cut at its edges
+    /// (VB6 presented the back buffer into the picture box, which clipped it).
+    /// </summary>
+    public static void Draw(Graphics.Renderer r, Microsoft.Xna.Framework.Rectangle pic, Graphics.TextureSet set, int number,
+        int sx, int sy, int width, int height, int dx = 0, int dy = 0, Microsoft.Xna.Framework.Color? color = null)
+    {
+        var w = Math.Min(width, pic.Width - dx);
+        var h = Math.Min(height, pic.Height - dy);
+        if (w <= 0 || h <= 0 || number < 1 || number > r.Textures.Count(set))
+        {
+            return;
+        }
+
+        r.RenderTexture(set, number, pic.X + dx, pic.Y + dy, sx, sy, w, h, w, h, color);
+    }
+
+    /// <summary>A texture's size (0 when it doesn't exist).</summary>
+    public static (int Width, int Height) Size(Graphics.Renderer r, Graphics.TextureSet set, int number)
+    {
+        if (number < 1 || number > r.Textures.Count(set) || r.Textures.Get(set, number) is not { } texture)
+        {
+            return (0, 0);
+        }
+
+        return (texture.Width, texture.Height);
+    }
+
+    /// <summary>VB6 <c>D3DColorARGB(255 - A, 255 - R, 255 - G, 255 - B)</c>: the editors' colour scroll bars subtract.</summary>
+    public static Microsoft.Xna.Framework.Color Tint(int a, int red, int green, int blue)
+    {
+        var alpha = Math.Clamp(255 - a, 0, 255);
+        return new Microsoft.Xna.Framework.Color(
+            Math.Clamp(255 - red, 0, 255) * alpha / 255, Math.Clamp(255 - green, 0, 255) * alpha / 255, Math.Clamp(255 - blue, 0, 255) * alpha / 255, alpha);
+    }
+
+    public static IReadOnlyList<string> Sounds(ClientContext context) =>
+        Platform.ClientPlatform.Files.List(Path.Combine(context.Options.DataDirectory, "sound"));
+
+    public static IReadOnlyList<string> Music(ClientContext context) =>
+        Platform.ClientPlatform.Files.List(Path.Combine(context.Options.DataDirectory, "music"));
+}
