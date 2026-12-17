@@ -94,7 +94,14 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 Join(player);
                 break;
             case WorldPlayer.StreamMessage:
-                var data = RoomMessages.StreamData(message.Count > 0 ? message[0] : null)!;
+                var data = RoomMessages.StreamData(message.Count > 0 ? message[0] : null);
+                if (data is null)
+                {
+                    _logger.LogWarning("Dropping {User}: a game message without data", player.ConnectUserId);
+                    player.Disconnect();
+                    break;
+                }
+
                 _stats.Received(data.Length);
                 Receive(player, data);
                 break;

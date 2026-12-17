@@ -13,6 +13,36 @@ public sealed class RoomMessagesTests
     }
 
     [Fact]
+    public void StreamDataThatIsNoByteArrayIsRefused()
+    {
+        Assert.Null(RoomMessages.StreamData(null)); // a "p" without arguments
+        Assert.Null(RoomMessages.StreamData("text"));
+        Assert.Null(RoomMessages.StreamData(5));
+    }
+
+    public static TheoryData<object?[]> MalformedOperatorMessages => new()
+    {
+        new object?[] { 5, "status" },
+        new object?[] { null, "status" },
+        new object?[] { "secret", 5 },
+        new object?[] { "secret", "log", "many" },
+        new object?[] { "secret", "put" },
+        new object?[] { "secret", "put", "accounts/bob.bin" },
+        new object?[] { "secret", "put", "accounts/bob.bin", "text" },
+        new object?[] { "secret", "put", 1, new byte[] { 9 } },
+        new object?[] { "secret", "register" },
+        new object?[] { "secret", "register", 7 },
+        new object?[] { "secret", "warp", "Bob", 3, 10 },
+        new object?[] { "secret", "warp", "Bob", 3, 10, "12" },
+        new object?[] { "secret", "warp", 1, 3, 10, 12 },
+    };
+
+    /// <summary>The room disconnects the sender of a message that is no request; reading it must not throw.</summary>
+    [Theory]
+    [MemberData(nameof(MalformedOperatorMessages))]
+    public void AMalformedOperatorMessageIsNoRequest(object?[] args) => Assert.Null(OpsRequest.Parse(args));
+
+    [Fact]
     public void OperatorRequestsAreReadWithTheirArguments()
     {
         var status = OpsRequest.Parse(["secret", "status"])!;
