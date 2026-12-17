@@ -20,8 +20,14 @@ window.orakeFiles = {
         }
         return bytes;
     },
+    // Browsers may refuse storage to a page in another site's frame (itch.io shows games in one); the game then keeps
+    // its settings for the session only.
     load: function (key) {
-        return window.localStorage.getItem(key);
+        try {
+            return window.localStorage.getItem(key);
+        } catch (e) {
+            return null;
+        }
     },
     store: function (key, base64) {
         try {
