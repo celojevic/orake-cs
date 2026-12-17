@@ -64,6 +64,9 @@ public sealed class ClientOptions
     /// </summary>
     public Microsoft.Xna.Framework.Point? Hover { get; set; }
 
+    /// <summary>A script of mouse and keyboard input to play from entering the game (<c>--input file</c>, see <see cref="Input.InputScript"/>).</summary>
+    public string? InputScript { get; set; }
+
     /// <summary>
     /// Run as the DevSuite (<c>--devsuite</c>, VB6 <c>DevSuite.exe</c>): the game with the Editors, Miscellaneous and
     /// Client tools menus. It runs at 1280x720 unless a size is given, as the editor forms are up to 1129x705.
@@ -112,6 +115,7 @@ public sealed class ClientOptions
                 case "--mute": options.Mute = true; break;
                 case "--devsuite": options.DevSuite = true; break;
                 case "--no-vsync": options.NoVsync = true; break;
+                case "--input": options.InputScript = Next(); break;
                 case "--hover":
                     var xy = Next().Split(',');
                     options.Hover = new Microsoft.Xna.Framework.Point(int.Parse(xy[0]), int.Parse(xy[1]));

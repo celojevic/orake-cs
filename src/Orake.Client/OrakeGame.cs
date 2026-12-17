@@ -32,6 +32,9 @@ public sealed class OrakeGame : Game
     private IScreen _screen = null!;
     private double _enteredGameAt = -1;
     private double _characterScreenAt = -1;
+    private Input.InputScript? _script;
+    private string? _scriptShot;
+    private bool _scriptQuit;
     private double _clock;
     private readonly System.Diagnostics.Stopwatch _perfWatch = new();
     private double _perfUpdateMs, _perfDrawMs, _perfWindowMs;
@@ -161,6 +164,11 @@ public sealed class OrakeGame : Game
         };
 
         _context.Renderer.Profiler.Enabled = _options.ProfileDraws;
+        if (_options.InputScript is { } script)
+        {
+            _script = Input.InputScript.Parse(File.ReadAllText(script));
+        }
+
         _menu.AutoLogin();
     }
 
@@ -171,7 +179,11 @@ public sealed class OrakeGame : Game
         _context.Tick = (long)_clock;
         _client.ProcessIncoming();
         _client.Update();
-        if (_options.Hover is { } hover)
+        if (_script is not null && _screen == _game)
+        {
+            PlayScript(gameTime.ElapsedGameTime.TotalMilliseconds);
+        }
+        else if (_options.Hover is { } hover)
         {
             var released = Microsoft.Xna.Framework.Input.ButtonState.Released;
             _input.Update(default, new Microsoft.Xna.Framework.Input.MouseState(hover.X, hover.Y, 0, released, released, released, released, released));
@@ -227,6 +239,7 @@ public sealed class OrakeGame : Game
         ReportDrawCalls(gameTime);
 
         TakeScreenshotIfDue();
+        SaveScriptShot();
         base.Draw(gameTime);
         _perfDrawMs += _perfWatch.Elapsed.TotalMilliseconds;
         ReportPerformance(gameTime);
@@ -325,6 +338,49 @@ public sealed class OrakeGame : Game
             $"{metrics.DrawCount} draw calls, {metrics.SpriteCount} sprites, {metrics.TextureCount} texture changes (last frame)");
         _perfFrames = 0;
         _perfWindowMs = _perfUpdateMs = _perfDrawMs = 0;
+    }
+
+    /// <summary>One frame of <c>--input</c>: the script's mouse, keys and typing replace the real ones.</summary>
+    private void PlayScript(double elapsedMs)
+    {
+        var frame = _script!.Next(elapsedMs);
+        foreach (var c in frame.Typed)
+        {
+            _input.OnTextInput(c, Microsoft.Xna.Framework.Input.Keys.None);
+        }
+
+        _input.Update(frame.Keys, frame.Mouse);
+        if (frame.Log is not null)
+        {
+            Log("Script: " + frame.Log);
+        }
+
+        _scriptShot ??= frame.Shot;
+        _scriptQuit |= frame.Quit;
+    }
+
+    private void SaveScriptShot()
+    {
+        if (_scriptShot is { } path)
+        {
+            _scriptShot = null;
+            using (var file = File.Create(path))
+            {
+                _target.SaveAsPng(file, _target.Width, _target.Height);
+            }
+
+            Log($"Saved screenshot to {path}");
+        }
+
+        if (_scriptQuit)
+        {
+            Exit();
+        }
+        else if (_script is not null && _screen != _game && _clock > 60_000)
+        {
+            FailureReason = "Timed out waiting to enter the game.";
+            Exit();
+        }
     }
 
     private void TakeScreenshotIfDue()

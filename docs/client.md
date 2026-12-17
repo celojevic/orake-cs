@@ -78,6 +78,9 @@ and can be tested anywhere. For testing:
   `--open-window inventory,character:2` opens windows on entering; `--hover 570,392` keeps the mouse at a window
   position, to capture tooltips and other hover-only drawing; `--ws ws://127.0.0.1:8467/game` connects to the game
   server's WebSocket endpoint instead of TCP, as the browser does; `--mute` silences sound and music.
+- `--input script.txt` plays scripted mouse and keyboard input from entering the world (`click x y`, `drag`, `type text`,
+  `key Enter`, `wait 1.5`, `shot out.png`, `quit`; see `Input/InputScript.cs`), to drive windows and DevSuite editors
+  without a person.
 - Performance: `--perf` logs frames per second, update and draw time and the draw call count every 2 seconds
   (`--no-vsync` to see the uncapped rate). `--profile-draws` logs where the draw calls come from every 5 seconds:
   calls and sprites per section of the frame (ground layers, entity rows, each HUD window...) and the textures behind
