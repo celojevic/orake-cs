@@ -32,6 +32,8 @@ public sealed class RoomMessagesTests
         new object?[] { "secret", "put", 1, new byte[] { 9 } },
         new object?[] { "secret", "register" },
         new object?[] { "secret", "register", 7 },
+        new object?[] { "secret", "delete-account" },
+        new object?[] { "secret", "delete-account", 7 },
         new object?[] { "secret", "warp", "Bob", 3, 10 },
         new object?[] { "secret", "warp", "Bob", 3, 10, "12" },
         new object?[] { "secret", "warp", 1, 3, 10, 12 },
@@ -57,6 +59,7 @@ public sealed class RoomMessagesTests
         Assert.Same(data, put.Data);
 
         Assert.Equal("bob", OpsRequest.Parse(["secret", "register", "bob"])!.Name);
+        Assert.Equal("bob", OpsRequest.Parse(["secret", "delete-account", "bob"])!.Name);
 
         var warp = OpsRequest.Parse(["secret", "warp", "Bob", 3, 10, 12])!;
         Assert.Equal(("Bob", 3, 10, 12), (warp.Name, warp.Map, warp.X, warp.Y));

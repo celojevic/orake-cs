@@ -392,6 +392,9 @@ public sealed class WorldRoom : Game<WorldPlayer>
                 // After importing an account's files: claim its characters' names, as creating them would have.
                 Register(player, request.Name);
                 break;
+            case "delete-account":
+                DeleteAccount(player, request.Name);
+                break;
             case "stats":
                 {
                     var playing = _services?.ClientSessions.Playing.ToList() ?? [];
@@ -424,6 +427,27 @@ public sealed class WorldRoom : Game<WorldPlayer>
         }
 
         return true;
+    }
+
+    private void DeleteAccount(WorldPlayer player, string login)
+    {
+        if (_services is not { } services || _files is null)
+        {
+            player.Send("ops", "delete-account", login, "not ready");
+            return;
+        }
+
+        // A playing account's next save would bring it back.
+        if (services.ClientSessions.All.Any(s => string.Equals(s.Login.Trim(), login.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            player.Send("ops", "delete-account", login, "online");
+            return;
+        }
+
+        var layout = new LegacyFileLayout(string.Empty, _files);
+        var deletion = LegacyAccountDeletion.DeleteAsync(layout, services.AccountStore, services.CharacterNameRegistry, login);
+        deletion.ContinueWith(done =>
+            player.Send("ops", "delete-account", login, done.Exception is { } failed ? (failed.InnerException ?? failed).Message : deletion.Result ? "ok" : "no such account"));
     }
 
     private void Register(WorldPlayer player, string login)

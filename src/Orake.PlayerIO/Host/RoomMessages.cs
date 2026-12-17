@@ -33,7 +33,7 @@ public sealed class OpsRequest
     /// <summary>put: the file's contents.</summary>
     public byte[] Data { get; private set; } = new byte[0];
 
-    /// <summary>register: the account's login. warp: the character's name.</summary>
+    /// <summary>register, delete-account: the account's login. warp: the character's name.</summary>
     public string Name { get; private set; } = string.Empty;
 
     /// <summary>warp: where to.</summary>
@@ -79,6 +79,7 @@ public sealed class OpsRequest
                 request.Data = data;
                 return request;
             case "register":
+            case "delete-account":
                 if (args.Length < 3 || args[2] is not string login)
                 {
                     return null;

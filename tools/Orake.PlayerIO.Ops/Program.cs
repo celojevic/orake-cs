@@ -8,6 +8,7 @@
 //     put <local file> <data path>  store one file of the data folder (e.g. accounts/name.bin)
 //     import-account <data folder> <login>
 //                                   copy an account from a legacy data folder: account, banks, character names
+//     delete-account <login>        remove an account for good: account, banks, character names (not while it plays)
 //
 // The key comes from the ORAKE_OPS_KEY environment variable.
 
@@ -20,7 +21,7 @@ const string RoomId = "world";
 var key = Environment.GetEnvironmentVariable("ORAKE_OPS_KEY");
 if (string.IsNullOrEmpty(key) || args.Length == 0)
 {
-    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | stats | log [lines] [wait seconds] | put <file> <path> | import-account <data folder> <login>");
+    Console.Error.WriteLine("Set ORAKE_OPS_KEY and give a command: status | stats | log [lines] [wait seconds] | put <file> <path> | import-account <data folder> <login> | delete-account <login>");
     return 2;
 }
 
@@ -58,6 +59,9 @@ try
             break;
         case "put" when args.Length == 3:
             Put(args[1], args[2]);
+            break;
+        case "delete-account" when args.Length == 2:
+            Console.WriteLine(Ask("delete-account", args[1]));
             break;
         case "import-account" when args.Length == 3:
             ImportAccount(args[1], args[2]);
