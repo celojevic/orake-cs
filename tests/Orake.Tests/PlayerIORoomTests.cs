@@ -120,6 +120,31 @@ public sealed class PlayerIORoomTests
         }
     }
 
+    [Fact]
+    public void ThePacketSizeLimitIsThePlayersOwn()
+    {
+        // As on the socket server: 999 bytes, and the 8 MB of map saves only for staff of mapper level who are in
+        // the game. The length comes first, so a packet over the limit is refused before any of it is kept.
+        var announced = Frame(1, 5000)[..4];
+
+        var player = new PlayerInbox { Joined = true, Session = Session() };
+        player.Append(announced);
+        Assert.Throws<InvalidDataException>(() => player.TryRead(out _));
+
+        var playing = new PlayerInbox { Joined = true, Session = Session(AccessLevel.Player) };
+        playing.Append(announced);
+        Assert.Throws<InvalidDataException>(() => playing.TryRead(out _));
+
+        var mapper = new PlayerInbox { Joined = true, Session = Session(AccessLevel.Mapper) };
+        mapper.Append(Frame(1, 5000));
+        Assert.True(mapper.TryRead(out var mapSave));
+        Assert.Equal(5000, mapSave.Length);
+
+        var ordinary = new PlayerInbox { Joined = true, Session = Session() };
+        ordinary.Append(Frame(1, ClientListener.MaxClientPacketLength));
+        Assert.True(ordinary.TryRead(out _));
+    }
+
     private static byte[] Frame(byte fill, int length) => FrameDecoder.Frame(Enumerable.Repeat(fill, length).ToArray());
 
     /// <summary>A session as the room opens it: connected, not logged in. With an access level, in the game with it.</summary>

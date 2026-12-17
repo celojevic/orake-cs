@@ -1,3 +1,4 @@
+using Orake.Common.Game;
 using Orake.Common.Networking;
 using Orake.GameServer.Networking;
 
@@ -15,8 +16,17 @@ public sealed class PlayerInbox
     /// </summary>
     public const int MaxHeldBytes = 64 * 1024;
 
-    private readonly FrameDecoder _decoder = new(() => FrameDecoder.DefaultMaxFrameLength);
+    private readonly FrameDecoder _decoder;
     private int _held;
+
+    public PlayerInbox()
+    {
+        // The limit is read when a packet's length arrives, so a packet over it is refused before any of it is
+        // kept. VB6 let in-game staff of mapper level and above send bigger packets (map saves, editors).
+        _decoder = new FrameDecoder(() => Session is { IsPlaying: true, Access: >= (byte)AccessLevel.Mapper }
+            ? FrameDecoder.DefaultMaxFrameLength
+            : ClientListener.MaxClientPacketLength);
+    }
 
     /// <summary>The client said it listens (the "join" message), so it gets a game session.</summary>
     public bool Joined { get; set; }
