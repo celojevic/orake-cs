@@ -20,6 +20,17 @@ public sealed class GameOptions
     /// <summary>VB6 <c>Options.Sound</c>.</summary>
     public bool Sound { get; set; } = true;
 
+    /// <summary>Music or sound is on (the title screen's audio toggle).</summary>
+    public bool AudioOn => Music || Sound;
+
+    /// <summary>Turns music and sound off together when either is on, otherwise both on.</summary>
+    public void ToggleAudio()
+    {
+        var on = !AudioOn;
+        Music = on;
+        Sound = on;
+    }
+
     /// <summary>VB6 <c>Options.UsernameOn</c>: names over players.</summary>
     public bool UsernameOn { get; set; } = true;
 

@@ -6,6 +6,7 @@ using Orake.Client.Graphics;
 using Orake.Client.Input;
 using Orake.Client.Screens;
 using Orake.Client.Ui;
+using Orake.Client.Ui.Windows;
 
 namespace Orake.Client;
 
@@ -99,8 +100,8 @@ public sealed class OrakeGame : Game
         _input.ToLogical = ToLogical;
         Window.TextInput += (_, e) => _input.OnTextInput(e.Character, e.Key);
 
-        _menu = new MenuScreen(_context, _messages);
         _game = new GameScreen(_context);
+        _menu = new MenuScreen(_context, _messages, _game.Hud.Window<OptionsWindow>()!);
         _screen = _menu;
 
         var events = _client.Events;

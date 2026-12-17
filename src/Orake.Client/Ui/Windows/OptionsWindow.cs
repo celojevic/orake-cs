@@ -239,6 +239,19 @@ public sealed class OptionsWindow : HudWindow
         Save();
     }
 
+    /// <summary>The title screen's audio toggle: music and sound together, saved like the window's own toggles.</summary>
+    public void ToggleAudio()
+    {
+        Options.ToggleAudio();
+        if (!Options.Music)
+        {
+            Context.Sound.StopMusic();
+        }
+
+        Apply();
+        Save();
+    }
+
     /// <summary>Puts the options into effect (VB6 read <c>Options</c> where it needed them).</summary>
     private void Apply()
     {

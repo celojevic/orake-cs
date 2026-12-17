@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Orake.Client.Graphics;
 using Orake.Client.Ui;
+using Orake.Client.Ui.Windows;
 using Orake.Common.Game;
 
 namespace Orake.Client.Screens;
@@ -18,6 +19,7 @@ public sealed class MenuScreen : IScreen
 
     private readonly ClientContext _context;
     private readonly MessageBox _messages;
+    private readonly OptionsWindow _options;
     private readonly TextBox _loginUser = Box(168, 56);
     private readonly TextBox _loginPassword = Box(168, 80, '*');
     private readonly TextBox _registerUser = Box(168, 64);
@@ -40,6 +42,8 @@ public sealed class MenuScreen : IScreen
     private readonly TextButton _female = Button(224, 128, 73, "Female");
     private readonly TextButton _spriteNext = Button(360, 104, 20, ">");
     private readonly TextButton _back = Button(16, 176, 60, "Back");
+    // Top right, where VB6 showed the client version: turns music and sound on and off.
+    private readonly TextButton _audio = new() { Bounds = new Rectangle(690, 8, 100, 20), LabelStyle = true };
     private Panel _panel = Panel.Login;
     private string _status = string.Empty;
     private int _classIndex = 1;
@@ -50,10 +54,12 @@ public sealed class MenuScreen : IScreen
     /// <summary>VB6 <c>ParallaxX</c> on the menu: how far the background has scrolled left, 0 to -800.</summary>
     private double _parallaxX;
 
-    public MenuScreen(ClientContext context, MessageBox messages)
+    public MenuScreen(ClientContext context, MessageBox messages, OptionsWindow options)
     {
         _context = context;
         _messages = messages;
+        _options = options;
+        _audio.Clicked += options.ToggleAudio;
         _loginUser.Text = context.Options.Login ?? string.Empty;
         _loginPassword.Text = context.Options.Password ?? string.Empty;
         _loginUser.Focused = true;
@@ -125,6 +131,8 @@ public sealed class MenuScreen : IScreen
             button.Update(input);
         }
 
+        _audio.Update(input);
+
         if (_panel is Panel.Login or Panel.Register)
         {
             _loginTab.Update(input);
@@ -170,9 +178,8 @@ public sealed class MenuScreen : IScreen
             r.RenderTexture(TextureSet.Gui, 31, 0, 12, 0, 60, 18, 42, 18, 42);
         }
 
-        var v = _context.Client.Login.ClientVersion;
-        var version = $"Current Version: {v.Major}.{v.Minor}.{v.Revision}";
-        r.RenderText(version, 780 - r.TextWidth(version), 12, VbColors.White);
+        _audio.Text = _options.Options.AudioOn ? "Sound: On" : "Sound: Off";
+        _audio.Draw(r, _context.Input);
 
         var panel = new Rectangle(Origin.X, Origin.Y, 438, 213);
         r.Fill(panel, Color.Black);
