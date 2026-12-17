@@ -16,12 +16,13 @@ It is the base for a new front end (KNI or another renderer), and for bots and l
   `client.Quests`, ...).
 - Features: `Login`, `World` (maps, players, movement), `Chat`, `Social` (friends, blocks, guilds), `Admin`,
   `Session` (ping, clock, sounds, effects, captcha, news), `Items`, `ShopBank`, `Trade`, `Market`, `Crafting`,
-  `Npcs`, `Combat`, `Spells`, `Pets`, `Resources`, `Animations`, `EventSystem`, `Quests`, `Party`, `Minigames`.
+  `Npcs`, `Combat`, `Spells`, `Pets`, `Resources`, `Animations`, `EventSystem`, `Quests`, `Party`, `Minigames`, `Editors`.
 - `IClientCache` is what VB6 kept on disk: maps (checked by revision), data revisions and, through the optional
   `IClientContentCache`, the content records. A cache without content support makes the client ask for all content
   again at login. The default `InMemoryClientCache` keeps everything for the life of the process.
-- The DevSuite's editor packets (item, NPC, map, event editors ...) are not part of the game client and aren't
-  handled yet.
+- `Editors` holds the DevSuite's editor packets, which the VB6 game client never had: opening each editor (the server
+  checks the access level), saving content records, recipes, the current map and events, and editing the news. The
+  editor windows themselves aren't ported yet.
 
 The client's packet layouts were written from the VB6 *client* source, independently of the server port, and the
 `Client*Tests` run it against the real game server, so they also check the server's layouts. That found these

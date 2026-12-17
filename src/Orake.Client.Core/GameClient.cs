@@ -56,7 +56,8 @@ public sealed class GameClient : IDisposable
         Pets = new PetFeature(this);
         Resources = new ResourceFeature(this);
         Animations = new AnimationFeature(this);
-        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting, Chat, Social, Admin, Session, Npcs, Combat, Spells, Pets, Resources, Animations })
+        Editors = new EditorFeature(this);
+        foreach (var feature in new IClientFeature[] { Login, World, EventSystem, Quests, Party, Minigames, Items, ShopBank, Trade, Market, Crafting, Chat, Social, Admin, Session, Npcs, Combat, Spells, Pets, Resources, Animations, Editors })
         {
             feature.Register();
         }
@@ -115,6 +116,9 @@ public sealed class GameClient : IDisposable
     public ResourceFeature Resources { get; }
 
     public AnimationFeature Animations { get; }
+
+    /// <summary>The DevSuite editors (opening them and saving what they edit).</summary>
+    public EditorFeature Editors { get; }
 
     public bool IsConnected => _connection?.IsOpen == true;
 
