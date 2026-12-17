@@ -20,6 +20,20 @@ window.orakeFiles = {
         }
         return bytes;
     },
+    // Downloads a file in the background and hands its bytes (or null) to WebFiles.Fetched.
+    fetch: function (url, key, files) {
+        fetch(url).then(function (response) {
+            if (!response.ok) {
+                throw new Error(response.status + ' ' + response.statusText);
+            }
+            return response.arrayBuffer();
+        }).then(function (buffer) {
+            files.invokeMethod('Fetched', key, new Uint8Array(buffer));
+        }, function (error) {
+            console.warn('Could not download ' + url + ': ' + error);
+            files.invokeMethod('Fetched', key, null);
+        });
+    },
     // Browsers may refuse storage to a page in another site's frame (itch.io shows games in one); the game then keeps
     // its settings for the session only.
     load: function (key) {

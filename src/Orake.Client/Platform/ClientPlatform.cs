@@ -20,6 +20,17 @@ public interface IClientFiles
 
     /// <summary>A URI that <c>Song.FromUri</c> can stream from.</summary>
     Uri MediaUri(string path);
+
+    /// <summary>
+    /// Whether <see cref="ReadAllBytes"/> can return the file without waiting on the network. The browser downloads a
+    /// game file on first use, and a read then would hold up the frame; see <see cref="Fetch"/>.
+    /// </summary>
+    bool IsReady(string path) => true;
+
+    /// <summary>Starts downloading the file in the background, if it isn't ready; <see cref="IsReady"/> says when it is.</summary>
+    void Fetch(string path)
+    {
+    }
 }
 
 /// <summary>The files on disk.</summary>

@@ -145,7 +145,7 @@ public sealed class TextureCatalog : IDisposable
             return HasArt ? null : Placeholder(set);
         }
 
-        return Load(FilePath(info, number), info.Encrypted, !OwnTextureSets.Contains(set))[0];
+        return Pages(set, number)?[0];
     }
 
     /// <summary>
@@ -159,16 +159,36 @@ public sealed class TextureCatalog : IDisposable
             return Get(set, number);
         }
 
-        var pages = Load(FilePath(Sets[set], number), Sets[set].Encrypted, !OwnTextureSets.Contains(set));
-        if (pages.Length == 1)
+        var pages = Pages(set, number);
+        if (pages is null || pages.Length == 1)
         {
-            return pages[0];
+            return pages?[0];
         }
 
         var page = Math.Clamp((int)(sourceY / PageHeight), 0, pages.Length - 1);
         sourceY -= page * PageHeight;
         return pages[page];
     }
+
+    /// <summary>
+    /// The texture's pages, or null while its file is still downloading (in the browser): it's drawn from the frame it
+    /// arrives on, rather than the game waiting for it. The interface's own images always load at once.
+    /// </summary>
+    private GameTexture[]? Pages(TextureSet set, int number)
+    {
+        var info = Sets[set];
+        var path = FilePath(info, number);
+        if (!_loaded.ContainsKey(path) && !LoadsAtOnce.Contains(set) && !ClientPlatform.Files.IsReady(path))
+        {
+            ClientPlatform.Files.Fetch(path);
+            return null;
+        }
+
+        return Load(path, info.Encrypted, !OwnTextureSets.Contains(set));
+    }
+
+    /// <summary>Sets that windows measure themselves by, so they can't be missing for a frame.</summary>
+    private static readonly HashSet<TextureSet> LoadsAtOnce = [TextureSet.Gui, TextureSet.Button, TextureSet.ButtonClicked, TextureSet.ButtonHover];
 
     public GameTexture Get(MiscTexture texture)
     {

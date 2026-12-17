@@ -79,6 +79,13 @@ public sealed class SoundPlayer : IDisposable
         if (!_effects.TryGetValue(file, out var effect))
         {
             var path = Path.Combine(_soundDirectory, file);
+            if (!ClientPlatform.Files.IsReady(path))
+            {
+                // Still downloading (in the browser): this time it's silent, rather than the game waiting for it.
+                ClientPlatform.Files.Fetch(path);
+                return;
+            }
+
             effect = null;
             if (ClientPlatform.Files.Exists(path))
             {

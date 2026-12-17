@@ -114,8 +114,15 @@ public sealed class MapSounds(ClientContext context) : IDisposable
 
         if (!_effects.TryGetValue(file, out var effect))
         {
-            effect = null;
             var path = Path.Combine(context.Options.DataDirectory, "sound", file);
+            if (!ClientPlatform.Files.IsReady(path))
+            {
+                // Still downloading (in the browser): silent until it arrives, rather than the game waiting for it.
+                ClientPlatform.Files.Fetch(path);
+                return null;
+            }
+
+            effect = null;
             if (ClientPlatform.Files.Exists(path))
             {
                 try

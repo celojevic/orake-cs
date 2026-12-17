@@ -6,9 +6,10 @@ namespace Orake.Client.Web;
 /// <summary>
 /// The client's files in the browser.
 /// <list type="bullet">
-/// <item>Game files (paths under the data directory) are downloaded when first read, with a synchronous request,
-/// since the game reads files in the middle of a frame. Which files exist comes from their list (<c>files.txt</c>),
-/// so checking costs no request. Names match without regard to case,
+/// <item>Game files (paths under the data directory) are downloaded on first use. Art and sounds ask first
+/// (<see cref="IsReady"/>) and download in the background (<see cref="Fetch"/>), so the game doesn't stop while they
+/// come; anything read before it's ready is fetched with a synchronous request, since the game reads files in the
+/// middle of a frame. Which files exist comes from their list (<c>files.txt</c>), so checking costs no request. Names match without regard to case,
 /// as on Windows, where the game was made.</item>
 /// <item>Files the client writes under the data directory (downloaded maps and content, data revisions) are kept in
 /// memory for the session.</item>
@@ -25,6 +26,10 @@ public sealed class WebFiles : IClientFiles
     private readonly Dictionary<string, string> _served = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]?> _written = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]> _preloaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte[]> _fetched = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _fetching = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _failed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DotNetObjectReference<WebFiles> _self;
 
     /// <param name="dataUrl">Where a game file is downloaded from, by its path relative to the data directory.</param>
     /// <param name="manifest">The game files, one path per line, relative to the data directory.</param>
@@ -32,6 +37,7 @@ public sealed class WebFiles : IClientFiles
     {
         _js = js;
         _dataUrl = dataUrl;
+        _self = DotNetObjectReference.Create(this);
         _dataPrefix = Normalize(dataDirectory).TrimEnd('/') + "/";
         foreach (var line in manifest.Split('\n'))
         {
@@ -74,8 +80,50 @@ public sealed class WebFiles : IClientFiles
             return bytes;
         }
 
+        if (_fetched.Remove(served, out bytes))
+        {
+            return bytes; // the caller keeps what it makes of it (a texture, a sound)
+        }
+
         return _js.Invoke<byte[]?>("orakeFiles.read", _dataUrl(served).ToString())
             ?? throw new IOException($"Could not download {served}.");
+    }
+
+    /// <summary>
+    /// Not ready only while a game file that exists hasn't been downloaded. A missing file is "ready" (reading it fails at
+    /// once), and so is one whose download failed (reading it tries again).
+    /// </summary>
+    public bool IsReady(string path)
+    {
+        var key = Normalize(path);
+        return Written(key) is not null
+            || ServedPath(key) is not { } served
+            || _preloaded.ContainsKey(served)
+            || _fetched.ContainsKey(served)
+            || _failed.Contains(served);
+    }
+
+    public void Fetch(string path)
+    {
+        if (ServedPath(Normalize(path)) is { } served && !_fetched.ContainsKey(served) && _fetching.Add(served))
+        {
+            _js.InvokeVoid("orakeFiles.fetch", _dataUrl(served).ToString(), served, _self);
+        }
+    }
+
+    /// <summary>A background download finished; <paramref name="bytes"/> is null when it failed (a read then tries again).</summary>
+    [JSInvokable]
+    public void Fetched(string served, byte[]? bytes)
+    {
+        _fetching.Remove(served);
+        if (bytes is not null)
+        {
+            _fetched[served] = bytes;
+        }
+        else
+        {
+            _failed.Add(served);
+        }
     }
 
     public void WriteAllBytes(string path, byte[] bytes)
