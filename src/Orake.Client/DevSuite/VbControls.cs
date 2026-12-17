@@ -465,9 +465,29 @@ public sealed class VbScrollBar(VbControl? parent, int x, int y, int width, int 
 
     public bool Vertical { get; } = vertical;
 
-    public int Min { get; set; }
+    private int _min;
+    private int _max = 32767;
 
-    public int Max { get; set; } = 32767;
+    /// <summary>VB6 <c>.Min</c>/<c>.Max</c>: changing them moves the value into range without an event.</summary>
+    public int Min
+    {
+        get => _min;
+        set
+        {
+            _min = value;
+            _value = Math.Clamp(_value, Math.Min(_min, _max), Math.Max(_min, _max));
+        }
+    }
+
+    public int Max
+    {
+        get => _max;
+        set
+        {
+            _max = value;
+            _value = Math.Clamp(_value, Math.Min(_min, _max), Math.Max(_min, _max));
+        }
+    }
 
     public int SmallChange { get; set; } = 1;
 

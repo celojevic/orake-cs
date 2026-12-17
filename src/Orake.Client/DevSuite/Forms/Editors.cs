@@ -10,5 +10,8 @@ public static class Editors
         host.RegisterEditor(EditorKind.Shop, () => new ShopEditorForm(host));
         host.RegisterEditor(EditorKind.News, () => new NewsEditorForm(host));
         host.RegisterEditor(EditorKind.Animation, () => new AnimationEditorForm(host));
+        host.RegisterEditor(EditorKind.Resource, () => new ResourceEditorForm(host));
+        host.RegisterEditor(EditorKind.Recipe, () => new RecipeEditorForm(host));
+        host.RegisterEditor(EditorKind.Pet, () => new PetEditorForm(host));
     }
 }
