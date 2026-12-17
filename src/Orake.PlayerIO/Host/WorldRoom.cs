@@ -25,7 +25,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
     private ILogger _logger = null!;
     private WorldServices? _services;
     private BigDbFileSystem? _files;
-    private string? _opsKey;
+    private readonly OpsDoor _ops = new();
     private bool _ready;
 
     public override void GameStarted()
@@ -193,7 +193,7 @@ public sealed class WorldRoom : Game<WorldPlayer>
         var content = new ContentArchive(ContentArchiveData.Bytes());
         var db = new BigDbStore(PlayerIO.BigDB, OnRoom, _log.CreateLogger("Orake.PlayerIO.BigDbFileSystem"));
         _files = new BigDbFileSystem(db, content, _scheduler);
-        _opsKey = await LoadOpsKeyAsync();
+        _ops.KeyLoaded(await LoadOpsKeyAsync());
         await _files.LoadIndexAsync();
         _logger.LogInformation("{Content} content files, {Stored} files in BigDB", content.Count, _files.StoredCount);
 
@@ -306,8 +306,12 @@ public sealed class WorldRoom : Game<WorldPlayer>
             args[i] = message[(uint)i];
         }
 
-        var request = OpsRequest.Parse(args);
-        if (string.IsNullOrEmpty(_opsKey) || request is null || request.Key != _opsKey)
+        Operate(player, OpsRequest.Parse(args));
+    }
+
+    private void Operate(WorldPlayer player, OpsRequest? request)
+    {
+        if (_ops.Admit(request, player.HeldOps) != OpsDoor.Run || request is null)
         {
             _logger.LogWarning("Refused operator message from {User}", player.ConnectUserId);
             player.Disconnect();

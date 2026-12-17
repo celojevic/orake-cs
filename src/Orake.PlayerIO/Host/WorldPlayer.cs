@@ -31,6 +31,9 @@ public sealed class WorldPlayer : BasePlayer
     /// <summary>Drops the connection if it never becomes a player.</summary>
     public IdleWatch Idle { get; } = new();
 
+    /// <summary>Operator requests of this connection that wait for the room to know its operator key.</summary>
+    public List<OpsRequest> HeldOps { get; } = new();
+
     public bool HasLeft { get; set; }
 
     public RoomTransport? Transport { get; set; }

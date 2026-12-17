@@ -71,4 +71,28 @@ public sealed class RoomMessagesTests
         Assert.Null(OpsRequest.Parse([]));
         Assert.Null(OpsRequest.Parse(["secret"]));
     }
+
+    [Fact]
+    public void AnOperatorRequestIsRunOnlyWithTheRoomsKey()
+    {
+        var door = new OpsDoor();
+        door.KeyLoaded("secret");
+        var held = new List<OpsRequest>();
+        Assert.Equal(OpsDoor.Run, door.Admit(OpsRequest.Parse(["secret", "status"]), held));
+        Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["Secret", "status"]), held));
+        Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["", "status"]), held));
+        Assert.Equal(OpsDoor.Refuse, door.Admit(null, held)); // malformed
+        Assert.Empty(held);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ARoomWithoutAKeyRunsNoOperatorRequests(string? noKey)
+    {
+        var door = new OpsDoor();
+        door.KeyLoaded(noKey);
+        Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["", "status"]), []));
+        Assert.Equal(OpsDoor.Refuse, door.Admit(OpsRequest.Parse(["secret", "status"]), []));
+    }
 }

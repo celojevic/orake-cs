@@ -102,3 +102,23 @@ public sealed class OpsRequest
         }
     }
 }
+
+/// <summary>Decides what happens to an operator message: only one that gives the room's operator key is run.</summary>
+public sealed class OpsDoor
+{
+    /// <summary>Run the request: it gave the key.</summary>
+    public const int Run = 0;
+
+    /// <summary>Refuse the message and disconnect its sender.</summary>
+    public const int Refuse = 2;
+
+    private string? _key;
+
+    /// <summary>The room has read its operator key from the database; null or empty when it has none.</summary>
+    public void KeyLoaded(string? key) => _key = key;
+
+    /// <param name="request">The message as a request, null when it was malformed.</param>
+    /// <param name="held">The requests of this connection that wait for the key.</param>
+    public int Admit(OpsRequest? request, List<OpsRequest> held) =>
+        string.IsNullOrEmpty(_key) || request is null || request.Key != _key ? Refuse : Run;
+}
