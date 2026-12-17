@@ -17,5 +17,6 @@ public static class Editors
         host.RegisterEditor(EditorKind.Npc, () => new NpcEditorForm(host));
         host.RegisterEditor(EditorKind.Item, () => new ItemEditorForm(host));
         host.RegisterEditor(EditorKind.Quest, () => new QuestEditorForm(host));
+        host.RegisterEditor(EditorKind.Map, () => new MapEditorForm(host));
     }
 }

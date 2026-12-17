@@ -59,6 +59,9 @@ public sealed class ClientContext
     /// <summary>DevSuite client tool: our steps aren't checked against the map (VB6 <c>CollisionDisabled</c>).</summary>
     public bool CollisionDisabled { get; set; }
 
+    /// <summary>VB6 <c>InMapEditor</c>: the DevSuite map editor is open (resources draw as cut down).</summary>
+    public bool InMapEditor { get; set; }
+
     /// <summary>Whole-screen effects (overlay), set by the game screen.</summary>
     public ScreenEffects? Effects { get; set; }
 

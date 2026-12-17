@@ -44,8 +44,8 @@ public sealed class WorldInput(Hud hud)
     /// <summary>VB6 <c>Options.DisableAuto</c>: the attack key doesn't toggle one-press attack (set by the options window).</summary>
     public bool DisableAutoAttack { get; set; }
 
-    /// <summary>VB6 <c>Threshold</c>, flipped by walking into a threshold tile.</summary>
-    public bool Threshold { get; private set; }
+    /// <summary>VB6 <c>Threshold</c>, flipped by walking into a threshold tile (or the map editor's Roof button).</summary>
+    public bool Threshold { get; set; }
 
     private ClientContext Context => hud.Context;
 
@@ -264,9 +264,18 @@ public sealed class WorldInput(Hud hud)
 
         if (check.RequestNewMap)
         {
-            world.SendPlayerRequestNewMap();
-            state.GettingMap = true;
-            state.CanMove = false;
+            void Go()
+            {
+                world.SendPlayerRequestNewMap();
+                state.GettingMap = true;
+                state.CanMove = false;
+            }
+
+            // VB6 MapEditorLeaveMap: the map editor asks whether to save before we leave the map.
+            if (Context.DevSuite?.MapEditor?.LeavingMap(Go) != true)
+            {
+                Go();
+            }
         }
 
         return check.CanMove;

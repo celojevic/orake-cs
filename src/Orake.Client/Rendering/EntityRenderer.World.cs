@@ -146,6 +146,12 @@ public sealed partial class EntityRenderer
             _ => 0,
         };
 
+        // VB6: "cut down everything if we're editing".
+        if (Context.InMapEditor)
+        {
+            sprite = definition.ExhaustedImage;
+        }
+
         if (Tex(TextureSet.Resource, sprite) is not { } texture)
         {
             return;

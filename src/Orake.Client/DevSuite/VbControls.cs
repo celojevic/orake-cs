@@ -884,8 +884,16 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
     private long _lastClick = -10_000;
     private int _lastClickIndex = -1;
     private int _rowHeight = 13;
+    private readonly HashSet<int> _selected = [];
+    private int _anchor = -1;
 
     public List<string> Items { get; } = [];
+
+    /// <summary>VB6 <c>MultiSelect = 2</c> (Extended): Ctrl+click adds or removes a row, Shift+click selects a range.</summary>
+    public bool MultiSelect { get; init; }
+
+    /// <summary>VB6 <c>.Selected(i)</c>.</summary>
+    public bool Selected(int index) => MultiSelect ? _selected.Contains(index) : index == _listIndex && index >= 0;
 
     /// <summary>VB6 <c>ItemData</c>, parallel to <see cref="Items"/>.</summary>
     public List<int> ItemData { get; } = [];
@@ -903,6 +911,17 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
         set
         {
             var v = value >= 0 && value < Items.Count ? value : -1;
+            if (MultiSelect)
+            {
+                _selected.Clear();
+                if (v >= 0)
+                {
+                    _selected.Add(v);
+                }
+
+                _anchor = v;
+            }
+
             if (v == _listIndex)
             {
                 return;
@@ -944,6 +963,7 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
 
         Items.RemoveAt(index);
         ItemData.RemoveAt(index);
+        _selected.Clear();
         if (_listIndex == index)
         {
             _listIndex = -1;
@@ -968,6 +988,8 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
         Items.Clear();
         ItemData.Clear();
         _listIndex = -1;
+        _selected.Clear();
+        _anchor = -1;
         TopIndex = 0;
     }
 
@@ -1018,7 +1040,36 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
         var doubleClick = index == _lastClickIndex && now - _lastClick <= 500;
         _lastClick = doubleClick ? -10_000 : now;
         _lastClickIndex = index;
-        if (index != _listIndex)
+        if (MultiSelect)
+        {
+            if (input.Control)
+            {
+                if (!_selected.Remove(index))
+                {
+                    _selected.Add(index);
+                }
+
+                _anchor = index;
+            }
+            else if (input.Shift && _anchor >= 0)
+            {
+                _selected.Clear();
+                for (var i = Math.Min(_anchor, index); i <= Math.Max(_anchor, index); i++)
+                {
+                    _selected.Add(i);
+                }
+            }
+            else
+            {
+                _selected.Clear();
+                _selected.Add(index);
+                _anchor = index;
+            }
+
+            _listIndex = index;
+            Click?.Invoke();
+        }
+        else if (index != _listIndex)
         {
             ListIndex = index;
         }
@@ -1043,12 +1094,13 @@ public sealed class VbListBox(VbControl? parent, int x, int y, int width, int he
         {
             var index = TopIndex + row;
             var y = Screen.Y + 2 + (row * _rowHeight);
-            if (index == _listIndex)
+            var selected = Selected(index);
+            if (selected)
             {
                 r.Fill(new Rectangle(Screen.X + 2, y, width, _rowHeight), Selection);
             }
 
-            Text_(r, Fit(r, Items[index], width - 2), Screen.X + 3, y, index == _listIndex ? Light : Ink);
+            Text_(r, Fit(r, Items[index], width - 2), Screen.X + 3, y, selected ? Light : Ink);
         }
 
         if (scroll)

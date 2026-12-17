@@ -55,6 +55,13 @@ public sealed class DevSuiteHost
     }
 
     /// <summary>Registers the form an editor packet opens.</summary>
+    /// <summary>The map editor, once opened.</summary>
+    public Forms.MapEditorForm? MapEditor => _forms.OfType<Forms.MapEditorForm>().FirstOrDefault();
+
+    /// <summary>Whether a point is on the menu bar or a visible form (not on the map).</summary>
+    public bool IsOverUi(Microsoft.Xna.Framework.Point p) =>
+        p.Y < DevSuiteMenu.Height || _forms.Any(f => f.Visible && f.Area.Contains(p));
+
     public void RegisterEditor(EditorKind kind, Func<VbForm> make) => _editorFactories[kind] = make;
 
     public void Register(VbForm form)
