@@ -7,7 +7,10 @@
 //
 //   dotnet run --project tools/Orake.PlayerIO.Stress -- [--bots 20] [--seconds 120] [--ramp-ms 500]
 //       [--maps-from data-local/Data/maps] [--map-count 20] [--instances] [--client-data "<client Data Files copy>"]
-//       [--prefix stress] [--packets]
+//       [--prefix stress] [--packets] [--relog 3]
+//
+// --relog N instead puts one bot in the game, then logs it out as the Log Out button does and straight back in on a
+// new connection, N times, timing each return to the character screen.
 //
 // --client-data gives the bots a client data folder for their content cache, as a real player's install has; without
 // it, every bot is sent the game's whole content on entering, as a brand new player would be. The bots write to it,
@@ -40,6 +43,31 @@ if (string.IsNullOrEmpty(key))
 Console.WriteLine($"{bots} bots, {seconds} s, maps {string.Join(",", maps)}{(clientData is null ? ", no client cache" : "")}");
 var ops = new Operator(key);
 Console.WriteLine("room: " + ops.Ask("stats")); // starts the room's measuring window
+
+if (IntOption("--relog", 0) is > 0 and var relogs)
+{
+    var bot = new Bot(1, $"{prefix}01", maps[0], clientData);
+    await bot.EnterAsync();
+    Console.WriteLine($"  {bot.Name} in game");
+    for (var i = 1; i <= relogs; i++)
+    {
+        try
+        {
+            Console.WriteLine($"  relog {i}: character screen after {await bot.RelogAsync():0} ms");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"  relog {i} failed: {ex.Message}");
+            break;
+        }
+
+        bot.Client.Login.SendRequestUseChar(1);
+        await bot.Client.WaitUntilAsync(() => bot.Client.State.InGame && bot.Client.State.CanMove, TimeSpan.FromSeconds(30));
+    }
+
+    bot.Dispose();
+    return 0;
+}
 
 var stopwatch = Stopwatch.StartNew();
 var active = new ConcurrentQueue<Bot>();
@@ -258,6 +286,24 @@ sealed class Bot(int index, string name, int targetMap, string? clientData) : ID
         _nextMove = now + _random.Next(500, 1500);
         _nextAttack = now + _random.Next(1000, 3000);
         _nextChat = now + _random.Next(2000, 10000);
+    }
+
+    /// <summary>
+    /// Logs out as the game's Log Out button does, then straight back in on a new connection, as the front end does
+    /// next. Returns the milliseconds until the character screen.
+    /// </summary>
+    public async Task<double> RelogAsync()
+    {
+        var started = Stopwatch.StartNew();
+        Client.Session.Logout();
+        Dispose();
+        string? alert = null;
+        var characterScreen = false;
+        Connect(a => alert = a, () => characterScreen = true);
+        Client.Login.SendLogin(name, World.Password);
+        await Client.WaitUntilAsync(() => characterScreen || alert is not null, TimeSpan.FromSeconds(60));
+        Fail(alert);
+        return started.Elapsed.TotalMilliseconds;
     }
 
     private static void Fail(string? alert)
