@@ -20,6 +20,9 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
     /// <summary>The index object listing the folders that have an index object.</summary>
     private const string FoldersKey = "_folders";
 
+    /// <summary>The <see cref="Serialize"/> key of index writes; no path is like it (paths don't start with a slash).</summary>
+    private const string IndexWork = "/index";
+
     /// <summary>Marks a content path deleted in the index.</summary>
     private const string Deleted = "-";
 
@@ -172,8 +175,19 @@ public sealed class BigDbFileSystem : ILegacyFileSystem
         }
     }
 
+    /// <summary>
+    /// Writes the index object of a folder, after any index write already on its way. Files of one folder change
+    /// independently, and two saves of an index at once could reach BigDB in either order (the older list last,
+    /// losing a file), or each load its own copy of a new folder's index.
+    /// </summary>
+    private Task SaveIndexAsync(string folder) => Serialize(IndexWork, async () =>
+    {
+        await WriteIndexAsync(folder);
+        return true;
+    });
+
     /// <summary>Writes the index object of a folder, creating it (and listing it) the first time.</summary>
-    private async Task SaveIndexAsync(string folder)
+    private async Task WriteIndexAsync(string folder)
     {
         var names = _stored.Where(p => RoomPaths.Folder(p) == folder)
             .Concat(_deletedContent.Where(p => RoomPaths.Folder(p) == folder).Select(p => Deleted + p))

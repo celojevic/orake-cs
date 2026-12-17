@@ -41,6 +41,64 @@ public sealed class BigDbFileSystemTests
         Assert.False((await ReopenAsync()).Exists("accounts/bob.bin"));
     }
 
+    [Fact]
+    public async Task TwoNewFilesInOneFolderAtOnceAreBothInTheIndex()
+    {
+        var files = await ReopenAsync();
+        await files.WriteAllBytesAsync("guilds/guild1.dat", [1]); // the folder has its index object
+
+        // Two stores write a new file each. BigDB answers the file saves, then the index saves the other way round
+        // (answers don't have to come in the order of the calls).
+        _db.Hold = true;
+        var first = files.WriteAllBytesAsync("guilds/guild2.dat", [2]);
+        var second = files.WriteAllBytesAsync("guilds/guild3.dat", [3]);
+        await AnswerFilesFirstThenNewestAsync(Task.WhenAll(first, second));
+
+        // A new room finds files by the index: a file missing from it is lost to the game.
+        var later = await ReopenAsync();
+        Assert.True(later.Exists("guilds/guild2.dat"), "guild2.dat is not in the index.");
+        Assert.True(later.Exists("guilds/guild3.dat"), "guild3.dat is not in the index.");
+    }
+
+    [Fact]
+    public async Task TwoNewFilesInANewFolderAtOnceShareOneIndexObject()
+    {
+        var files = await ReopenAsync();
+
+        _db.Hold = true;
+        var first = files.WriteAllBytesAsync("reports/a.txt", [1]);
+        var second = files.WriteAllBytesAsync("reports/b.txt", [2]);
+        await AnswerFilesFirstThenNewestAsync(Task.WhenAll(first, second));
+        Assert.Equal(1, _db.Loads.Count(key => key.StartsWith(BigDbFileSystem.IndexTable + "/freports", StringComparison.Ordinal)));
+
+        var later = await ReopenAsync();
+        Assert.True(later.Exists("reports/a.txt"), "a.txt is not in the index.");
+        Assert.True(later.Exists("reports/b.txt"), "b.txt is not in the index.");
+    }
+
+    /// <summary>
+    /// Answers the waiting calls until the work is done: those for files in the order they were made, then the others
+    /// newest first.
+    /// </summary>
+    private async Task AnswerFilesFirstThenNewestAsync(Task work)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!work.IsCompleted)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The writes did not finish; waiting: " + string.Join(", ", _db.Waiting));
+            if (_db.Waiting.Count > 0)
+            {
+                _db.Answer(_db.Waiting.FirstOrDefault(c => c.Table == BigDbFileSystem.FilesTable) ?? _db.Waiting[^1]);
+            }
+
+            // Let the code that awaited the answer run: it makes the next calls.
+            await Task.Delay(1);
+        }
+
+        await work;
+        _db.Hold = false;
+    }
+
     /// <summary>
     /// A database in memory that answers like BigDB: every load gives a new copy of the object, a save stores the
     /// object as it was when the save was called, and (when held) answers come when the test lets them.
@@ -60,8 +118,14 @@ public sealed class BigDbFileSystemTests
 
         public int Saves { get; private set; }
 
-        public Task<IRoomDbObject> LoadOrCreateAsync(string table, string key) =>
-            Run("load", table, key, () => (IRoomDbObject)new Obj(table, key, Copy(table, key)));
+        /// <summary>Every object loaded on its own, as "table/key".</summary>
+        public List<string> Loads { get; } = new();
+
+        public Task<IRoomDbObject> LoadOrCreateAsync(string table, string key)
+        {
+            Loads.Add(table + "/" + key);
+            return Run("load", table, key, () => (IRoomDbObject)new Obj(table, key, Copy(table, key)));
+        }
 
         public Task<IRoomDbObject?[]> LoadKeysAsync(string table, string[] keys) =>
             Run("load", table, string.Join(",", keys), () => keys
