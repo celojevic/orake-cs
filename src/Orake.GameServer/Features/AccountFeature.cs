@@ -282,6 +282,19 @@ public sealed class AccountFeature : IGameFeature
                 return;
             }
 
+            // Other connections ran while this one waited for storage: one of them may hold the account by now.
+            if (_sessions.FindByLogin(name) is not null)
+            {
+                Alert(session, "You are already logged in.");
+                return;
+            }
+
+            if (IsOnlineElsewhere(name))
+            {
+                Alert(session, AlreadyConnectedMessage, close: true);
+                return;
+            }
+
             // Accounts created before MAC/HDID tracking get them on first login.
             var filledIds = false;
             if (account.MacAddress.Length == 0 && account.Hdid.Length == 0)
