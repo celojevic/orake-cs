@@ -19,6 +19,11 @@ public sealed class PlayerIORoomTests
         Assert.False(output.HasPending);
         Assert.Equal(0, output.PendingBytes);
         Assert.Null(output.Next());
+
+        output.Add([9]);
+        Assert.Equal(new byte[] { 9 }, output.Next());
+        Assert.False(output.HasPending);
+        Assert.Equal(0, output.PendingBytes);
     }
 
     [Fact]

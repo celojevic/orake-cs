@@ -33,30 +33,33 @@ public sealed class PacedOutput
             return null;
         }
 
-        var message = new MemoryStream();
-        while (message.Length < MaxMessageBytes)
+        if (_partial is null && _pending.Count == 1 && _pendingBytes <= MaxMessageBytes)
+        {
+            _pendingBytes = 0;
+            return _pending.Dequeue(); // one whole packet: it is the message
+        }
+
+        var message = new byte[Math.Min(_pendingBytes, MaxMessageBytes)];
+        var length = 0;
+        while (length < message.Length)
         {
             if (_partial is null)
             {
-                if (_pending.Count == 0)
-                {
-                    break;
-                }
-
                 _partial = _pending.Dequeue();
                 _partialOffset = 0;
             }
 
-            var count = (int)Math.Min(_partial.Length - _partialOffset, MaxMessageBytes - message.Length);
-            message.Write(_partial, _partialOffset, count);
+            var count = Math.Min(_partial.Length - _partialOffset, message.Length - length);
+            Array.Copy(_partial, _partialOffset, message, length, count);
             _partialOffset += count;
-            _pendingBytes -= count;
+            length += count;
             if (_partialOffset == _partial.Length)
             {
                 _partial = null;
             }
         }
 
-        return message.ToArray();
+        _pendingBytes -= message.Length;
+        return message;
     }
 }
