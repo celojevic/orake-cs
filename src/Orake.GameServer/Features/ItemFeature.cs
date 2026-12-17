@@ -775,10 +775,25 @@ public sealed class ItemFeature : IGameFeature
     // Name change
     // ---------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The slot noted for the rename holds a name change item. VB6 trusted the slot, which any Cast packet sets: a
+    /// forged pair of packets renamed for free (an empty slot) or for any item.
+    /// </summary>
+    private bool HoldsNameChangeItem(ClientSession session)
+    {
+        if (!session.IsPlaying || session.TempInvSlot is < 1 or > GameConstants.MaxPlayerInventory)
+        {
+            return false;
+        }
+
+        var itemNum = session.Character!.Inventory[session.TempInvSlot].ItemNum;
+        return _inventory.IsValidItem(itemNum) && _content.Items[itemNum].Type == (byte)ItemType.ChangeName;
+    }
+
     private async Task HandleChangeNameAsync(ClientSession session, PacketReader reader)
     {
         var newName = reader.ReadString();
-        if (session.TempInvSlot is < 1 or > GameConstants.MaxPlayerInventory || !session.IsPlaying || newName.Length == 0)
+        if (!HoldsNameChangeItem(session) || newName.Length == 0)
         {
             return;
         }
@@ -809,9 +824,9 @@ public sealed class ItemFeature : IGameFeature
         try
         {
             var taken = await _names.IsTakenAsync(newName) || _sessions.Playing.Any(s => string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase));
-            if (!_sessions.IsCurrent(session) || !session.IsPlaying || session.TempInvSlot == 0)
+            if (!_sessions.IsCurrent(session) || !HoldsNameChangeItem(session))
             {
-                return;
+                return; // gone, or the item was used or moved meanwhile
             }
 
             if (taken)

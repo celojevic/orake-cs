@@ -130,15 +130,9 @@ public sealed class LoginRaceTests : IAsyncLifetime
     public async Task ARenameAndANewCharacterAtTheSameMomentCantBothGetTheName()
     {
         // One player in the game, about to rename (the name change item asked for the new name); one making a character.
-        using var renaming = await GameplayTests.TestClient.ConnectAsync(_port);
+        using var renaming = await InGameAboutToRenameAsync(NameChangeItem);
         using var creating = await GameplayTests.TestClient.ConnectAsync(_port);
-        await ReachNewCharacterScreenAsync(renaming, "gina");
-        await renaming.SendAsync(AddChar("Before"));
-        await renaming.ReceiveUntilAsync(ServerPacket.LoginOk);
         await ReachNewCharacterScreenAsync(creating, "hugo");
-        var sessions = _server.Services.GetRequiredService<ClientSessions>();
-        var loop = _server.Services.GetRequiredService<GameLoop>();
-        await loop.InvokeAsync(() => sessions.Playing.Single(s => s.Name == "Before").TempInvSlot = 1);
 
         _names.HoldChecks();
         _names.HoldAdds();
@@ -152,7 +146,15 @@ public sealed class LoginRaceTests : IAsyncLifetime
         _names.ReleaseChecks();
         await GameplayTests.Eventually(() => _names.AddsWaiting >= 2 || outcomes.Any(o => o.IsCompleted), settled => settled);
         _names.ReleaseAdds();
-        Assert.Single(await Task.WhenAll(outcomes), outcome => outcome == "Sorry, but that name is in use!");
+        var answers = await Task.WhenAll(outcomes);
+        Assert.Single(answers, outcome => outcome == "Sorry, but that name is in use!");
+
+        // The item went only if the rename did.
+        var renamed = answers[0].StartsWith("Your new name", StringComparison.Ordinal);
+        var itemsLeft = await OnLoopAsync(sessions => sessions.Playing
+            .Single(s => s.Name == (renamed ? "Twin" : "Before"))
+            .Character!.Inventory.Count(slot => slot is { ItemNum: NameChangeItem }));
+        Assert.Equal(renamed ? 0 : 1, itemsLeft);
 
         static async Task<string> RenameOutcomeAsync(GameplayTests.TestClient client)
         {
@@ -171,6 +173,128 @@ public sealed class LoginRaceTests : IAsyncLifetime
             var packet = await client.ReceiveEitherAsync(ServerPacket.AlertMsg, ServerPacket.LoginOk, TimeSpan.FromSeconds(3));
             return packet.Id == ServerPacket.LoginOk ? "in game" : packet.ReadString();
         }
+    }
+
+    // ----- What a rename costs: one name change item, used up when the name is given and not before. -----
+
+    private const int NameChangeItem = 1;
+    private const int OtherItem = 2;
+
+    /// <summary>
+    /// A player in the game as "Before" with these items in the first inventory slots, asked for a new name through
+    /// slot 1 (the server notes the slot when the item is used; a Cast packet sets it to whatever the client says).
+    /// </summary>
+    private async Task<GameplayTests.TestClient> InGameAboutToRenameAsync(params int[] items)
+    {
+        var client = await GameplayTests.TestClient.ConnectAsync(_port);
+        await ReachNewCharacterScreenAsync(client, "ivy");
+        await client.SendAsync(AddChar("Before"));
+        await client.ReceiveUntilAsync(ServerPacket.LoginOk);
+        var content = _server.Services.GetRequiredService<Orake.GameServer.Content.GameContent>();
+        await OnLoopAsync(sessions =>
+        {
+            content.Items[NameChangeItem].Type = (byte)ItemType.ChangeName;
+            content.Items[OtherItem].Type = (byte)ItemType.None;
+            var session = sessions.Playing.Single(s => s.Name == "Before");
+            for (var i = 0; i < items.Length; i++)
+            {
+                session.Character!.Inventory[i + 1].ItemNum = items[i];
+                session.Character.Inventory[i + 1].Value = items[i] == 0 ? 0 : 1;
+            }
+
+            session.TempInvSlot = 1;
+            return 0;
+        });
+        return client;
+    }
+
+    private Task<T> OnLoopAsync<T>(Func<ClientSessions, T> read)
+    {
+        var sessions = _server.Services.GetRequiredService<ClientSessions>();
+        return _server.Services.GetRequiredService<GameLoop>().InvokeAsync(() => read(sessions));
+    }
+
+    /// <summary>The one player's name and how many name change items they hold.</summary>
+    private Task<(string Name, int Items)> PlayerAsync() => OnLoopAsync(sessions =>
+    {
+        var session = sessions.Playing.Single();
+        return (session.Name, session.Character!.Inventory.Count(slot => slot is { ItemNum: NameChangeItem }));
+    });
+
+    private static PacketWriter ChangeName(string name)
+    {
+        var p = PacketWriter.ForMessage(ClientPacket.ChangeName);
+        p.WriteString(name);
+        return p;
+    }
+
+    private static async Task<string> RenameAnswerAsync(GameplayTests.TestClient client)
+    {
+        while (true)
+        {
+            var text = (await client.ReceiveEitherAsync(ServerPacket.PlayerMsg, ServerPacket.PlayerMsg, TimeSpan.FromSeconds(3))).ReadString();
+            if (text.StartsWith("Your new name", StringComparison.Ordinal) || text.StartsWith("Sorry", StringComparison.Ordinal))
+            {
+                return text;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ARenameUsesUpOneNameChangeItem()
+    {
+        using var client = await InGameAboutToRenameAsync(NameChangeItem, NameChangeItem);
+
+        // Asked twice in a row (a double click): one rename, one item.
+        _names.HoldChecks();
+        await client.SendAsync(ChangeName("Fresh"));
+        await client.SendAsync(ChangeName("Fresher"));
+        await GameplayTests.Eventually(() => _names.ChecksWaiting, waiting => waiting >= 2);
+        _names.ReleaseChecks();
+
+        Assert.Equal("Your new name is now Fresh!", await RenameAnswerAsync(client));
+        await Task.Delay(200); // the second, had it gone through, would be done by now
+        Assert.Equal(("Fresh", 1), await PlayerAsync());
+    }
+
+    [Fact]
+    public async Task ARefusedRenameKeepsTheItem()
+    {
+        using var other = await GameplayTests.TestClient.ConnectAsync(_port);
+        await ReachNewCharacterScreenAsync(other, "jack");
+        await other.SendAsync(AddChar("Taken"));
+        await other.ReceiveUntilAsync(ServerPacket.LoginOk);
+        other.Dispose();
+        while (await OnLoopAsync(sessions => sessions.All.Count()) > 0)
+        {
+            await Task.Delay(10); // until "Taken" has left
+        }
+
+        using var client = await InGameAboutToRenameAsync(NameChangeItem, NameChangeItem);
+        await client.SendAsync(ChangeName("taken"));
+        Assert.Equal("Sorry, but that name is in use!", await RenameAnswerAsync(client));
+        Assert.Equal(("Before", 2), await PlayerAsync());
+
+        // The item still gives a rename.
+        await client.SendAsync(ChangeName("Free"));
+        Assert.Equal("Your new name is now Free!", await RenameAnswerAsync(client));
+        Assert.Equal(("Free", 1), await PlayerAsync());
+    }
+
+    [Theory]
+    [InlineData(0)] // an empty slot
+    [InlineData(OtherItem)]
+    public async Task ARenameNeedsANameChangeItemInTheSlot(int inSlot)
+    {
+        // The item sits elsewhere, or nowhere: the slot the client named holds something else.
+        using var client = await InGameAboutToRenameAsync(inSlot);
+        await client.SendAsync(ChangeName("Gratis"));
+        await Task.Delay(300); // a rename would be done by now
+
+        Assert.Equal("Before", (await PlayerAsync()).Name);
+        Assert.False(await _names.IsTakenAsync("Gratis"));
+        Assert.True(await _names.IsTakenAsync("Before"));
+        Assert.Equal(inSlot, await OnLoopAsync(sessions => sessions.Playing.Single().Character!.Inventory[1].ItemNum));
     }
 
     private static async Task ReachNewCharacterScreenAsync(GameplayTests.TestClient client, string login)
