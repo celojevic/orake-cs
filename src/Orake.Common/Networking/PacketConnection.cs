@@ -3,6 +3,9 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 #endif
 
+using System.IO;
+using Orake.Common.Protocol;
+
 namespace Orake.Common.Networking;
 
 /// <summary>
@@ -15,6 +18,8 @@ public sealed class PacketConnection : IDisposable
     private readonly IPacketTransport _transport;
     private readonly FrameDecoder _decoder;
     private int _closed;
+    private MemoryStream? _bundle;
+    private int _bundleDepth;
 
 #if !NETFRAMEWORK
     public PacketConnection(int slot, Socket socket, int maxFrameLength = FrameDecoder.DefaultMaxFrameLength)
@@ -82,12 +87,43 @@ public sealed class PacketConnection : IDisposable
     }
 #endif
 
+    /// <summary>
+    /// Until the matching <see cref="EndBundle"/>, packets sent are held and then go out compressed as one
+    /// <see cref="ServerPacket.Bundle"/> (only for clients that understand it). Calls may nest.
+    /// </summary>
+    public void BeginBundle()
+    {
+        _bundleDepth++;
+        _bundle ??= new MemoryStream();
+    }
+
+    /// <summary>Sends what was held since <see cref="BeginBundle"/>, once the outermost bundle ends.</summary>
+    public void EndBundle()
+    {
+        if (_bundleDepth == 0 || --_bundleDepth > 0 || _bundle is not { } bundle)
+        {
+            return;
+        }
+
+        _bundle = null;
+        if (bundle.Length > 0)
+        {
+            Send(PacketBundle.Pack(bundle.GetBuffer(), (int)bundle.Length));
+        }
+    }
+
     /// <summary>Sends an already framed packet. Returns false (and closes) if the transport fails.</summary>
     public bool Send(byte[] framedPacket)
     {
         if (!IsOpen)
         {
             return false;
+        }
+
+        if (_bundle is { } bundle)
+        {
+            bundle.Write(framedPacket, 0, framedPacket.Length);
+            return true;
         }
 
         if (_transport.Send(framedPacket))

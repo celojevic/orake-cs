@@ -36,6 +36,7 @@ public sealed class EventFeature(GameClient client) : ClientFeature(client)
         Handle(ServerPacket.EventData, HandleEventData);
         Handle(ServerPacket.EventUpdate, HandleEventUpdate);
         Handle(ServerPacket.EventGraphic, HandleEventGraphic);
+        Handle(ServerPacket.EventStates, HandleEventStates);
         Handle(ServerPacket.SwitchesAndVariables, HandleSwitchesAndVariables);
         Handle(ServerPacket.Threshold, r => State.Events.Threshold = r.ReadByte());
     }
@@ -188,6 +189,33 @@ public sealed class EventFeature(GameClient client) : ClientFeature(client)
 
         State.Events.Definitions[eventNum] = e;
         EventDataReceived?.Invoke(eventNum);
+    }
+
+    /// <summary>
+    /// Entering the game (not VB6): every event is forgotten, then the character's map keys and event graphics that
+    /// aren't 0 are set. The events that exist follow as EventData.
+    /// </summary>
+    private void HandleEventStates(PacketReader r)
+    {
+        for (var e = 1; e <= MaxEvents; e++)
+        {
+            State.Events.Definitions[e] = new EventDefinition();
+            State.Events.Graphics[e] = 0;
+            State.Items.EventOpen[e] = 0;
+        }
+
+        var count = r.ReadInt32();
+        for (var i = 0; i < count && !r.HasFailed; i++)
+        {
+            var e = r.ReadInt16();
+            var open = r.ReadByte();
+            var graphic = r.ReadByte();
+            if (!r.HasFailed && e is >= 1 and <= MaxEvents)
+            {
+                State.Items.EventOpen[e] = open;
+                State.Events.Graphics[e] = graphic;
+            }
+        }
     }
 
     /// <summary>VB6 wrote the graphic without checking the event number; out-of-range numbers are ignored here.</summary>

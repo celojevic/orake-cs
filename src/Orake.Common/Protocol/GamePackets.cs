@@ -155,6 +155,17 @@ public enum ServerPacket
     ApplyBuff = 149,
     ClearChatBubble = 150,
     MenuWornEquipment = 151,
+
+    // Not in VB6: sent only to clients that ask for them with ClientFeatures at login.
+
+    /// <summary>Many packets in one, deflate-compressed (<see cref="Networking.PacketBundle"/>).</summary>
+    Bundle = 152,
+
+    /// <summary>
+    /// Entering the game: forget every event, then take the character's map keys and event graphics that aren't 0
+    /// (count, then event Int16, key byte, graphic byte each). The events that exist follow as EventData.
+    /// </summary>
+    EventStates = 153,
 }
 
 /// <summary>Packets the game client sends to the game server.</summary>

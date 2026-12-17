@@ -116,6 +116,7 @@ public sealed class AccountFeature : IGameFeature
         var email = reader.ReadString();
         var mac = reader.ReadString();
         var hardwareId = reader.ReadString();
+        session.Features = reader.Remaining >= 4 ? (ClientFeatures)reader.ReadInt32() : ClientFeatures.None;
 
         var trimmedName = VbString.TrimToNull(name);
         var trimmedPassword = VbString.TrimToNull(password);
@@ -219,6 +220,7 @@ public sealed class AccountFeature : IGameFeature
             var mac = reader.ReadString();
             var hardwareId = reader.ReadString();
             var version = (reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+            session.Features = reader.Remaining >= 4 ? (ClientFeatures)reader.ReadInt32() : ClientFeatures.None;
             if (version != _requiredVersion)
             {
                 Alert(session, "You have an outdated client! Please get the update by restarting Steam!");

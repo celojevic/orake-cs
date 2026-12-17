@@ -313,9 +313,54 @@ public sealed class GamePackets
         To(session, p);
     }
 
-    public void EventData(ClientSession session, int index)
+    public void EventData(ClientSession session, int index) => To(session, EventDataPacket(index, _content.Events[index]));
+
+    /// <summary>
+    /// Whether an event is the same as a blank one, which a client that took <see cref="ServerPacket.EventStates"/>
+    /// already has. A name of spaces counts as blank (unused events in the VB6 data have one).
+    /// </summary>
+    public bool IsEmptyEvent(int index)
     {
         var e = _content.Events[index];
+        if (VbString.TrimToNull(e.Name).Length > 0)
+        {
+            return false;
+        }
+
+        var blank = new EventDefinition { Name = e.Name };
+        return EventDataPacket(index, e).WrittenSpan.SequenceEqual(EventDataPacket(index, blank).WrittenSpan);
+    }
+
+    /// <summary>The character's map keys and event graphics that aren't 0, after which the client forgets its events.</summary>
+    public void EventStates(ClientSession session)
+    {
+        var c = session.Character!;
+        var count = 0;
+        for (var e = 1; e <= GameConstants.MaxEvents; e++)
+        {
+            if (c.EventOpen[e] != 0 || c.EventGraphic[e] != 0)
+            {
+                count++;
+            }
+        }
+
+        var p = Packet(ServerPacket.EventStates, 8 + count * 4);
+        p.WriteInt32(count);
+        for (var e = 1; e <= GameConstants.MaxEvents; e++)
+        {
+            if (c.EventOpen[e] != 0 || c.EventGraphic[e] != 0)
+            {
+                p.WriteInt16((short)e);
+                p.WriteByte(c.EventOpen[e]);
+                p.WriteByte(c.EventGraphic[e]);
+            }
+        }
+
+        To(session, p);
+    }
+
+    private static PacketWriter EventDataPacket(int index, EventDefinition e)
+    {
         var p = Packet(ServerPacket.EventData, 256);
         p.WriteInt32(index);
         p.WriteString(e.Name);
@@ -358,7 +403,7 @@ public sealed class GamePackets
             p.WriteInt32(e.Graphic[g]);
         }
 
-        To(session, p);
+        return p;
     }
 
     public void MapKey(ClientSession session, byte value, int eventNum) => EventFlag(session, ServerPacket.MapKey, value, eventNum);

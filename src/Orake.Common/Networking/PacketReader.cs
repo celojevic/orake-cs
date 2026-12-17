@@ -81,6 +81,14 @@ public sealed class PacketReader
         return value.Length == 0 ? VbString.NewFixed(length) : VbString.ToFixed(value, length);
     }
 
+    /// <summary>The bytes not read yet; reading then stops at the end.</summary>
+    public ReadOnlyMemory<byte> ReadToEnd()
+    {
+        var rest = _data.Slice(_position);
+        _position = _data.Length;
+        return rest;
+    }
+
     private bool Ensure(int count)
     {
         if (_data.Length - _position >= count)

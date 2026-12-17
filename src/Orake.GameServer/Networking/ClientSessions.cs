@@ -57,6 +57,9 @@ public sealed partial class ClientSession
     public bool GettingMap;
     /// <summary>Content revisions the client has cached, indexed by <see cref="DataRevision"/>.</summary>
     public readonly short[] ClientRevisions = new short[10];
+
+    /// <summary>What the client understands beyond the VB6 protocol (sent after the version at login).</summary>
+    public ClientFeatures Features;
     public int Target;
     public TargetType TargetType;
     public int InShop;

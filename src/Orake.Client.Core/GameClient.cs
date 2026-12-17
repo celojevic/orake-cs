@@ -295,6 +295,29 @@ public sealed class GameClient : IDisposable
         }
 
         var packet = (ServerPacket)id;
+        if (packet == ServerPacket.Bundle)
+        {
+            List<byte[]> bundled;
+            try
+            {
+                bundled = PacketBundle.Unpack(reader);
+            }
+            catch (InvalidDataException ex)
+            {
+                Log($"{ex.Message} Disconnecting.");
+                Disconnect();
+                return;
+            }
+
+            Events.RaisePacketHandled(packet);
+            foreach (var inner in bundled)
+            {
+                Dispatch(inner);
+            }
+
+            return;
+        }
+
         if (!_handlers.TryGetValue(packet, out var handler))
         {
             if (_reportedMissing.Add(packet))

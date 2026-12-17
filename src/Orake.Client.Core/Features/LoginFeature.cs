@@ -34,7 +34,8 @@ public sealed class LoginFeature(GameClient client) : ClientFeature(client)
 
     // ---- Senders (VB6 modClientTCP) ----
 
-    public void SendNewAccount(string name, string password, string email, string macAddress = "", string hardDiskId = "")
+    public void SendNewAccount(string name, string password, string email, string macAddress = "", string hardDiskId = "",
+        ClientFeatures features = ClientFeatures.CompactLogin)
     {
         var p = Packet(ClientPacket.NewAccount);
         p.WriteString(name);
@@ -42,6 +43,11 @@ public sealed class LoginFeature(GameClient client) : ClientFeature(client)
         p.WriteString(email);
         p.WriteString(macAddress);
         p.WriteString(hardDiskId);
+        if (features != ClientFeatures.None)
+        {
+            p.WriteInt32((int)features); // not VB6, as in SendLogin
+        }
+
         Send(p);
     }
 
@@ -53,7 +59,10 @@ public sealed class LoginFeature(GameClient client) : ClientFeature(client)
         Send(p);
     }
 
-    public void SendLogin(string name, string password, string macAddress = "", string hardDiskId = "")
+    /// <param name="features">What to ask for beyond the VB6 protocol; <see cref="ClientFeatures.None"/> logs in as the
+    /// VB6 client did.</param>
+    public void SendLogin(string name, string password, string macAddress = "", string hardDiskId = "",
+        ClientFeatures features = ClientFeatures.CompactLogin)
     {
         var p = Packet(ClientPacket.Login);
         p.WriteString(name);
@@ -63,6 +72,11 @@ public sealed class LoginFeature(GameClient client) : ClientFeature(client)
         p.WriteInt32(ClientVersion.Major);
         p.WriteInt32(ClientVersion.Minor);
         p.WriteInt32(ClientVersion.Revision);
+        if (features != ClientFeatures.None)
+        {
+            p.WriteInt32((int)features); // not VB6; the server reads it only when it's there
+        }
+
         Send(p);
     }
 

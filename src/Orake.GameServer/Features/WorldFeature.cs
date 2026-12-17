@@ -135,6 +135,28 @@ public sealed class WorldFeature : IGameFeature
 
     private void JoinGame(ClientSession session)
     {
+        // The ported clients take all of this compressed in one packet (about 25 times smaller).
+        var bundle = (session.Features & ClientFeatures.CompactLogin) != 0;
+        if (bundle)
+        {
+            session.Connection.BeginBundle();
+        }
+
+        try
+        {
+            EnterGame(session);
+        }
+        finally
+        {
+            if (bundle)
+            {
+                session.Connection.EndBundle();
+            }
+        }
+    }
+
+    private void EnterGame(ClientSession session)
+    {
         var c = session.Character!;
         session.InGame = true;
         _packets.LoginOk(session);
@@ -172,11 +194,25 @@ public sealed class WorldFeature : IGameFeature
         _packets.Vital(session, Vital.Hp);
         _packets.Vital(session, Vital.Mp);
 
-        for (var e = 1; e <= GameConstants.MaxEvents; e++)
+        if ((session.Features & ClientFeatures.CompactLogin) != 0)
         {
-            _packets.EventData(session, e);
-            _packets.MapKey(session, c.EventOpen[e], e);
-            _packets.EventGraphic(session, c.EventGraphic[e], e);
+            _packets.EventStates(session);
+            for (var e = 1; e <= GameConstants.MaxEvents; e++)
+            {
+                if (!_packets.IsEmptyEvent(e))
+                {
+                    _packets.EventData(session, e);
+                }
+            }
+        }
+        else
+        {
+            for (var e = 1; e <= GameConstants.MaxEvents; e++)
+            {
+                _packets.EventData(session, e);
+                _packets.MapKey(session, c.EventOpen[e], e);
+                _packets.EventGraphic(session, c.EventGraphic[e], e);
+            }
         }
 
         _packets.Experience(session);
