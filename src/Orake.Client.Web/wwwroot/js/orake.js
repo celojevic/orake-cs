@@ -71,12 +71,16 @@ window.initRenderJS = (instance) => {
     canvas.width = holder.clientWidth;
     canvas.height = holder.clientHeight;
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    // The game reads input only while its window has the focus (KNI follows window focus and blur); clicking the
+    // game takes it back, e.g. after clicking the itch.io page around the game's frame.
+    canvas.addEventListener('pointerdown', () => window.focus());
     window.requestAnimationFrame(tickJS);
 };
 
-// Keep arrow keys, space and the wheel from scrolling the page.
+// Keep arrow keys, space and the wheel from scrolling the page, and Tab from moving the focus out of the game (which
+// then ignores input), so it moves between the game's text boxes.
 window.addEventListener('keydown', function (event) {
-    if ([32, 37, 38, 39, 40].indexOf(event.keyCode) > -1) {
+    if ([9, 32, 37, 38, 39, 40].indexOf(event.keyCode) > -1) {
         event.preventDefault();
     }
 });
