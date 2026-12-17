@@ -17,6 +17,7 @@ namespace Orake.Common.Persistence;
 public sealed class Vb6MemoryWriter : IVb6Visitor
 {
     private readonly List<byte> _bytes = new(1024);
+    private readonly Dictionary<Type, int> _alignments = new();
 
     public bool IsReading => false;
 
@@ -41,9 +42,10 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
     public void Int32(ref int value)
     {
         Align(4);
-        var buffer = new byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
-        _bytes.AddRange(buffer);
+        _bytes.Add((byte)value);
+        _bytes.Add((byte)(value >> 8));
+        _bytes.Add((byte)(value >> 16));
+        _bytes.Add((byte)(value >> 24));
     }
 
     public void Single(ref float value)
@@ -87,7 +89,15 @@ public sealed class Vb6MemoryWriter : IVb6Visitor
 
     public void Record(IVb6Record record)
     {
-        var alignment = AlignmentOf(record);
+        // A type's alignment doesn't depend on its values: one probe serves every record of the type in this write
+        // (the 100 tasks of a quest, say).
+        var type = record.GetType();
+        if (!_alignments.TryGetValue(type, out var alignment))
+        {
+            alignment = AlignmentOf(record);
+            _alignments[type] = alignment;
+        }
+
         Align(alignment);
         var start = _bytes.Count;
         record.Visit(this);
