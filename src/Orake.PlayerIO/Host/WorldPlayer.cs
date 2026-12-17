@@ -30,19 +30,14 @@ public sealed class WorldPlayer : BasePlayer
 
 /// <summary>
 /// A room player as the game server's packet transport. Sent packets are queued and go out from the room's timer
-/// (<see cref="Flush"/>), at most <see cref="MaxMessageBytes"/> per tick: Player.IO drops a client when too much is
-/// sent to it at once (entering a map sends ~150 KB).
+/// (<see cref="Flush"/>), at most <see cref="PacedOutput.MaxMessageBytes"/> per tick: Player.IO drops a client when
+/// too much is sent to it at once (entering a map sends ~150 KB).
 /// </summary>
 public sealed class RoomTransport : IPacketTransport
 {
-    public const int MaxMessageBytes = 8 * 1024;
-
     private readonly WorldPlayer _player;
     private readonly RoomStats _stats;
-    private readonly Queue<byte[]> _pending = new();
-    private int _pendingBytes;
-    private byte[]? _partial;
-    private int _partialOffset;
+    private readonly PacedOutput _output = new();
     private bool _closed;
 
     public RoomTransport(WorldPlayer player, RoomStats stats)
@@ -67,51 +62,26 @@ public sealed class RoomTransport : IPacketTransport
             return false;
         }
 
-        _pending.Enqueue(framedPacket);
-        _pendingBytes += framedPacket.Length;
+        _output.Add(framedPacket);
         return true;
     }
 
-    /// <summary>Sends up to <see cref="MaxMessageBytes"/> of what is queued, as one message.</summary>
+    /// <summary>Sends the next message of what is queued, if anything is.</summary>
     public void Flush()
     {
-        if (_player.HasLeft || (_partial is null && _pending.Count == 0))
+        if (_player.HasLeft || _output.Next() is not { } message)
         {
             return;
         }
 
-        var message = new MemoryStream();
-        while (message.Length < MaxMessageBytes)
-        {
-            if (_partial is null)
-            {
-                if (_pending.Count == 0)
-                {
-                    break;
-                }
-
-                _partial = _pending.Dequeue();
-                _partialOffset = 0;
-            }
-
-            var count = (int)Math.Min(_partial.Length - _partialOffset, MaxMessageBytes - message.Length);
-            message.Write(_partial, _partialOffset, count);
-            _partialOffset += count;
-            _pendingBytes -= count;
-            if (_partialOffset == _partial.Length)
-            {
-                _partial = null;
-            }
-        }
-
-        _stats.Sent((int)message.Length);
-        _player.Send(WorldPlayer.StreamMessage, message.ToArray());
+        _stats.Sent(message.Length);
+        _player.Send(WorldPlayer.StreamMessage, message);
     }
 
     /// <summary>Bytes queued and not yet sent.</summary>
-    public int PendingBytes => _pendingBytes;
+    public int PendingBytes => _output.PendingBytes;
 
-    public bool HasPending => _partial is not null || _pending.Count > 0;
+    public bool HasPending => _output.HasPending;
 
     public void Dispose()
     {

@@ -26,6 +26,12 @@
     <Delete Files="$(OutDir)appsettings.json" />
   </Target>
 
+  <!-- The Player.IO room is a .NET Framework DLL that only runs on Player.IO; its classes that don't use
+       Player.IO's library are compiled into the tests from source. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Orake.PlayerIO\Host\PacedOutput.cs" Link="PlayerIO\PacedOutput.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Orake.Common\Orake.Common.csproj" />
     <ProjectReference Include="..\..\src\Orake.MainServer\Orake.MainServer.csproj" />
