@@ -77,6 +77,13 @@ window.initRenderJS = (instance) => {
     window.requestAnimationFrame(tickJS);
 };
 
+// Makes KNI fit the canvas to the window, as on a resize: after the game tick that asks, which is still running.
+window.orakeFitCanvas = function () {
+    setTimeout(function () {
+        window.dispatchEvent(new Event('resize'));
+    }, 0);
+};
+
 // Keep arrow keys, space and the wheel from scrolling the page, and Tab from moving the focus out of the game (which
 // then ignores input), so it moves between the game's text boxes.
 window.addEventListener('keydown', function (event) {

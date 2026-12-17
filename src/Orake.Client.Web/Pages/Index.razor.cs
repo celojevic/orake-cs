@@ -108,6 +108,10 @@ public partial class Index
             _game = new OrakeGame(_options);
             _game.Run();
             StateHasChanged(); // hides "Loading..."
+
+            // KNI fits the canvas to the window only when the window resizes; it may have (e.g. gone fullscreen)
+            // while the game was loading.
+            ((IJSInProcessRuntime)Js).InvokeVoid("orakeFitCanvas");
         }
 
         _game.Tick();
