@@ -89,6 +89,14 @@ public sealed class PlayerIORoomTests
         Assert.Equal(Enumerable.Repeat((byte)3, 5), third);
     }
 
+    [Fact]
+    public void GameDataFromAConnectionThatNeverJoinedIsRefused()
+    {
+        // An operator tool's connection, or a client that skips "join": it gets no session, so its data would wait for ever.
+        var inbox = new PlayerInbox();
+        Assert.Throws<InvalidDataException>(() => inbox.Append(Frame(1, 10)));
+    }
+
     private static byte[] Frame(byte fill, int length) => FrameDecoder.Frame(Enumerable.Repeat(fill, length).ToArray());
 
     /// <summary>A session as the room opens it: connected, not logged in. With an access level, in the game with it.</summary>

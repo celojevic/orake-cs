@@ -18,7 +18,17 @@ public sealed class PlayerInbox
     public ClientSession? Session { get; set; }
 
     /// <summary>Takes the stream data of one message.</summary>
-    public void Append(byte[] data) => _decoder.Append(data);
+    /// <exception cref="InvalidDataException">The player may not send this (now): it should be dropped.</exception>
+    public void Append(byte[] data)
+    {
+        if (!Joined)
+        {
+            // No session will ever take it, so it would pile up here.
+            throw new InvalidDataException("Game data from a connection that has not joined the game.");
+        }
+
+        _decoder.Append(data);
+    }
 
     /// <summary>The next whole packet for the session; false when there is none yet, or no session to take it.</summary>
     /// <exception cref="InvalidDataException">The stream is not the game's: the player should be dropped.</exception>
